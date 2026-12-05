@@ -325,23 +325,73 @@ async function generateViaPollinationsServer(
 
 /**
  * GRATIS MOTOR 3: AI Horde (100 % nøkkelfritt åpent GPU-fellesskap med apikey 0000000000)
+ * Velger automatisk beste aktive FLUX.1-Schnell eller SDXL fotomodell (aldri gammel SD 1.5!).
  */
+async function pickBestOnlineHordeModel(): Promise<{
+  modelName: string;
+  isFlux: boolean;
+}> {
+  try {
+    const res = await fetchWithTimeout(
+      'https://aihorde.net/api/v2/status/models?type=image&min_count=1',
+      { method: 'GET' },
+      5000
+    );
+    if (res.ok) {
+      const models = (await res.json()) as Array<{
+        name: string;
+        count: number;
+        queued: number;
+      }>;
+      const byName = new Map(models.map((m) => [m.name, m]));
+
+      // 1. Foretrekk ekte FLUX.1-Schnell (kun 4 steg -> lynraskt og svært lav kudos-kost!)
+      for (const fluxCandidate of [
+        'Flux.1-Schnell fp8 (Compact)',
+        'Flux.1-Schnell',
+      ]) {
+        const hit = byName.get(fluxCandidate);
+        if (hit && hit.count >= 1) {
+          return { modelName: hit.name, isFlux: true };
+        }
+      }
+
+      // 2. Ellers velg beste aktive SDXL-modell med ledige arbeidere
+      for (const xlCandidate of [
+        'AlbedoBase XL (SDXL)',
+        'Juggernaut XL',
+        'Dreamshaper XL',
+        'ICBINP XL',
+        'Animagine XL',
+      ]) {
+        const hit = byName.get(xlCandidate);
+        if (hit && hit.count >= 1) {
+          return { modelName: hit.name, isFlux: false };
+        }
+      }
+    }
+  } catch {
+    // Fallback til kjent Flux.1-Schnell modellnavn
+  }
+  return { modelName: 'Flux.1-Schnell fp8 (Compact)', isFlux: true };
+}
+
 async function generateViaAiHorde(input: ServerGenerateInput): Promise<string> {
-  // Skaler innenfor 640px (multiplum av 64) slik at anonym forespørsel (0000000000)
-  // aldri avvises pga. KudosUpfront og fullføres raskt!
-  const maxSide = 640;
+  const chosen = await pickBestOnlineHordeModel();
+
+  // Flux.1-Schnell bruker kun 4 steg -> tillater høyere oppløsning (opptil 896px) gratis!
+  const maxSide = chosen.isFlux ? 896 : 640;
   const scale = maxSide / Math.max(input.width, input.height);
   const hordeW = Math.max(384, Math.round((input.width * scale) / 64) * 64);
   const hordeH = Math.max(384, Math.round((input.height * scale) / 64) * 64);
 
-  const combinedPrompt = `${input.masterPrompt.slice(0, 550)} ### ${input.negativePrompt.slice(
-    0,
-    240
-  )}`;
+  const combinedPrompt = chosen.isFlux
+    ? input.masterPrompt.slice(0, 650)
+    : `${input.masterPrompt.slice(0, 550)} ### ${input.negativePrompt.slice(0, 240)}`;
 
   const headers = {
-    apikey: '0000000000',
-    'Client-Agent': 'ImageCreatorStudio:1.2:github.com/robertkolakowski-ai/imagecreator',
+    apikey: process.env.HORDE_API_KEY?.trim() || '0000000000',
+    'Client-Agent': 'ImageCreatorStudio:1.3:github.com/robertkolakowski-ai/imagecreator',
     'Content-Type': 'application/json',
   };
 
@@ -352,12 +402,13 @@ async function generateViaAiHorde(input: ServerGenerateInput): Promise<string> {
       headers,
       body: JSON.stringify({
         prompt: combinedPrompt,
+        models: [chosen.modelName],
         params: {
           width: hordeW,
           height: hordeH,
-          steps: 20,
-          cfg_scale: 7,
-          sampler_name: 'k_euler_a',
+          steps: chosen.isFlux ? 4 : 20,
+          cfg_scale: chosen.isFlux ? 1 : 6.5,
+          sampler_name: chosen.isFlux ? 'k_euler' : 'k_dpmpp_2m',
           seed: String(input.seed),
           n: 1,
         },
@@ -371,7 +422,7 @@ async function generateViaAiHorde(input: ServerGenerateInput): Promise<string> {
 
   if (!submitRes.ok) {
     const txt = await submitRes.text();
-    throw new Error(`AI Horde avviste jobb (${submitRes.status}): ${txt.slice(0, 90)}`);
+    throw new Error(`AI Horde (${chosen.modelName}) HTTP ${submitRes.status}: ${txt.slice(0, 90)}`);
   }
 
   const submitJson = (await submitRes.json()) as { id?: string };
@@ -614,8 +665,25 @@ export async function executeServerImageSynthesis(
   input: ServerGenerateInput
 ): Promise<ServerGenerateOutput> {
   const attempts: ProviderAttempt[] = [];
-  const keys = input.apiKeys || {};
-  const wantsPaid = input.qualityTier !== 'free';
+  const rawKeys = input.apiKeys || {};
+  const keys = {
+    falKey: rawKeys.falKey?.trim() || process.env.FAL_KEY?.trim() || '',
+    hfToken: rawKeys.hfToken?.trim() || process.env.HF_TOKEN?.trim() || '',
+    togetherKey:
+      rawKeys.togetherKey?.trim() || process.env.TOGETHER_API_KEY?.trim() || '',
+    openaiKey:
+      rawKeys.openaiKey?.trim() || process.env.OPENAI_API_KEY?.trim() || '',
+    geminiKey:
+      rawKeys.geminiKey?.trim() || process.env.GEMINI_API_KEY?.trim() || '',
+  };
+  const wantsPaid =
+    input.qualityTier !== 'free' ||
+    Boolean(
+      process.env.FAL_KEY ||
+        process.env.TOGETHER_API_KEY ||
+        process.env.OPENAI_API_KEY ||
+        process.env.GEMINI_API_KEY
+    );
 
   if (await isServerOutboundSandboxed()) {
     return {

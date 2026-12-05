@@ -117,14 +117,14 @@ async function browserDirectGradioFlux(
 async function browserDirectAiHorde(
   trace: StudioGraphExecutionResult
 ): Promise<string> {
-  const maxSide = 640;
+  const maxSide = 896;
   const scale = maxSide / Math.max(trace.resolvedWidth, trace.resolvedHeight);
   const hordeW = Math.max(384, Math.round((trace.resolvedWidth * scale) / 64) * 64);
   const hordeH = Math.max(384, Math.round((trace.resolvedHeight * scale) / 64) * 64);
 
   const headers = {
     apikey: '0000000000',
-    'Client-Agent': 'ImageCreatorStudio:1.2:browser',
+    'Client-Agent': 'ImageCreatorStudio:1.3:browser',
     'Content-Type': 'application/json',
   };
 
@@ -132,13 +132,14 @@ async function browserDirectAiHorde(
     method: 'POST',
     headers,
     body: JSON.stringify({
-      prompt: `${trace.masterPrompt.slice(0, 500)} ### ${trace.compiledNegativePrompt.slice(0, 200)}`,
+      prompt: trace.masterPrompt.slice(0, 650),
+      models: ['Flux.1-Schnell fp8 (Compact)'],
       params: {
         width: hordeW,
         height: hordeH,
-        steps: 20,
-        cfg_scale: 7,
-        sampler_name: 'k_euler_a',
+        steps: 4,
+        cfg_scale: 1,
+        sampler_name: 'k_euler',
         seed: String(trace.resolvedSeed),
         n: 1,
       },

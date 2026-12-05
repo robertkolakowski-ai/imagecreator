@@ -7,6 +7,25 @@ function nw(pattern: string): RegExp {
 }
 
 export const NORWEGIAN_VISUAL_LEXICON: Array<[RegExp, string]> = [
+  // Fjern kommando-prefikser ("lag et bilde av ...")
+  [
+    /^(kan\s+du\s+)?(lage?|generere?|tegne?|vise?|skape?)(\s+meg)?(\s+(et|en|ei))?(\s+(flott|fint|realistisk|fotorealistisk))?(\s+(bilde|foto|illustrasjon|maleri|portrett))?\s+(av|med|fra|over)\s+/iu,
+    '',
+  ],
+
+  // Kjente norske landemerker (gir AI-en presis visuell arkitektur/geografi!)
+  [
+    nw('operaen\\s+i\\s+oslo|oslo\\s+opera(hus)?'),
+    'the iconic Oslo Opera House in Bjørvika Oslo Norway, angular white Carrara marble and glass architectural landmark rising from the Oslo fjord waterfront',
+  ],
+  [nw('operaen'), 'the iconic white marble Oslo Opera House by the waterfront'],
+  [nw('nidarosdomen'), 'Nidaros Cathedral gothic stone cathedral in Trondheim Norway'],
+  [nw('bryggen\\s+i\\s+bergen'), 'historic colorful wooden Hanseatic wharf buildings of Bryggen in Bergen Norway'],
+  [nw('preikestolen'), 'Pulpit Rock Preikestolen sheer granite cliff towering above Lysefjorden Norway'],
+  [nw('trolltunga'), 'Trolltunga dramatic horizontal rock ledge jutting out high above Lake Ringedalsvatnet Norway'],
+  [nw('holmenkollen'), 'Holmenkollen iconic ski jump tower overlooking Oslo Norway'],
+  [nw('slottet\\s+i\\s+oslo|det\\s+kongelige\\s+slott'), 'The Royal Palace neoclassical yellow stucco landmark in Oslo Norway'],
+
   // Sammensatte uttrykk først
   [nw('(en|ei|et)\\s+ung\\s+kvinne'), 'a young Scandinavian woman'],
   [nw('(en|ei|et)\\s+ung\\s+mann'), 'a young man'],

@@ -601,7 +601,16 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       <span className="font-mono text-[10px] text-zinc-500">
                         0{idx + 1}
                       </span>
-                      <span>{node.name.split(' ')[0]}</span>
+                      <span>
+                        {[
+                          'Intensjon',
+                          'Magisk Prompt',
+                          'Optikk & Lys',
+                          'Modellruter',
+                          'AI-Syntese',
+                          'Kvalitetssjekk',
+                        ][idx] || node.name}
+                      </span>
                     </button>
                     {idx < 5 && (
                       <span className="text-zinc-700 text-xs select-none">→</span>

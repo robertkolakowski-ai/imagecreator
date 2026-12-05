@@ -2,25 +2,45 @@
 
 En norskspråklig **Dark Pro-Studio** applikasjon for AI-bildegenerering drevet av en **Multi-Agent Graph-arkitektur** – bygget for å gi toppklasse **fotorealisme** og **alle andre bildesjangre** (portrett, natur, produktfoto, arkitektur, akvarell/maleri, 3D/Pixar, anime og logo/typografi) til lavest mulig pris per bilde.
 
-## Høydepunkter
+---
 
-- **Dobbel Agent Graph-arkitektur (`agents/`):**
-  - **Runtime Bilde-Agentgraf (6 noder):** Intensjonsanalyse → Norsk-til-Engelsk Magisk Prompt-regissør → Virtuell kameraoptikk & lyssetting → Pris-/modellruter → Syntesemotor → Kvalitetskritiker.
-  - **App-Bygger Agentgraf (6 noder + QA-kritiker):** Komplett multi-agent spesifikasjon og automatisk verifikasjon (`npm run agents:verify` — score **9.73/10**).
-  - **Interaktiv Agent Graph-visning i appen:** Utforsk nodene visuelt, inspiser inn-/utdata og test norsk prompt-ruting i sanntid.
-- **Rimelig Pay-as-you-go økonomimodell:**
-  - **Gratis Studio (0 kr):** Fungerer rett ut av boksen uten API-nøkkel eller betalingskort.
-  - **Hurtigutkast (~4 øre / bilde):** Test 25 komposisjoner for ~1 krone med *FLUX.1 [schnell]*.
-  - **Studio HD (~38 øre / bilde) & Master 4K (~42 øre):** Oppgrader blinkskuddene med låst `Seed` via *fal.ai*, *Together AI*, *OpenAI* eller *Google Imagen 3*.
-- **Innebygd Pro Mørkerom & 4K Eksport:**
-  - 8 kino- og fotofargeprofiler (*Kodak Portra 400*, *Nordisk Skumring*, *Leica Monochrom*, m.fl.), eksponering, kontrast, fargetemperatur, mikro-skarphet, optisk vignett, 35mm filmkorn, tekstoverlegg og eksport i **PNG**, **JPG** eller **WebP** opptil **4K**.
+## 1. Publiser til Vercel (1 klikk – Anbefalt)
 
-## Kom i gang
+Prosjektet er ferdig konfigurert med `vercel.json` og Serverless Functions i `api/`:
 
+1. Gå til **[vercel.com/new](https://vercel.com/new)** og velg GitHub-repoet **`robertkolakowski-ai/imagecreator`**.
+2. *(Valgfritt, men anbefalt for raskest toppkvalitet)* Åpne **Environment Variables** i Vercel før du trykker Deploy og legg inn én eller flere av:
+   - `HF_TOKEN` = gratis token fra [huggingface.co/settings/tokens](https://huggingface.co/settings/tokens) *(0 kr, uten bankkort – gir rask FLUX.1-schnell tilgang)*
+   - `FAL_KEY` = nøkkel fra [fal.ai](https://fal.ai) *(Pay-as-you-go: ~4 øre per bilde for FLUX Schnell, ~38 øre for FLUX 1.1 Pro HD)*
+3. Klikk **Deploy** – både frontend og `/api/*`-backend er live på eget domene i løpet av ~45 sekunder!
+
+---
+
+## 2. Kjør på egen server / VPS (Docker eller Node.js)
+
+### Alternativ A: Med Docker Compose (1 kommando)
+```bash
+git clone https://github.com/robertkolakowski-ai/imagecreator.git
+cd imagecreator
+cp .env.example .env   # (Valgfritt: legg inn HF_TOKEN eller FAL_KEY i .env)
+docker compose up -d --build
+```
+Appen kjører da i produksjonsmodus på **`http://<din-server-ip>:3000`**.
+
+### Alternativ B: Direkte med Node.js (PM2 / Systemd / Lokal PC)
 ```bash
 npm install
-npm run agents:verify
-npm run dev
+npm run build
+npm start
 ```
+*(Eller `npm run dev` under utvikling på `http://localhost:5173`.)*
 
-Åpne deretter `http://localhost:5173` i nettleseren.
+---
+
+## Høydepunkter i arkitekturen
+
+- **Dobbel Agent Graph-arkitektur (`agents/`):**
+  - **Runtime Bilde-Agentgraf (6 noder):** Intensjonsanalyse → Fullspråklig Norsk-til-Engelsk oversettelse & Magisk Prompt → Virtuell kameraoptikk & lys → Pris-/modellruter → Syntesemotor → Kvalitetskritiker.
+  - **App-Bygger Agentgraf (6 noder + QA-kritiker):** Verifiseres med `npm run agents:verify`.
+- **Innebygd Pro Mørkerom & 4K Eksport:**
+  - 8 kino- og fotofargeprofiler (*Kodak Portra 400*, *Nordisk Skumring*, *Leica Monochrom*, m.fl.), eksponering, kontrast, fargetemperatur, skarphet, vignett, 35mm filmkorn, tekstoverlegg og eksport i **PNG**, **JPG** eller **WebP** opptil **4K**.

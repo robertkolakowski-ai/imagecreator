@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "tsx server/index.ts",
     "build": "vite build",
+    "start": "NODE_ENV=production tsx server/index.ts",
     "preview": "NODE_ENV=production tsx server/index.ts",
     "typecheck": "tsc --noEmit",
     "agents:verify": "tsx agents/builder-graph/runVerification.ts"
