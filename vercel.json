@@ -4,18 +4,14 @@
   "outputDirectory": "dist",
   "framework": "vite",
   "functions": {
-    "api/generate.ts": {
+    "api/generate.js": {
       "maxDuration": 60
     },
-    "api/agent-graph/plan.ts": {
+    "api/agent-graph/plan.js": {
       "maxDuration": 15
     }
   },
   "rewrites": [
-    {
-      "source": "/api/(.*)",
-      "destination": "/api/$1"
-    },
     {
       "source": "/((?!api/).*)",
       "destination": "/index.html"

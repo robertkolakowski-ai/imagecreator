@@ -1,5 +1,6 @@
 import {
   detectPromptLanguage,
+  enrichNorwegianLandmarks,
   translateNorwegianConceptToStudioEnglish,
 } from '../agents/studio-graph/dictionary';
 
@@ -25,7 +26,7 @@ async function fetchJsonWithTimeout(url: string, timeoutMs = 3500): Promise<unkn
     const res = await fetch(url, {
       signal: controller.signal,
       headers: {
-        'User-Agent': 'Mozilla/5.0 ImageCreatorStudio/1.3',
+        'User-Agent': 'Mozilla/5.0 ImageCreatorStudio/1.4',
         Accept: 'application/json',
       },
     });
@@ -37,8 +38,8 @@ async function fetchJsonWithTimeout(url: string, timeoutMs = 3500): Promise<unkn
 }
 
 /**
- * Oversetter enhver norsk beskrivelse (inkludert særnorske steder/bygg som "Operaen i Oslo",
- * "Preikestolen", "Nidarosdomen", dyr, handlinger osv.) til presis engelsk.
+ * Oversetter enhver norsk beskrivelse (f.eks. "ung dame foran operaen i oslo")
+ * til presis engelsk OG beriker norske landemerker med visuell arkitektur/geografi.
  * Bevarer sitert tekst ("...") uendret for logoer/skilt.
  */
 export async function translateNorwegianSubjectServer(rawPrompt: string): Promise<string> {
@@ -47,7 +48,7 @@ export async function translateNorwegianSubjectServer(rawPrompt: string): Promis
 
   const lang = detectPromptLanguage(rawPrompt);
   if (lang === 'en') {
-    return stripped;
+    return enrichNorwegianLandmarks(stripped, rawPrompt);
   }
 
   // Beskytt eksakt sitert tekst for skilt / logoer
@@ -57,8 +58,10 @@ export async function translateNorwegianSubjectServer(rawPrompt: string): Promis
     return `__Q${quotes.length - 1}__`;
   });
 
-  const restoreQuotes = (txt: string) =>
-    txt.replace(/__Q(\d+)__/gi, (_, i) => quotes[Number(i)] ?? '');
+  const finalize = (englishText: string) => {
+    const withLandmarks = enrichNorwegianLandmarks(englishText, rawPrompt);
+    return withLandmarks.replace(/__Q(\d+)__/gi, (_, i) => quotes[Number(i)] ?? '');
+  };
 
   // 1. Primær: Rask, nøkkelfri oversettelse som dekker hele det norske språket
   try {
@@ -72,7 +75,7 @@ export async function translateNorwegianSubjectServer(rawPrompt: string): Promis
         .join('')
         .trim();
       if (joined.length > 1) {
-        return restoreQuotes(joined);
+        return finalize(joined);
       }
     }
   } catch {
@@ -89,12 +92,12 @@ export async function translateNorwegianSubjectServer(rawPrompt: string): Promis
     };
     const txt = mmData?.responseData?.translatedText?.trim();
     if (txt && txt.length > 1 && !txt.includes('MYMEMORY WARNING')) {
-      return restoreQuotes(txt);
+      return finalize(txt);
     }
   } catch {
     // Gå videre til lokalt leksikon
   }
 
-  // 3. Offline fallback: Lokalt visuelt leksikon
-  return restoreQuotes(translateNorwegianConceptToStudioEnglish(masked));
+  // 3. Offline fallback: Lokalt visuelt leksikon + landemerkeberikelse
+  return finalize(translateNorwegianConceptToStudioEnglish(masked));
 }

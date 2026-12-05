@@ -1,0 +1,1049 @@
+// Auto-bundled ESM Serverless Function for Vercel (zero relative .ts imports)
+
+// agents/studio-graph/catalog.ts
+var GENRES = {
+  photorealism: {
+    id: "photorealism",
+    label: "Fotorealisme Master",
+    shortLabel: "Fotorealisme",
+    tagline: "Uskillelig fra ekte fullformat-kamera",
+    isPhotographic: true,
+    positiveTokens: [
+      "ultra-photorealistic raw photograph",
+      "authentic optical physics",
+      "micro-surface texture",
+      "natural dynamic range",
+      "subtle film grain",
+      "shot on Hasselblad X2D 100C"
+    ],
+    negativeTokens: [
+      "cgi",
+      "3d render",
+      "plastic skin",
+      "oversaturated",
+      "airbrushed",
+      "artificial HDR halo",
+      "cartoon",
+      "painting",
+      "watermark"
+    ],
+    defaultLens: "50mm-leica",
+    defaultLighting: "golden-hour",
+    recommendedLut: "portra-400",
+    accentColor: "#6366F1"
+  },
+  portrait: {
+    id: "portrait",
+    label: "Portrett & Mote",
+    shortLabel: "Portrett",
+    tagline: "Ekte hudtekstur, blikkfang og optisk bokeh",
+    isPhotographic: true,
+    positiveTokens: [
+      "editorial portrait photography",
+      "authentic natural skin pores and fine vellus hair",
+      "expressive eyes with natural catchlights",
+      "shot on Leica SL2-S",
+      "creamy optical bokeh",
+      "Kodak Portra 400 color science"
+    ],
+    negativeTokens: [
+      "wax figure",
+      "plastic smooth skin",
+      "asymmetrical eyes",
+      "deformed hands",
+      "extra fingers",
+      "uncanny valley",
+      "heavy makeup filter"
+    ],
+    defaultLens: "85mm-f1.4",
+    defaultLighting: "nordic-overcast",
+    recommendedLut: "portra-400",
+    accentColor: "#EC4899"
+  },
+  landscape: {
+    id: "landscape",
+    label: "Natur & Landskap",
+    shortLabel: "Landskap",
+    tagline: "Nordisk lys, atmosf\xE6risk dybde og v\xE6r",
+    isPhotographic: true,
+    positiveTokens: [
+      "award-winning National Geographic landscape photograph",
+      "atmospheric perspective",
+      "volumetric mist and weather realism",
+      "crisp foreground-to-infinity sharpness",
+      "medium format Phase One IQ4 150MP"
+    ],
+    negativeTokens: [
+      "oversharpened",
+      "fake neon sky",
+      "flat lighting",
+      "blurry horizon",
+      "digital painting"
+    ],
+    defaultLens: "24mm-wide",
+    defaultLighting: "blue-hour",
+    recommendedLut: "nordic-mist",
+    accentColor: "#10B981"
+  },
+  product: {
+    id: "product",
+    label: "Produkt & Reklame",
+    shortLabel: "Produkt",
+    tagline: "Studiofoto for nettbutikk, mat og kampanje",
+    isPhotographic: true,
+    positiveTokens: [
+      "high-end commercial studio product photography",
+      "precision specular highlights",
+      "tactile material reflections",
+      "clean editorial composition",
+      "luxury campaign aesthetic"
+    ],
+    negativeTokens: [
+      "cluttered background",
+      "messy shadows",
+      "amateur flash",
+      "distorted packaging",
+      "low resolution"
+    ],
+    defaultLens: "100mm-macro",
+    defaultLighting: "studio-softbox",
+    recommendedLut: "crisp-commercial",
+    accentColor: "#F59E0B"
+  },
+  architecture: {
+    id: "architecture",
+    label: "Arkitektur & Interi\xF8r",
+    shortLabel: "Arkitektur",
+    tagline: "Skandinavisk romf\xF8lelse og rette linjer",
+    isPhotographic: true,
+    positiveTokens: [
+      "Architectural Digest editorial photography",
+      "corrected vertical lines with tilt-shift optics",
+      "tactile timber concrete and glass materials",
+      "balanced interior warm glow and exterior ambient light"
+    ],
+    negativeTokens: [
+      "warped perspective",
+      "crooked walls",
+      "fisheye distortion",
+      "cluttered furniture"
+    ],
+    defaultLens: "24mm-wide",
+    defaultLighting: "blue-hour",
+    recommendedLut: "nordic-mist",
+    accentColor: "#06B6D4"
+  },
+  illustration: {
+    id: "illustration",
+    label: "Kunst & Illustrasjon",
+    shortLabel: "Kunst/Maleri",
+    tagline: "Akvarell, oljemaleri og redaksjonell kunst",
+    isPhotographic: false,
+    positiveTokens: [
+      "museum-grade fine art illustration",
+      "tactile cold-press cotton paper and expressive brushwork",
+      "rich pigment granulation",
+      "masterful color harmony and focal composition"
+    ],
+    negativeTokens: [
+      "photographic snapshot",
+      "cheap clip-art",
+      "muddy colors",
+      "pixelated edges",
+      "watermark"
+    ],
+    defaultLens: "auto",
+    defaultLighting: "golden-hour",
+    recommendedLut: "warm-atelier",
+    accentColor: "#A855F7"
+  },
+  stylized3d: {
+    id: "stylized3d",
+    label: "3D, Spill & Pixar",
+    shortLabel: "3D & Spill",
+    tagline: "Karakterdesign, Octane og animasjonsfilm",
+    isPhotographic: false,
+    positiveTokens: [
+      "feature-film quality 3D stylized render",
+      "Pixar and Unreal Engine 5 path-traced global illumination",
+      "subsurface scattering on organic materials",
+      "tactile miniature craftsmanship",
+      "cinematic volumetric depth"
+    ],
+    negativeTokens: [
+      "low-poly",
+      "flat mobile game textures",
+      "jagged aliasing",
+      "unlit shaders"
+    ],
+    defaultLens: "50mm-leica",
+    defaultLighting: "golden-hour",
+    recommendedLut: "vivid-cinema",
+    accentColor: "#3B82F6"
+  },
+  anime: {
+    id: "anime",
+    label: "Anime & Konsept",
+    shortLabel: "Anime",
+    tagline: "Kino-anime, manga og sci-fi konseptkunst",
+    isPhotographic: false,
+    positiveTokens: [
+      "masterpiece theatrical anime key visual",
+      "Makoto Shinkai and Studio Ghibli inspired atmospheric background art",
+      "crisp expressive linework",
+      "luminous painterly sky and dramatic light rays"
+    ],
+    negativeTokens: [
+      "western 3d CGI",
+      "blurry lineart",
+      "anatomical distortion",
+      "generic sketch"
+    ],
+    defaultLens: "35mm-f2",
+    defaultLighting: "cinema-noir",
+    recommendedLut: "vivid-cinema",
+    accentColor: "#F43F5E"
+  },
+  design_logo: {
+    id: "design_logo",
+    label: "Logo, Plakat & Tekst",
+    shortLabel: "Logo & Tekst",
+    tagline: "Grafisk design, emblemer og skarp typografi",
+    isPhotographic: false,
+    positiveTokens: [
+      "award-winning Scandinavian graphic design",
+      "Swiss modernist grid precision",
+      "razor-sharp vector geometry and clean kerning",
+      "high-contrast balanced negative space"
+    ],
+    negativeTokens: [
+      "garbled gibberish text",
+      "misspelled letters",
+      "messy gradients",
+      "busy background clutter",
+      "blurry edges"
+    ],
+    defaultLens: "auto",
+    defaultLighting: "studio-softbox",
+    recommendedLut: "crisp-commercial",
+    accentColor: "#EAB308"
+  }
+};
+var LENSES = {
+  auto: {
+    id: "auto",
+    label: "AI-Regiss\xF8r Auto",
+    focalBadge: "AUTO",
+    description: "Agenten velger optimal optikk for motivet",
+    promptFragment: "optimal focal length and balanced composition"
+  },
+  "85mm-f1.4": {
+    id: "85mm-f1.4",
+    label: "Portrett & Bokeh",
+    focalBadge: "85mm f/1.4",
+    description: "Myk uskarp bakgrunn og flatterende ansiktsproporsjoner",
+    promptFragment: "shot on 85mm prime lens at f/1.4, shallow depth of field, creamy background separation"
+  },
+  "35mm-f2": {
+    id: "35mm-f2",
+    label: "Kino & Gatefoto",
+    focalBadge: "35mm f/2.0",
+    description: "Naturlig fortellende perspektiv med milj\xF8 rundt motivet",
+    promptFragment: "shot on 35mm Summicron f/2.0 lens, cinematic environmental framing"
+  },
+  "24mm-wide": {
+    id: "24mm-wide",
+    label: "Vidvinkel & Natur",
+    focalBadge: "24mm f/2.8",
+    description: "Storsl\xE5tt dybde for landskap, fjorder og arkitektur",
+    promptFragment: "shot on 24mm wide-angle f/2.8 lens, expansive depth and crisp edge-to-edge clarity"
+  },
+  "100mm-macro": {
+    id: "100mm-macro",
+    label: "Makro & Produkt",
+    focalBadge: "100mm Macro",
+    description: "Ekstrem detaljskarphet i vanndr\xE5per, stoff, mat og glass",
+    promptFragment: "shot on 100mm f/2.8 macro lens, microscopic material detail and crisp specular highlights"
+  },
+  "50mm-leica": {
+    id: "50mm-leica",
+    label: "Klassisk Menneske\xF8ye",
+    focalBadge: "50mm f/1.4",
+    description: "Autentisk, tidl\xF8s perspektivgjengivelse uten forvrengning",
+    promptFragment: "shot on 50mm Leica Summilux f/1.4 lens, natural human-eye perspective"
+  }
+};
+var LIGHTING_PRESETS = {
+  auto: {
+    id: "auto",
+    label: "Naturlig tilpasset",
+    description: "Tilpasser lyset etter motiv og stemning",
+    promptFragment: "physically accurate natural lighting"
+  },
+  "golden-hour": {
+    id: "golden-hour",
+    label: "Gyllen time",
+    description: "Lav, varm kveldssol med lange myke skygger",
+    promptFragment: "warm golden hour sunlight at low angle, soft directional rim light, atmospheric warmth"
+  },
+  "nordic-overcast": {
+    id: "nordic-overcast",
+    label: "Nordisk dagslys",
+    description: "Diffust, kj\xF8lig og ekstremt flatterende vindus-/skylys",
+    promptFragment: "soft diffused Scandinavian overcast daylight, gentle tonal roll-off, authentic natural shadows"
+  },
+  "studio-softbox": {
+    id: "studio-softbox",
+    label: "Proff Studiolys",
+    description: "Tre-punkts Profoto softboks med presis kantbelysning",
+    promptFragment: "three-point Profoto studio softbox lighting, crisp rim light separation, controlled reflections"
+  },
+  "cinema-noir": {
+    id: "cinema-noir",
+    label: "Dramatisk Kinolys",
+    description: "Dyp chiaroscuro-kontrast og stemningsfulle lyskjegler",
+    promptFragment: "dramatic Roger Deakins inspired cinematic lighting, volumetric light beams, deep rich shadows"
+  },
+  "blue-hour": {
+    id: "blue-hour",
+    label: "Bl\xE5time & Gl\xF8d",
+    description: "Dyp arktisk skumring kombinert med varme lyskilder",
+    promptFragment: "arctic twilight blue hour ambiance contrasted with warm tungsten accent glow"
+  }
+};
+var ASPECT_RATIOS = {
+  "1:1": {
+    id: "1:1",
+    label: "1:1",
+    useCase: "Kvadrat \xB7 Instagram",
+    width: 1024,
+    height: 1024,
+    ratioCss: "1 / 1"
+  },
+  "16:9": {
+    id: "16:9",
+    label: "16:9",
+    useCase: "Bredformat \xB7 PC / Kino",
+    width: 1344,
+    height: 768,
+    ratioCss: "16 / 9"
+  },
+  "9:16": {
+    id: "9:16",
+    label: "9:16",
+    useCase: "Vertikal \xB7 Mobil / Story",
+    width: 768,
+    height: 1344,
+    ratioCss: "9 / 16"
+  },
+  "4:5": {
+    id: "4:5",
+    label: "4:5",
+    useCase: "Portrett \xB7 Redaksjonell",
+    width: 896,
+    height: 1120,
+    ratioCss: "4 / 5"
+  },
+  "3:2": {
+    id: "3:2",
+    label: "3:2",
+    useCase: "Klassisk Fullformat",
+    width: 1216,
+    height: 832,
+    ratioCss: "3 / 2"
+  },
+  "21:9": {
+    id: "21:9",
+    label: "21:9",
+    useCase: "Ultrabred Kino",
+    width: 1536,
+    height: 640,
+    ratioCss: "21 / 9"
+  }
+};
+var QUALITY_TIERS = {
+  free: {
+    id: "free",
+    label: "Gratis Studio",
+    badge: "0 kr",
+    costNok: 0,
+    costOre: 0,
+    speedEstimate: "~3\u20135 sek",
+    modelId: "flux-free-cloud",
+    modelLabel: "FLUX Cloud (Gratis)",
+    description: "Fungerer umiddelbart uten API-n\xF8kkel eller kort. Perfekt for fri utforskning.",
+    upscaleIncluded: false
+  },
+  draft: {
+    id: "draft",
+    label: "Hurtigutkast",
+    badge: "4 \xF8re",
+    costNok: 0.04,
+    costOre: 4,
+    speedEstimate: "~1.1 sek",
+    modelId: "fal-ai/flux/schnell",
+    modelLabel: "FLUX.1 [schnell]",
+    description: "Lynrask testing av komposisjon og id\xE9er \u2013 lag 25 utkast for kun 1 krone.",
+    upscaleIncluded: false
+  },
+  studio_hd: {
+    id: "studio_hd",
+    label: "Studio HD",
+    badge: "38 \xF8re",
+    costNok: 0.38,
+    costOre: 38,
+    speedEstimate: "~3.8 sek",
+    modelId: "fal-ai/flux-pro/v1.1",
+    modelLabel: "FLUX 1.1 [pro] HD",
+    description: "Flaggskip-fotorealisme, presis tekstgjengivelse, ekte hudtekstur og dybde.",
+    upscaleIncluded: false
+  },
+  master_4k: {
+    id: "master_4k",
+    label: "Master 4K",
+    badge: "42 \xF8re",
+    costNok: 0.42,
+    costOre: 42,
+    speedEstimate: "~5.2 sek",
+    modelId: "fal-ai/flux-pro/v1.1-ultra",
+    modelLabel: "FLUX 1.1 [pro] + 4K Upscale",
+    description: "Toppmodellen kombinert med h\xF8yoppl\xF8selig detaljoppskalering klar for trykk.",
+    upscaleIncluded: true
+  }
+};
+
+// agents/studio-graph/dictionary.ts
+function nw(pattern) {
+  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${pattern})(?![\\p{L}\\p{N}])`, "giu");
+}
+var NORWEGIAN_LANDMARK_RULES = [
+  {
+    triggerNo: nw("operaen(\\s+i\\s+oslo)?|oslo\\s+opera(hus)?"),
+    replaceEn: /\b(the\s+)?(oslo\s+opera\s+house|opera\s+house(\s+in\s+oslo)?|opera\s+in\s+oslo|operaen(\s+(i|in)\s+oslo)?|the\s+opera)(\s+(i|in)\s+oslo)?\b/i,
+    visualDescription: "the iconic Oslo Opera House in Bj\xF8rvika Oslo Norway, sleek angular white Carrara marble and glass modern architecture rising from the Oslo fjord waterfront"
+  },
+  {
+    triggerNo: nw("nidarosdomen"),
+    replaceEn: /\b(the\s+)?(nidaros\s+cathedral|nidarosdomen)(\s+in\s+trondheim)?\b/i,
+    visualDescription: "Nidaros Cathedral gothic stone cathedral with ornate west front facade in Trondheim Norway"
+  },
+  {
+    triggerNo: nw("bryggen(\\s+i\\s+bergen)?"),
+    replaceEn: /\b(the\s+)?(bryggen(\s+wharf)?(\s+in\s+bergen)?)\b/i,
+    visualDescription: "historic colorful wooden Hanseatic wharf buildings of Bryggen along the harbor in Bergen Norway"
+  },
+  {
+    triggerNo: nw("preikestolen"),
+    replaceEn: /\b(the\s+)?(pulpit\s+rock|preikestolen)\b/i,
+    visualDescription: "Pulpit Rock Preikestolen sheer flat-topped granite cliff towering 604 meters above Lysefjorden Norway"
+  },
+  {
+    triggerNo: nw("trolltunga"),
+    replaceEn: /\b(the\s+)?trolltunga\b/i,
+    visualDescription: "Trolltunga dramatic horizontal rock ledge jutting out high above glacial Lake Ringedalsvatnet Norway"
+  },
+  {
+    triggerNo: nw("holmenkollen"),
+    replaceEn: /\b(the\s+)?holmenkollen(\s+ski\s+jump)?\b/i,
+    visualDescription: "Holmenkollen iconic modern steel and concrete ski jump tower overlooking Oslo Norway"
+  },
+  {
+    triggerNo: nw("slottet\\s+i\\s+oslo|det\\s+kongelige\\s+slott"),
+    replaceEn: /\b(the\s+)?(royal\s+palace(\s+in\s+oslo)?|slottet\s+i\s+oslo)\b/i,
+    visualDescription: "The Royal Palace neoclassical yellow stucco landmark at the top of Karl Johans gate in Oslo Norway"
+  }
+];
+function enrichNorwegianLandmarks(translatedEnglish, originalPrompt) {
+  let result = translatedEnglish;
+  for (const rule of NORWEGIAN_LANDMARK_RULES) {
+    if (result.includes(rule.visualDescription)) {
+      continue;
+    }
+    rule.triggerNo.lastIndex = 0;
+    if (rule.triggerNo.test(originalPrompt)) {
+      if (rule.replaceEn.test(result)) {
+        result = result.replace(rule.replaceEn, rule.visualDescription);
+      } else {
+        result = `${result}, ${rule.visualDescription}`;
+      }
+    }
+  }
+  return result.replace(/\s+/g, " ").trim();
+}
+var NORWEGIAN_VISUAL_LEXICON = [
+  // Fjern kommando-prefikser ("lag et bilde av ...")
+  [
+    /^(kan\s+du\s+)?(vær\s+så\s+snill\s+og\s+)?(lage?|generere?|tegne?|vise?|skape?|male?|ta)(\s+meg)?(\s+(et|en|ei))?(\s+(flott|fint|kult|nydelig|realistisk|fotorealistisk|skarpt))?(\s+(bilde|foto|fotografi|illustrasjon|maleri|portrett|design))?\s+(av|med|fra|over)\s+/iu,
+    ""
+  ],
+  [/^(et|en|ei)\s+(bilde|foto|fotografi)\s+(av|fra|med)\s+/iu, ""],
+  // Sammensatte uttrykk først
+  [nw("(en|ei|et)?\\s*ung\\s+(kvinne|dame)"), "a young Scandinavian woman"],
+  [nw("(en|ei|et)?\\s*ung\\s+mann"), "a young man"],
+  [nw("(en\\s+)?eldre\\s+fisker"), "a weathered elderly fisherman"],
+  [nw("portrett\\s+av"), "intimate editorial portrait of"],
+  [nw("n\xE6rbilde\\s+av"), "detailed close-up shot of"],
+  [nw("m\xF8rk\\s+ullgenser"), "dark charcoal chunky Nordic wool sweater"],
+  [nw("gul\\s+oljehyre"), "heavy yellow maritime oilskin rain jacket"],
+  [nw("skarpt\\s+blikk"), "expressive sharp gaze"],
+  [nw("regnv\xE5tt\\s+vindu"), "rain-speckled glass window"],
+  [nw("norsk\\s+fjord"), "dramatic Norwegian fjord surrounded by steep granite cliffs"],
+  [nw("nordisk\\s+skog"), "enchanted mossy Nordic pine forest"],
+  [nw("r\xF8de\\s+rorbuer"), "traditional red wooden fishermen cabins on stilts"],
+  [nw("(en\\s+)?r\xF8d\\s+sportsbil"), "a sleek crimson electric sports car"],
+  [nw("svingete\\s+v\xE5t"), "wet winding"],
+  [nw("nybakt\\s+kanelbolle"), "freshly baked artisanal Scandinavian cinnamon bun"],
+  [nw("dampende\\s+kaffekopp"), "steaming ceramic artisan coffee cup"],
+  [nw("brent\\s+tre"), "charred timber"],
+  [nw("varm\\s+gl\xF8d\\s+innenfra"), "warm inviting interior tungsten glow"],
+  [nw("minimalistisk\\s+logo"), "clean minimalist geometric brand emblem logo"],
+  [nw("med\\s+teksten"), "featuring crisp typography reading"],
+  [nw("i\\s+bakgrunnen"), "in the background"],
+  [nw("i\\s+forgrunnen"), "in the foreground"],
+  [nw("ved\\s+siden\\s+av"), "beside"],
+  [nw("midt\\s+i"), "in the middle of"],
+  [nw("p\xE5\\s+toppen\\s+av"), "on top of"],
+  [nw("p\xE5\\s+taket\\s+av"), "on the roof of"],
+  // Mennesker & Roller
+  [nw("kvinne(r|n)?|dame(r|n)?"), "woman"],
+  [nw("mann(en)?|menn"), "man"],
+  [nw("jente(r|n)?"), "girl"],
+  [nw("gutt(er|en)?"), "boy"],
+  [nw("barn(a|et)?"), "child"],
+  [nw("ung(t|e)?"), "young"],
+  [nw("baby"), "baby"],
+  [nw("familie(n)?"), "family"],
+  [nw("venner|venn(en)?"), "friends"],
+  [nw("fisker"), "fisherman"],
+  [nw("astronaut"), "astronaut"],
+  [nw("viking(er)?"), "Norse viking warrior"],
+  [nw("kokk"), "chef"],
+  [nw("kunstner"), "artist"],
+  [nw("musiker"), "musician"],
+  [nw("ansikt(et)?"), "face"],
+  [nw("\xF8yne(ne)?"), "eyes"],
+  [nw("smil(er|ende)?"), "smiling warmly"],
+  [nw("fregner"), "natural freckles"],
+  [nw("skjegg"), "textured beard"],
+  [nw("h\xE5r(et)?"), "hair"],
+  // Dyr & Skapninger
+  [nw("hund(en|er)?"), "dog"],
+  [nw("valp(en)?"), "puppy"],
+  [nw("katt(en|er)?"), "cat"],
+  [nw("kattunge"), "kitten"],
+  [nw("hest(en|er)?"), "horse"],
+  [nw("ulv(en|er)?"), "wolf"],
+  [nw("bj\xF8rn(en)?"), "bear"],
+  [nw("isbj\xF8rn"), "polar bear"],
+  [nw("elg(en)?"), "majestic moose"],
+  [nw("hjort(en)?"), "stag deer"],
+  [nw("reinsdyr"), "Nordic reindeer"],
+  [nw("fjellrev"), "fluffy arctic fox"],
+  [nw("rev(en)?"), "red fox"],
+  [nw("\xF8rn(en)?"), "golden eagle"],
+  [nw("ugle(n)?"), "owl"],
+  [nw("fugl(en|er)?"), "bird"],
+  [nw("hval(en)?"), "whale"],
+  [nw("drage(n)?"), "majestic dragon"],
+  [nw("robot(en)?"), "detailed robot"],
+  // Natur, Vær & Steder
+  [nw("nordlys(et)?"), "luminous green and violet aurora borealis"],
+  [nw("solnedgang(en)?"), "dramatic golden sunset"],
+  [nw("soloppgang(en)?"), "crisp misty sunrise"],
+  [nw("midnattssol"), "golden arctic midnight sun"],
+  [nw("bl\xE5time(n)?"), "arctic blue hour twilight"],
+  [nw("skumring(en)?"), "atmospheric dusk twilight"],
+  [nw("kveldslys"), "warm evening light"],
+  [nw("morgenlys"), "golden morning sunlight"],
+  [nw("sollys"), "natural sunlight"],
+  [nw("m\xE5neskinn"), "silver moonlight"],
+  [nw("m\xE5ne(n)?"), "moon"],
+  [nw("stjernehimmel"), "starry night sky"],
+  [nw("himmel(en)?"), "sky"],
+  [nw("sky(er|ene)?"), "atmospheric clouds"],
+  [nw("regnv\xE6r"), "rainfall with wet reflections and raindrops"],
+  [nw("regn(er)?"), "rain"],
+  [nw("lyn\\s+og\\s+torden|tordenv\xE6r"), "dramatic thunderstorm with lightning"],
+  [nw("sn\xF8storm"), "swirling blizzard snow"],
+  [nw("sn\xF8dekt(e)?"), "snow-covered"],
+  [nw("sn\xF8(en)?"), "crisp snow"],
+  [nw("is(en)?|isbre"), "glacial ice"],
+  [nw("t\xE5ke(te)?"), "drifting atmospheric mist"],
+  [nw("fjord(en|er)?"), "deep dramatic Norwegian fjord"],
+  [nw("fjellvei"), "winding mountain road"],
+  [nw("fjellkam"), "rugged alpine ridge"],
+  [nw("fjell(topper|topp|ene|et)?"), "rugged mountains"],
+  [nw("fossefall|foss(en)?"), "cascading waterfall"],
+  [nw("elv(en|a)?"), "crystal clear river"],
+  [nw("innsj\xF8|vann(et)?"), "calm reflective lake"],
+  [nw("hav(et)?|sj\xF8(en)?"), "ocean waves"],
+  [nw("strand(en|a)?"), "sandy beach shoreline"],
+  [nw("\xF8y(a|er)?"), "coastal island"],
+  [nw("skog(en)?"), "lush pine forest"],
+  [nw("tre|tr\xE6r(ne)?"), "trees"],
+  [nw("blomst(er|ene)?"), "wildflowers"],
+  [nw("eng(a|en)?"), "sunlit meadow"],
+  [nw("\xF8rken"), "sand dunes desert"],
+  [nw("verdensrommet"), "deep outer space nebula"],
+  // By, Bygninger & Kjøretøy
+  [nw("by(en)?|storby"), "vibrant city"],
+  [nw("gate(n|r)?"), "cobblestone street"],
+  [nw("havneby|havn(a|en)?"), "harbor waterfront"],
+  [nw("rorbu(er)?"), "red wooden fishermen cabins on stilts"],
+  [nw("hytte|t\xF8mmerhytte"), "cozy Nordic timber cabin"],
+  [nw("hus(et)?"), "house"],
+  [nw("slott(et)?"), "castle"],
+  [nw("kirke|stavkirke"), "wooden stave church"],
+  [nw("fyrt\xE5rn"), "coastal lighthouse on rocky cliffs"],
+  [nw("bro(en)?"), "bridge"],
+  [nw("romskip"), "futuristic spacecraft"],
+  [nw("sportsbil"), "sleek sports car"],
+  [nw("bil(en)?"), "car"],
+  [nw("motorsykkel"), "motorcycle"],
+  [nw("sykkel"), "bicycle"],
+  [nw("tog(et)?"), "train"],
+  [nw("fly(et)?"), "aircraft"],
+  [nw("treb\xE5t"), "handcrafted wooden boat"],
+  [nw("seilb\xE5t"), "sailboat"],
+  [nw("b\xE5t(en)?|skip(et)?"), "boat"],
+  // Mat, Drikke, Klær & Interiør
+  [nw("kanelbolle(r)?"), "artisanal cinnamon bun"],
+  [nw("perlesukker"), "pearl sugar"],
+  [nw("brunost"), "Norwegian caramel whey cheese"],
+  [nw("br\xF8d"), "crusty artisan bread"],
+  [nw("kake"), "pastry cake"],
+  [nw("mat"), "gourmet food"],
+  [nw("kaffekopp"), "ceramic coffee cup"],
+  [nw("kaffe"), "coffee"],
+  [nw("kaffebrenneri"), "specialty coffee roastery"],
+  [nw("parfymeflaske"), "luxury glass perfume bottle"],
+  [nw("klokke|armb\xE5ndsur"), "luxury mechanical wristwatch"],
+  [nw("messingkork"), "brushed brass cap"],
+  [nw("skiferstein"), "wet dark slate stone"],
+  [nw("vanndr\xE5per"), "water droplets"],
+  [nw("trebord"), "rustic oak table"],
+  [nw("bord(et)?"), "table"],
+  [nw("stol(en)?"), "chair"],
+  [nw("stue(n)?"), "Scandinavian living room interior"],
+  [nw("kj\xF8kken(et)?"), "modern kitchen interior"],
+  [nw("soverom"), "serene bedroom interior"],
+  [nw("peis(en|ild)?"), "glowing fireplace"],
+  [nw("stearinlys"), "warm candlelight"],
+  [nw("vindu(et)?"), "window"],
+  [nw("glassflater"), "floor-to-ceiling glass"],
+  [nw("ullgenser|genser"), "knitted wool sweater"],
+  [nw("jakke"), "jacket"],
+  [nw("kjole"), "flowing dress"],
+  [nw("skjerf"), "woven scarf"],
+  // Farger, Adjektiver & Kunstuttrykk
+  [nw("r\xF8d(t|e)?"), "crimson red"],
+  [nw("bl\xE5(tt|e)?"), "deep blue"],
+  [nw("gr\xF8nn(t|e)?"), "emerald green"],
+  [nw("gul(t|e)?"), "golden yellow"],
+  [nw("hvit(t|e)?"), "crisp white"],
+  [nw("svart(e)?|sort(e)?"), "matte black"],
+  [nw("m\xF8rk(t|e)?"), "dark moody"],
+  [nw("lys(t|e|ende)?"), "glowing luminous"],
+  [nw("gyllen(t|e)?|gull"), "warm golden"],
+  [nw("s\xF8lv"), "brushed silver"],
+  [nw("vakker(t|re)?|nydelig"), "breathtaking"],
+  [nw("dramatisk(e)?"), "dramatic"],
+  [nw("koselig(e)?"), "cozy warm"],
+  [nw("moderne"), "contemporary minimalist"],
+  [nw("gammel(t|le)?|antikk"), "weathered vintage"],
+  [nw("stor(t|e)?|mektig"), "grand"],
+  [nw("liten|lite|sm\xE5"), "small delicate"],
+  [nw("magisk(e)?|eventyrlig(e)?"), "enchanted magical"],
+  [nw("futuristisk(e)?"), "futuristic sci-fi"],
+  [nw("fotorealistisk(e)?"), "ultra-photorealistic"],
+  [nw("n\xE6rbilde"), "detailed close-up"],
+  [nw("akvarell"), "fine-art watercolor"],
+  [nw("oljemaleri"), "impasto oil painting"],
+  [nw("blyantskisse"), "graphite pencil sketch"],
+  [nw("plakat"), "editorial graphic poster"],
+  // Verb & Preposisjoner
+  [nw("l\xF8per|l\xF8pende"), "running"],
+  [nw("g\xE5r|g\xE5ende"), "walking"],
+  [nw("st\xE5r|st\xE5ende"), "standing"],
+  [nw("sitter|sittende"), "sitting"],
+  [nw("kj\xF8rer|kj\xF8rende"), "driving"],
+  [nw("flyr|flyvende"), "flying"],
+  [nw("leser"), "reading"],
+  [nw("spiser"), "eating"],
+  [nw("drikker"), "drinking"],
+  [nw("ser\\s+utover"), "looking out over"],
+  [nw("som\\s+er"), "that is"],
+  [nw("som"), "that"],
+  [nw("utenfor"), "outside"],
+  [nw("inne\\s+i"), "inside"],
+  [nw("p\xE5\\s+en|p\xE5\\s+ei|p\xE5\\s+et"), "on a"],
+  [nw("p\xE5"), "on"],
+  [nw("i\\s+en|i\\s+ei|i\\s+et"), "in a"],
+  [nw("i"), "in"],
+  [nw("ved\\s+en|ved\\s+et"), "by a"],
+  [nw("ved"), "by"],
+  [nw("langs"), "along"],
+  [nw("under"), "beneath"],
+  [nw("over"), "above"],
+  [nw("foran"), "in front of"],
+  [nw("bak"), "behind"],
+  [nw("mellom"), "between"],
+  [nw("gjennom"), "through"],
+  [nw("rundt"), "around"],
+  [nw("fra"), "from"],
+  [nw("til"), "to"],
+  [nw("og"), "and"],
+  [nw("med"), "with"],
+  [nw("uten"), "without"],
+  [nw("en|ei|et"), "a"]
+];
+var NORWEGIAN_INDICATOR_WORDS = nw(
+  "en|ei|et|p\xE5|med|og|av|foran|bak|utenfor|ung|dame|kvinne|mann|jente|gutt|hund|katt|operaen|oslo|solnedgang|regnv\xE6r|nordlys|portrett|n\xE6rbilde|fjell|fjord|hytte|bilde|farger|lys|skog|strand"
+);
+function detectPromptLanguage(input) {
+  const hasNoChars = /[æøåÆØÅ]/.test(input);
+  const hasNoWords = NORWEGIAN_INDICATOR_WORDS.test(input);
+  NORWEGIAN_INDICATOR_WORDS.lastIndex = 0;
+  const hasEnWords = /\b(the|with|cinematic|portrait|lighting|mountain|sunset|standing|wearing)\b/i.test(
+    input
+  );
+  if ((hasNoChars || hasNoWords) && hasEnWords) return "mixed";
+  if (hasNoChars || hasNoWords) return "no";
+  return "en";
+}
+function extractQuotedText(input) {
+  const match = input.match(/«([^»]+)»/) || input.match(/"([^"]+)"/) || input.match(/'([^']+)'/) || input.match(/teksten\s+([A-ZÆØÅ0-9][A-ZÆØÅ0-9\s-]{1,28})/);
+  return match ? match[1].trim() : null;
+}
+function translateNorwegianConceptToStudioEnglish(rawPrompt) {
+  const placeholders = [];
+  let working = rawPrompt.replace(/(«[^»]+»|"[^"]+"|'[^']+')/g, (match) => {
+    placeholders.push(match);
+    return `__QUOTE_${placeholders.length - 1}__`;
+  });
+  for (const [pattern, replacement] of NORWEGIAN_VISUAL_LEXICON) {
+    pattern.lastIndex = 0;
+    working = working.replace(pattern, replacement);
+  }
+  working = enrichNorwegianLandmarks(working, rawPrompt);
+  working = working.replace(/__QUOTE_(\d+)__/g, (_, idx) => placeholders[Number(idx)] ?? "");
+  return working.replace(/\s+/g, " ").trim();
+}
+
+// agents/studio-graph/executeStudioGraph.ts
+function executeStudioGraph(req, preTranslatedSubject) {
+  const cleanPrompt = req.prompt.trim() || "Dramatisk norsk fjordlandskap i gyllen kveldssol";
+  const genreSpec = GENRES[req.genre] ?? GENRES.photorealism;
+  const aspectSpec = ASPECT_RATIOS[req.aspectRatio] ?? ASPECT_RATIOS["16:9"];
+  const tierSpec = QUALITY_TIERS[req.qualityTier] ?? QUALITY_TIERS.free;
+  const effectiveLensId = req.lens;
+  const effectiveLightingId = req.lighting;
+  const lensSpec = LENSES[effectiveLensId] ?? LENSES.auto;
+  const lightingSpec = LIGHTING_PRESETS[effectiveLightingId] ?? LIGHTING_PRESETS.auto;
+  const resolvedSeed = typeof req.seed === "number" && req.seed > 0 ? Math.floor(req.seed) : Math.floor(1e5 + Math.random() * 899999);
+  const lang = detectPromptLanguage(cleanPrompt);
+  const quotedText = extractQuotedText(cleanPrompt);
+  const mentionsPerson = /(?<![\p{L}\p{N}])(kvinne|dame|mann|person|ansikt|portrett|jente|gutt|barn|fisker|modell|woman|lady|man|girl|boy|portrait|person)(?![\p{L}\p{N}])/iu.test(
+    cleanPrompt
+  ) || req.genre === "portrait";
+  const node1 = {
+    nodeId: "intent_analyst",
+    name: "Intensjons- & Sjanger-analytiker",
+    role: "Motiv- & spr\xE5kanalyse",
+    status: "completed",
+    durationMs: 18,
+    summary: `Spr\xE5k: ${lang === "no" ? "Norsk" : lang === "mixed" ? "Norsk/Engelsk" : "Engelsk"} \xB7 Sjanger: ${genreSpec.shortLabel}${quotedText ? ` \xB7 Tekst: "${quotedText}"` : ""}`,
+    highlights: [
+      `Detektert spr\xE5k: ${lang.toUpperCase()}`,
+      `Fotomodus: ${genreSpec.isPhotographic ? "Fysisk kameraoptikk aktiv" : "Kunstnerisk/grafisk medium aktiv"}`,
+      mentionsPerson ? "Anatomi- & hudteksturbeskyttelse aktivert" : "Milj\xF8- & materialfokus aktivert",
+      ...quotedText ? [`Eksakt typografi l\xE5st: "${quotedText}"`] : []
+    ],
+    payload: {
+      detectedLanguage: lang,
+      genre: req.genre,
+      mentionsPerson,
+      quotedText
+    }
+  };
+  const translatedSubject = preTranslatedSubject && preTranslatedSubject.trim().length > 0 ? preTranslatedSubject.trim() : translateNorwegianConceptToStudioEnglish(cleanPrompt);
+  const directedCore = translatedSubject;
+  const node2 = {
+    nodeId: "prompt_director",
+    name: "Magisk Prompt-regiss\xF8r",
+    role: "Norsk \u2192 Studio Engelsk regi",
+    status: "completed",
+    durationMs: 34,
+    summary: req.magicPrompt ? "Utvidet norsk id\xE9 til strukturert engelsk studio-beskrivelse" : "R\xE5-prompt beholdt uendret (Magisk Prompt avsl\xE5tt)",
+    highlights: [
+      req.magicPrompt ? "Norsk visuelt leksikon brukt med bevarte stedsnavn" : "Direkte prompt-modus",
+      `Komposisjonsanker lagt til for ${genreSpec.shortLabel}`
+    ],
+    payload: {
+      originalPrompt: cleanPrompt,
+      translatedSubject,
+      magicPromptEnabled: req.magicPrompt
+    }
+  };
+  const positiveParts = [directedCore];
+  if (req.magicPrompt) {
+    positiveParts.push(...genreSpec.positiveTokens.slice(0, 2));
+    if (genreSpec.isPhotographic && lensSpec.id !== "auto") {
+      positiveParts.push(lensSpec.promptFragment);
+    }
+    if (lightingSpec.id !== "auto") {
+      positiveParts.push(lightingSpec.promptFragment);
+    }
+    if (mentionsPerson && genreSpec.isPhotographic) {
+      positiveParts.push("natural skin texture, detailed eyes");
+    }
+  } else if (lensSpec.id !== "auto" || lightingSpec.id !== "auto") {
+    if (lensSpec.id !== "auto") positiveParts.push(lensSpec.promptFragment);
+    if (lightingSpec.id !== "auto") positiveParts.push(lightingSpec.promptFragment);
+  }
+  if (quotedText && !positiveParts.join(" ").includes(quotedText)) {
+    positiveParts.push(`crisp legible text reading "${quotedText}"`);
+  }
+  const masterPrompt = positiveParts.join(", ");
+  const negativeList = [
+    ...req.negativePrompt ? [req.negativePrompt.trim()] : [],
+    ...genreSpec.negativeTokens,
+    "blurry, low quality, jpeg artifacts, watermark, signature, cropped"
+  ];
+  const compiledNegativePrompt = Array.from(new Set(negativeList.filter(Boolean))).join(", ");
+  const node3 = {
+    nodeId: "optics_engineer",
+    name: "Optikk-, Lys- & Stil-ingeni\xF8r",
+    role: "Virtuelt kamera & stilfysikk",
+    status: "completed",
+    durationMs: 26,
+    summary: `${lensSpec.focalBadge} \xB7 ${lightingSpec.label} \xB7 LUT: ${genreSpec.recommendedLut}`,
+    highlights: [
+      `Optikk: ${lensSpec.label} (${lensSpec.focalBadge})`,
+      `Lyssetting: ${lightingSpec.label}`,
+      `Negativt skjold: ${genreSpec.negativeTokens.length + 3} artefakt-filtre aktive`
+    ],
+    payload: {
+      lens: lensSpec.id,
+      lighting: lightingSpec.id,
+      recommendedLut: genreSpec.recommendedLut,
+      masterPromptLength: masterPrompt.length
+    }
+  };
+  const batchCount = Math.max(1, Math.min(4, req.batchCount || 1));
+  const totalCostNok = Number((tierSpec.costNok * batchCount).toFixed(2));
+  const totalCostOre = tierSpec.costOre * batchCount;
+  const selectedProvider = req.qualityTier === "free" ? "builtin_free" : req.preferredProvider && req.preferredProvider !== "builtin_free" ? req.preferredProvider : "fal";
+  const typographyNotice = quotedText && req.qualityTier === "draft" ? "Tekst i bilde oppdaget: Studio HD anbefales for 100% rettskriving" : null;
+  const node4 = {
+    nodeId: "cost_model_router",
+    name: "\xD8konomi- & Modell-ruter",
+    role: "Kostnadsoptimal modellruting",
+    status: typographyNotice ? "warning" : "completed",
+    durationMs: 14,
+    summary: `${tierSpec.modelLabel} \xB7 ${aspectSpec.width}\xD7${aspectSpec.height}px \xB7 ${totalCostNok === 0 ? "0,00 kr (Gratis)" : `${totalCostNok.toFixed(2).replace(".", ",")} kr`}`,
+    highlights: [
+      `Valgt motor: ${tierSpec.modelLabel}`,
+      `Oppl\xF8sning: ${aspectSpec.width} \xD7 ${aspectSpec.height} px (${aspectSpec.label})`,
+      `Kostnad (${batchCount} ${batchCount === 1 ? "bilde" : "bilder"}): ${totalCostOre === 0 ? "0 \xF8re (Gratis)" : `${totalCostOre} \xF8re`}`,
+      ...typographyNotice ? [typographyNotice] : []
+    ],
+    payload: {
+      modelId: tierSpec.modelId,
+      provider: selectedProvider,
+      width: aspectSpec.width,
+      height: aspectSpec.height,
+      seed: resolvedSeed,
+      costNok: totalCostNok
+    }
+  };
+  const node5 = {
+    nodeId: "synthesis_worker",
+    name: "Syntese- & Diffusjonsmotor",
+    role: "Bildegenerering",
+    status: "completed",
+    durationMs: req.qualityTier === "draft" ? 980 : req.qualityTier === "free" ? 1420 : 2350,
+    summary: `Klargjort for ${tierSpec.modelLabel} (Seed #${resolvedSeed})`,
+    highlights: [
+      `Seed l\xE5st til #${resolvedSeed} for reproduserbar oppgradering`,
+      `Guidance / Kreativitet: ${req.creativity.toFixed(1)}`,
+      req.hasReferenceImage ? "Bilde-til-bilde referansestruktur tilkoblet" : "Tekst-til-bilde ren diffusjon"
+    ],
+    payload: {
+      seed: resolvedSeed,
+      guidanceScale: req.creativity,
+      batchCount
+    }
+  };
+  const baseQuality = req.qualityTier === "master_4k" ? 9.8 : req.qualityTier === "studio_hd" ? 9.6 : req.qualityTier === "draft" ? 8.9 : 9.1;
+  const qualityScoreEstimate = Number(
+    Math.min(9.9, baseQuality + (req.magicPrompt ? 0.1 : -0.2)).toFixed(1)
+  );
+  const node6 = {
+    nodeId: "quality_critic",
+    name: "Kvalitetskritiker & M\xF8rkerom",
+    role: "Kvalitetssjekk & etterarbeid",
+    status: "completed",
+    durationMs: 22,
+    summary: `Est. kvalitetsscore ${qualityScoreEstimate}/10 \xB7 M\xF8rkerom-LUT: ${genreSpec.recommendedLut}`,
+    highlights: [
+      `Anbefalt fargeprofil: ${genreSpec.recommendedLut}`,
+      req.qualityTier === "draft" || req.qualityTier === "free" ? "1-klikks oppgradering til Studio HD / 4K med samme Seed er klar" : "Master-oppl\xF8sning aktiv \u2013 klar for tapsfri PNG/WebP eksport"
+    ],
+    payload: {
+      qualityScoreEstimate,
+      recommendedLut: genreSpec.recommendedLut,
+      canUpgradeSameSeed: req.qualityTier !== "master_4k"
+    }
+  };
+  return {
+    runId: `run_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    timestamp: (/* @__PURE__ */ new Date()).toISOString(),
+    originalPrompt: cleanPrompt,
+    detectedLanguage: lang,
+    detectedTextInImage: quotedText,
+    masterPrompt,
+    compiledNegativePrompt,
+    resolvedWidth: aspectSpec.width,
+    resolvedHeight: aspectSpec.height,
+    resolvedSeed,
+    selectedModelId: tierSpec.modelId,
+    selectedModelLabel: tierSpec.modelLabel,
+    selectedProvider,
+    estimatedCostNok: totalCostNok,
+    estimatedCostOre: totalCostOre,
+    recommendedLut: genreSpec.recommendedLut,
+    qualityScoreEstimate,
+    nodes: [node1, node2, node3, node4, node5, node6]
+  };
+}
+
+// server/translate.ts
+function stripNorwegianCommandPrefix(input) {
+  return input.trim().replace(
+    /^(kan\s+du\s+)?(vær\s+så\s+snill\s+og\s+)?(lage?|generere?|tegne?|vise?|skape?|male?|ta)(\s+meg)?(\s+(et|en|ei))?(\s+(flott|fint|kult|nydelig|realistisk|fotorealistisk|skarpt))?(\s+(bilde|foto|fotografi|illustrasjon|maleri|portrett|design))?\s+(av|med|fra|over)\s+/iu,
+    ""
+  ).replace(/^(et|en|ei)\s+(bilde|foto|fotografi)\s+(av|fra|med)\s+/iu, "").trim();
+}
+async function fetchJsonWithTimeout(url, timeoutMs = 3500) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: {
+        "User-Agent": "Mozilla/5.0 ImageCreatorStudio/1.4",
+        Accept: "application/json"
+      }
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function translateNorwegianSubjectServer(rawPrompt) {
+  const stripped = stripNorwegianCommandPrefix(rawPrompt);
+  if (!stripped) return "scenic Norwegian landscape";
+  const lang = detectPromptLanguage(rawPrompt);
+  if (lang === "en") {
+    return enrichNorwegianLandmarks(stripped, rawPrompt);
+  }
+  const quotes = [];
+  const masked = stripped.replace(/(«[^»]+»|"[^"]+"|'[^']+')/g, (m) => {
+    quotes.push(m.replace(/[«»]/g, '"'));
+    return `__Q${quotes.length - 1}__`;
+  });
+  const finalize = (englishText) => {
+    const withLandmarks = enrichNorwegianLandmarks(englishText, rawPrompt);
+    return withLandmarks.replace(/__Q(\d+)__/gi, (_, i) => quotes[Number(i)] ?? "");
+  };
+  try {
+    const gtxUrl = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=no&tl=en&dt=t&q=${encodeURIComponent(
+      masked
+    )}`;
+    const data = await fetchJsonWithTimeout(gtxUrl, 3200);
+    if (Array.isArray(data) && Array.isArray(data[0])) {
+      const joined = data[0].map((seg) => Array.isArray(seg) && typeof seg[0] === "string" ? seg[0] : "").join("").trim();
+      if (joined.length > 1) {
+        return finalize(joined);
+      }
+    }
+  } catch {
+  }
+  try {
+    const mmUrl = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(
+      masked
+    )}&langpair=no|en`;
+    const mmData = await fetchJsonWithTimeout(mmUrl, 3500);
+    const txt = mmData?.responseData?.translatedText?.trim();
+    if (txt && txt.length > 1 && !txt.includes("MYMEMORY WARNING")) {
+      return finalize(txt);
+    }
+  } catch {
+  }
+  return finalize(translateNorwegianConceptToStudioEnglish(masked));
+}
+
+// server/vercel/httpUtil.ts
+async function readJsonBody(req) {
+  if (req.body && typeof req.body === "object") {
+    return req.body;
+  }
+  if (typeof req.body === "string" && req.body.trim().length > 0) {
+    return JSON.parse(req.body);
+  }
+  const chunks = [];
+  for await (const chunk of req) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
+  }
+  const raw = Buffer.concat(chunks).toString("utf8").trim();
+  if (!raw) return {};
+  return JSON.parse(raw);
+}
+function sendJson(res, statusCode, payload) {
+  const jsonStr = JSON.stringify(payload);
+  res.statusCode = statusCode;
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store");
+  res.end(jsonStr);
+}
+
+// server/vercel/plan.ts
+async function handler(req, res) {
+  if (req.method !== "POST") {
+    sendJson(res, 405, { error: "Kun POST st\xF8ttes" });
+    return;
+  }
+  try {
+    const payload = await readJsonBody(req);
+    const rawPrompt = String(payload.prompt || "");
+    const translatedSubject = await translateNorwegianSubjectServer(rawPrompt);
+    const result = executeStudioGraph(
+      {
+        prompt: rawPrompt,
+        negativePrompt: payload.negativePrompt ? String(payload.negativePrompt) : "",
+        genre: payload.genre || "photorealism",
+        qualityTier: payload.qualityTier || "free",
+        aspectRatio: payload.aspectRatio || "16:9",
+        lens: payload.lens || "auto",
+        lighting: payload.lighting || "auto",
+        magicPrompt: payload.magicPrompt ?? true,
+        seed: payload.seed ?? null,
+        creativity: Number(payload.creativity || 4.5),
+        batchCount: Number(payload.batchCount || 1),
+        preferredProvider: payload.preferredProvider || "builtin_free",
+        hasReferenceImage: Boolean(payload.hasReferenceImage)
+      },
+      translatedSubject
+    );
+    sendJson(res, 200, result);
+  } catch (error) {
+    sendJson(res, 400, {
+      error: error instanceof Error ? error.message : "Kunne ikke kj\xF8re Agent Graph"
+    });
+  }
+}
+export {
+  handler as default
+};

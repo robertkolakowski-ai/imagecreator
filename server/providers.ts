@@ -1,4 +1,3 @@
-import { Client } from '@gradio/client';
 import { QualityTierId } from '../agents/types';
 
 export interface ServerGenerateInput {
@@ -28,6 +27,7 @@ export interface ProviderAttempt {
 export interface ServerGenerateOutput {
   ok: boolean;
   sandboxRestricted?: boolean;
+  allowBrowserFallback?: boolean;
   imageUrl?: string;
   providerUsed?: string;
   paidUsed?: boolean;
@@ -137,17 +137,24 @@ function clampDim32(v: number): number {
 async function generateViaGradioFluxSpace(
   spaceId: string,
   input: ServerGenerateInput,
-  hfToken?: string
+  hfToken?: string,
+  maxWaitMs = 34000
 ): Promise<string> {
+  const { Client } = await import('@gradio/client');
+
   const validToken =
     hfToken && hfToken.trim().startsWith('hf_')
       ? (hfToken.trim() as `hf_${string}`)
       : undefined;
 
+  const connectTimeout = Math.min(12000, Math.max(5000, Math.floor(maxWaitMs * 0.4)));
   const client = await Promise.race([
     Client.connect(spaceId, validToken ? { token: validToken } : undefined),
     new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error(`Tidsavbrudd ved tilkobling til ${spaceId}`)), 15000)
+      setTimeout(
+        () => reject(new Error(`Tidsavbrudd ved tilkobling til ${spaceId}`)),
+        connectTimeout
+      )
     ),
   ]);
 
@@ -176,10 +183,14 @@ async function generateViaGradioFluxSpace(
             num_inference_steps: 4,
           };
 
+    const predictTimeout = Math.max(8000, maxWaitMs - connectTimeout);
     const result = await Promise.race([
       client.predict('/infer', payload),
       new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error(`Tidsavbrudd under GPU-generering på ${spaceId}`)), 38000)
+        setTimeout(
+          () => reject(new Error(`Tidsavbrudd under GPU-generering på ${spaceId}`)),
+          predictTimeout
+        )
       ),
     ]);
 
@@ -376,7 +387,10 @@ async function pickBestOnlineHordeModel(): Promise<{
   return { modelName: 'Flux.1-Schnell fp8 (Compact)', isFlux: true };
 }
 
-async function generateViaAiHorde(input: ServerGenerateInput): Promise<string> {
+async function generateViaAiHorde(
+  input: ServerGenerateInput,
+  maxWaitMs = 52000
+): Promise<string> {
   const chosen = await pickBestOnlineHordeModel();
 
   // Flux.1-Schnell bruker kun 4 steg -> tillater høyere oppløsning (opptil 896px) gratis!
@@ -431,7 +445,7 @@ async function generateViaAiHorde(input: ServerGenerateInput): Promise<string> {
     throw new Error('AI Horde returnerte ingen jobb-ID');
   }
 
-  const deadline = Date.now() + 55000;
+  const deadline = Date.now() + Math.max(12000, maxWaitMs);
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, 2400));
     const checkRes = await fetchWithTimeout(
@@ -689,6 +703,7 @@ export async function executeServerImageSynthesis(
     return {
       ok: false,
       sandboxRestricted: true,
+      allowBrowserFallback: true,
       attempts: [
         {
           provider: 'Server Outbound Check',
@@ -779,16 +794,26 @@ export async function executeServerImageSynthesis(
   }
 
   // 2. EKTE GRATIS AI-MOTORER (Krever INGEN API-nøkkel eller registrering!)
+  const isVercel = Boolean(process.env.VERCEL);
+  const overallDeadline = Date.now() + (isVercel ? 42000 : 120000);
+  const remainingMs = () => overallDeadline - Date.now();
+
   // 2A: Offisiell Black Forest Labs FLUX.1-schnell (ZeroGPU)
   const hitZeroGpu1 = await runStep(
     'FLUX.1 [schnell] · HuggingFace ZeroGPU (Gratis)',
     false,
-    () => generateViaGradioFluxSpace('black-forest-labs/FLUX.1-schnell', input, keys.hfToken)
+    () =>
+      generateViaGradioFluxSpace(
+        'black-forest-labs/FLUX.1-schnell',
+        input,
+        keys.hfToken,
+        isVercel ? 18000 : 35000
+      )
   );
   if (hitZeroGpu1) return hitZeroGpu1;
 
   // Hvis første nettverkskall feilet pga. isolert container-nettverk (f.eks. Arena E2B sandbox),
-  // gi beskjed umiddelbart slik at nettleseren tar over direkte uten å vente 30s!
+  // gi beskjed umiddelbart slik at nettleseren tar over direkte uten å vente!
   if (
     attempts.length > 0 &&
     attempts.every((a) => isNetworkSandboxBlockedError(a.error || ''))
@@ -796,42 +821,63 @@ export async function executeServerImageSynthesis(
     return {
       ok: false,
       sandboxRestricted: true,
+      allowBrowserFallback: true,
       attempts,
       errorMessage: 'Server kjører i nettverksisolert sandkasse – ruter direkte via nettleser.',
     };
   }
 
-  // 2B: Sekundær gratis FLUX.1 Space på HuggingFace ZeroGPU
-  const hitZeroGpu2 = await runStep(
-    'FLUX.1 Merged · HuggingFace ZeroGPU (Gratis)',
-    false,
-    () => generateViaGradioFluxSpace('multimodalart/FLUX.1-merged', input, keys.hfToken)
-  );
-  if (hitZeroGpu2) return hitZeroGpu2;
+  // På egen server (uten Vercels 60s grense) prøver vi også sekundær ZeroGPU
+  if (!isVercel && remainingMs() > 22000) {
+    const hitZeroGpu2 = await runStep(
+      'FLUX.1 Merged · HuggingFace ZeroGPU (Gratis)',
+      false,
+      () =>
+        generateViaGradioFluxSpace(
+          'multimodalart/FLUX.1-merged',
+          input,
+          keys.hfToken,
+          32000
+        )
+    );
+    if (hitZeroGpu2) return hitZeroGpu2;
+  }
 
-  // 2C: Pollinations Flux (2026 Unified + Legacy server-side)
-  const hitPollinations = await runStep(
-    'Pollinations · FLUX (Gratis)',
-    false,
-    () => generateViaPollinationsServer(input)
-  );
-  if (hitPollinations) return hitPollinations;
+  // 2C: Pollinations Flux (kun hvis vi har minst 12s igjen)
+  if (!isVercel && remainingMs() > 20000) {
+    const hitPollinations = await runStep(
+      'Pollinations · FLUX (Gratis)',
+      false,
+      () => generateViaPollinationsServer(input)
+    );
+    if (hitPollinations) return hitPollinations;
+  }
 
-  // 2D: AI Horde (100% gratis fellesskaps-GPU uten nøkkel)
-  const hitHorde = await runStep('AI Horde · Community GPU (Gratis)', false, () =>
-    generateViaAiHorde(input)
-  );
-  if (hitHorde) return hitHorde;
+  // 2D: AI Horde med Flux.1-Schnell / SDXL (innenfor gjenværende tidsbudsjett)
+  if (remainingMs() > 14000) {
+    const hordeBudget = Math.min(isVercel ? 22000 : 52000, remainingMs() - 2000);
+    const hitHorde = await runStep('AI Horde · FLUX/SDXL GPU (Gratis)', false, () =>
+      generateViaAiHorde(input, hordeBudget)
+    );
+    if (hitHorde) return hitHorde;
+  }
 
   const allBlocked = attempts.every((a) =>
     isNetworkSandboxBlockedError(a.error || '')
   );
 
+  // Tillat alltid sømløs nettleser-fallback i gratismodus (brukerens egen IP har personlig ZeroGPU-kvote!)
+  const hadPaidKeyAttempt = Boolean(
+    wantsPaid &&
+      (keys.falKey || keys.togetherKey || keys.openaiKey || keys.geminiKey)
+  );
+
   return {
     ok: false,
     sandboxRestricted: allBlocked,
+    allowBrowserFallback: !hadPaidKeyAttempt,
     attempts,
     errorMessage:
-      'Alle gratis AI-motorer er enten midlertidig i kø eller uten nettverkstilgang. Se detaljer under eller prøv igjen om noen sekunder.',
+      'Alle gratis AI-motorer på serveren er i kø akkurat nå. Prøv igjen eller legg inn gratis HF_TOKEN / FAL_KEY.',
   };
 }

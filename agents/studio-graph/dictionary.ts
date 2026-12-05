@@ -6,29 +6,94 @@ function nw(pattern: string): RegExp {
   return new RegExp(`(?<![\\p{L}\\p{N}])(?:${pattern})(?![\\p{L}\\p{N}])`, 'giu');
 }
 
+interface LandmarkRule {
+  triggerNo: RegExp;
+  replaceEn: RegExp;
+  visualDescription: string;
+}
+
+const NORWEGIAN_LANDMARK_RULES: LandmarkRule[] = [
+  {
+    triggerNo: nw('operaen(\\s+i\\s+oslo)?|oslo\\s+opera(hus)?'),
+    replaceEn:
+      /\b(the\s+)?(oslo\s+opera\s+house|opera\s+house(\s+in\s+oslo)?|opera\s+in\s+oslo|operaen(\s+(i|in)\s+oslo)?|the\s+opera)(\s+(i|in)\s+oslo)?\b/i,
+    visualDescription:
+      'the iconic Oslo Opera House in Bjørvika Oslo Norway, sleek angular white Carrara marble and glass modern architecture rising from the Oslo fjord waterfront',
+  },
+  {
+    triggerNo: nw('nidarosdomen'),
+    replaceEn: /\b(the\s+)?(nidaros\s+cathedral|nidarosdomen)(\s+in\s+trondheim)?\b/i,
+    visualDescription:
+      'Nidaros Cathedral gothic stone cathedral with ornate west front facade in Trondheim Norway',
+  },
+  {
+    triggerNo: nw('bryggen(\\s+i\\s+bergen)?'),
+    replaceEn: /\b(the\s+)?(bryggen(\s+wharf)?(\s+in\s+bergen)?)\b/i,
+    visualDescription:
+      'historic colorful wooden Hanseatic wharf buildings of Bryggen along the harbor in Bergen Norway',
+  },
+  {
+    triggerNo: nw('preikestolen'),
+    replaceEn: /\b(the\s+)?(pulpit\s+rock|preikestolen)\b/i,
+    visualDescription:
+      'Pulpit Rock Preikestolen sheer flat-topped granite cliff towering 604 meters above Lysefjorden Norway',
+  },
+  {
+    triggerNo: nw('trolltunga'),
+    replaceEn: /\b(the\s+)?trolltunga\b/i,
+    visualDescription:
+      'Trolltunga dramatic horizontal rock ledge jutting out high above glacial Lake Ringedalsvatnet Norway',
+  },
+  {
+    triggerNo: nw('holmenkollen'),
+    replaceEn: /\b(the\s+)?holmenkollen(\s+ski\s+jump)?\b/i,
+    visualDescription:
+      'Holmenkollen iconic modern steel and concrete ski jump tower overlooking Oslo Norway',
+  },
+  {
+    triggerNo: nw('slottet\\s+i\\s+oslo|det\\s+kongelige\\s+slott'),
+    replaceEn: /\b(the\s+)?(royal\s+palace(\s+in\s+oslo)?|slottet\s+i\s+oslo)\b/i,
+    visualDescription:
+      'The Royal Palace neoclassical yellow stucco landmark at the top of Karl Johans gate in Oslo Norway',
+  },
+];
+
+/**
+ * Beriker engelske oversettelser med arkitektoniske/geografiske detaljer når brukeren
+ * nevner kjente norske landemerker (f.eks. "ung dame foran operaen i oslo").
+ */
+export function enrichNorwegianLandmarks(
+  translatedEnglish: string,
+  originalPrompt: string
+): string {
+  let result = translatedEnglish;
+  for (const rule of NORWEGIAN_LANDMARK_RULES) {
+    if (result.includes(rule.visualDescription)) {
+      continue;
+    }
+    rule.triggerNo.lastIndex = 0;
+    if (rule.triggerNo.test(originalPrompt)) {
+      if (rule.replaceEn.test(result)) {
+        result = result.replace(rule.replaceEn, rule.visualDescription);
+      } else {
+        result = `${result}, ${rule.visualDescription}`;
+      }
+    }
+  }
+  return result.replace(/\s+/g, ' ').trim();
+}
+
 export const NORWEGIAN_VISUAL_LEXICON: Array<[RegExp, string]> = [
   // Fjern kommando-prefikser ("lag et bilde av ...")
   [
-    /^(kan\s+du\s+)?(lage?|generere?|tegne?|vise?|skape?)(\s+meg)?(\s+(et|en|ei))?(\s+(flott|fint|realistisk|fotorealistisk))?(\s+(bilde|foto|illustrasjon|maleri|portrett))?\s+(av|med|fra|over)\s+/iu,
+    /^(kan\s+du\s+)?(vær\s+så\s+snill\s+og\s+)?(lage?|generere?|tegne?|vise?|skape?|male?|ta)(\s+meg)?(\s+(et|en|ei))?(\s+(flott|fint|kult|nydelig|realistisk|fotorealistisk|skarpt))?(\s+(bilde|foto|fotografi|illustrasjon|maleri|portrett|design))?\s+(av|med|fra|over)\s+/iu,
     '',
   ],
-
-  // Kjente norske landemerker (gir AI-en presis visuell arkitektur/geografi!)
-  [
-    nw('operaen\\s+i\\s+oslo|oslo\\s+opera(hus)?'),
-    'the iconic Oslo Opera House in Bjørvika Oslo Norway, angular white Carrara marble and glass architectural landmark rising from the Oslo fjord waterfront',
-  ],
-  [nw('operaen'), 'the iconic white marble Oslo Opera House by the waterfront'],
-  [nw('nidarosdomen'), 'Nidaros Cathedral gothic stone cathedral in Trondheim Norway'],
-  [nw('bryggen\\s+i\\s+bergen'), 'historic colorful wooden Hanseatic wharf buildings of Bryggen in Bergen Norway'],
-  [nw('preikestolen'), 'Pulpit Rock Preikestolen sheer granite cliff towering above Lysefjorden Norway'],
-  [nw('trolltunga'), 'Trolltunga dramatic horizontal rock ledge jutting out high above Lake Ringedalsvatnet Norway'],
-  [nw('holmenkollen'), 'Holmenkollen iconic ski jump tower overlooking Oslo Norway'],
-  [nw('slottet\\s+i\\s+oslo|det\\s+kongelige\\s+slott'), 'The Royal Palace neoclassical yellow stucco landmark in Oslo Norway'],
+  [/^(et|en|ei)\s+(bilde|foto|fotografi)\s+(av|fra|med)\s+/iu, ''],
 
   // Sammensatte uttrykk først
-  [nw('(en|ei|et)\\s+ung\\s+kvinne'), 'a young Scandinavian woman'],
-  [nw('(en|ei|et)\\s+ung\\s+mann'), 'a young man'],
+  [nw('(en|ei|et)?\\s*ung\\s+(kvinne|dame)'), 'a young Scandinavian woman'],
+  [nw('(en|ei|et)?\\s*ung\\s+mann'), 'a young man'],
   [nw('(en\\s+)?eldre\\s+fisker'), 'a weathered elderly fisherman'],
   [nw('portrett\\s+av'), 'intimate editorial portrait of'],
   [nw('nærbilde\\s+av'), 'detailed close-up shot of'],
@@ -52,16 +117,18 @@ export const NORWEGIAN_VISUAL_LEXICON: Array<[RegExp, string]> = [
   [nw('ved\\s+siden\\s+av'), 'beside'],
   [nw('midt\\s+i'), 'in the middle of'],
   [nw('på\\s+toppen\\s+av'), 'on top of'],
+  [nw('på\\s+taket\\s+av'), 'on the roof of'],
 
   // Mennesker & Roller
-  [nw('kvinne(r)?'), 'woman'],
-  [nw('mann|menn'), 'man'],
-  [nw('jente(r)?'), 'girl'],
-  [nw('gutt(er)?'), 'boy'],
-  [nw('barn(a)?'), 'child'],
+  [nw('kvinne(r|n)?|dame(r|n)?'), 'woman'],
+  [nw('mann(en)?|menn'), 'man'],
+  [nw('jente(r|n)?'), 'girl'],
+  [nw('gutt(er|en)?'), 'boy'],
+  [nw('barn(a|et)?'), 'child'],
+  [nw('ung(t|e)?'), 'young'],
   [nw('baby'), 'baby'],
-  [nw('familie'), 'family'],
-  [nw('venner'), 'friends'],
+  [nw('familie(n)?'), 'family'],
+  [nw('venner|venn(en)?'), 'friends'],
   [nw('fisker'), 'fisherman'],
   [nw('astronaut'), 'astronaut'],
   [nw('viking(er)?'), 'Norse viking warrior'],
@@ -70,7 +137,7 @@ export const NORWEGIAN_VISUAL_LEXICON: Array<[RegExp, string]> = [
   [nw('musiker'), 'musician'],
   [nw('ansikt(et)?'), 'face'],
   [nw('øyne(ne)?'), 'eyes'],
-  [nw('smil(ende)?'), 'warm authentic smile'],
+  [nw('smil(er|ende)?'), 'smiling warmly'],
   [nw('fregner'), 'natural freckles'],
   [nw('skjegg'), 'textured beard'],
   [nw('hår(et)?'), 'hair'],
@@ -132,7 +199,7 @@ export const NORWEGIAN_VISUAL_LEXICON: Array<[RegExp, string]> = [
   [nw('skog(en)?'), 'lush pine forest'],
   [nw('tre|trær(ne)?'), 'trees'],
   [nw('blomst(er|ene)?'), 'wildflowers'],
-  [nw('eng(a|en)?'), ' sunlit meadow'],
+  [nw('eng(a|en)?'), 'sunlit meadow'],
   [nw('ørken'), 'sand dunes desert'],
   [nw('verdensrommet'), 'deep outer space nebula'],
 
@@ -228,6 +295,8 @@ export const NORWEGIAN_VISUAL_LEXICON: Array<[RegExp, string]> = [
   [nw('ser\\s+utover'), 'looking out over'],
   [nw('som\\s+er'), 'that is'],
   [nw('som'), 'that'],
+  [nw('utenfor'), 'outside'],
+  [nw('inne\\s+i'), 'inside'],
   [nw('på\\s+en|på\\s+ei|på\\s+et'), 'on a'],
   [nw('på'), 'on'],
   [nw('i\\s+en|i\\s+ei|i\\s+et'), 'in a'],
@@ -251,7 +320,7 @@ export const NORWEGIAN_VISUAL_LEXICON: Array<[RegExp, string]> = [
 ];
 
 const NORWEGIAN_INDICATOR_WORDS = nw(
-  'en|ei|et|på|med|og|av|foran|under|over|solnedgang|regnvær|nordlys|kvinne|mann|hund|katt|portrett|nærbilde|fjell|fjord|hytte|bilde|farger|lys|skog|strand'
+  'en|ei|et|på|med|og|av|foran|bak|utenfor|ung|dame|kvinne|mann|jente|gutt|hund|katt|operaen|oslo|solnedgang|regnvær|nordlys|portrett|nærbilde|fjell|fjord|hytte|bilde|farger|lys|skog|strand'
 );
 
 export function detectPromptLanguage(input: string): 'no' | 'en' | 'mixed' {
@@ -288,6 +357,7 @@ export function translateNorwegianConceptToStudioEnglish(rawPrompt: string): str
     working = working.replace(pattern, replacement);
   }
 
+  working = enrichNorwegianLandmarks(working, rawPrompt);
   working = working.replace(/__QUOTE_(\d+)__/g, (_, idx) => placeholders[Number(idx)] ?? '');
   return working.replace(/\s+/g, ' ').trim();
 }
