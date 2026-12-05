@@ -149,7 +149,7 @@ export function executeStudioGraph(
   const lang = detectPromptLanguage(cleanPrompt);
   const quotedText = extractQuotedText(cleanPrompt);
   const mentionsPerson =
-    /\b(kvinne|mann|person|ansikt|portrett|jente|gutt|barn|fisker|modell|woman|man|portrait|person)\b/i.test(
+    /(?<![\p{L}\p{N}])(kvinne|dame|mann|person|ansikt|portrett|jente|gutt|barn|fisker|modell|woman|lady|man|girl|boy|portrait|person)(?![\p{L}\p{N}])/iu.test(
       cleanPrompt
     ) || req.genre === 'portrait';
 
@@ -175,13 +175,10 @@ export function executeStudioGraph(
   };
 
   // --- AGENT 2: Magisk Prompt-regissør ---
-  const localTranslated = translateNorwegianConceptToStudioEnglish(cleanPrompt);
-  // Hvis lokalt leksikon fant rik landemerke-beskrivelse (f.eks. Operaen i Oslo), bruk den;
-  // ellers bruk serverens fullspråklige oversettelse hvis tilgjengelig.
   const translatedSubject =
-    preTranslatedSubject && localTranslated.length <= cleanPrompt.length + 18
-      ? preTranslatedSubject
-      : localTranslated;
+    preTranslatedSubject && preTranslatedSubject.trim().length > 0
+      ? preTranslatedSubject.trim()
+      : translateNorwegianConceptToStudioEnglish(cleanPrompt);
 
   const directedCore = translatedSubject;
 

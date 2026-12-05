@@ -1,25 +1,16 @@
-import type { IncomingMessage, ServerResponse } from 'http';
 import { executeStudioGraph } from '../../agents/studio-graph/executeStudioGraph';
 import { StudioGenerationRequest } from '../../agents/types';
-import { translateNorwegianSubjectServer } from '../../server/translate';
+import { translateNorwegianSubjectServer } from '../translate';
+import { NodeReq, NodeRes, readJsonBody, sendJson } from './httpUtil';
 
-type VercelReq = IncomingMessage & { body?: unknown; method?: string };
-type VercelRes = ServerResponse & {
-  status: (code: number) => VercelRes;
-  json: (body: unknown) => void;
-};
-
-export default async function handler(req: VercelReq, res: VercelRes) {
+export default async function handler(req: NodeReq, res: NodeRes) {
   if (req.method !== 'POST') {
-    res.status(405).json({ error: 'Kun POST støttes' });
+    sendJson(res, 405, { error: 'Kun POST støttes' });
     return;
   }
 
   try {
-    const payload = (typeof req.body === 'string'
-      ? JSON.parse(req.body)
-      : req.body || {}) as Partial<StudioGenerationRequest>;
-
+    const payload = await readJsonBody<StudioGenerationRequest>(req);
     const rawPrompt = String(payload.prompt || '');
     const translatedSubject = await translateNorwegianSubjectServer(rawPrompt);
 
@@ -42,9 +33,9 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       translatedSubject
     );
 
-    res.status(200).json(result);
+    sendJson(res, 200, result);
   } catch (error) {
-    res.status(400).json({
+    sendJson(res, 400, {
       error: error instanceof Error ? error.message : 'Kunne ikke kjøre Agent Graph',
     });
   }

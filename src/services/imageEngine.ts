@@ -1,4 +1,8 @@
 import { Client } from '@gradio/client';
+import {
+  detectPromptLanguage,
+  enrichNorwegianLandmarks,
+} from '@agents/studio-graph/dictionary';
 import { executeStudioGraph } from '@agents/studio-graph/executeStudioGraph';
 import {
   StudioGenerationRequest,
@@ -28,11 +32,46 @@ export interface SynthesisOutput {
 interface ServerGenerateResponse {
   ok: boolean;
   sandboxRestricted?: boolean;
+  allowBrowserFallback?: boolean;
   imageUrl?: string;
   providerUsed?: string;
   paidUsed?: boolean;
   attempts?: Array<{ provider: string; ok: boolean; ms: number; error?: string }>;
   errorMessage?: string;
+}
+
+async function translateBrowserFallback(rawPrompt: string): Promise<string | undefined> {
+  const cleaned = rawPrompt
+    .trim()
+    .replace(
+      /^(kan\s+du\s+)?(vær\s+så\s+snill\s+og\s+)?(lage?|generere?|tegne?|vise?|skape?|male?|ta)(\s+meg)?(\s+(et|en|ei))?(\s+(flott|fint|kult|nydelig|realistisk|fotorealistisk|skarpt))?(\s+(bilde|foto|fotografi|illustrasjon|maleri|portrett|design))?\s+(av|med|fra|over)\s+/iu,
+      ''
+    )
+    .trim();
+  if (!cleaned || detectPromptLanguage(cleaned) === 'en') {
+    return cleaned ? enrichNorwegianLandmarks(cleaned, rawPrompt) : undefined;
+  }
+  try {
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=no&tl=en&dt=t&q=${encodeURIComponent(
+      cleaned
+    )}`;
+    const res = await fetch(url);
+    if (res.ok) {
+      const data = (await res.json()) as unknown[];
+      if (Array.isArray(data) && Array.isArray(data[0])) {
+        const joined = (data[0] as unknown[])
+          .map((seg) => (Array.isArray(seg) && typeof seg[0] === 'string' ? seg[0] : ''))
+          .join('')
+          .trim();
+        if (joined.length > 1) {
+          return enrichNorwegianLandmarks(joined, rawPrompt);
+        }
+      }
+    }
+  } catch {
+    // Bruk lokalt leksikon
+  }
+  return undefined;
 }
 
 async function planWithAgentGraph(
@@ -45,12 +84,14 @@ async function planWithAgentGraph(
       body: JSON.stringify(request),
     });
     if (res.ok) {
-      return (await res.json()) as StudioGraphExecutionResult;
+      const text = await res.text();
+      return JSON.parse(text) as StudioGraphExecutionResult;
     }
   } catch {
-    // Fallback til identisk lokal graf-motor
+    // Fallback til lokal graf-motor + nettleser-oversettelse
   }
-  return executeStudioGraph(request);
+  const browserTranslated = await translateBrowserFallback(request.prompt);
+  return executeStudioGraph(request, browserTranslated);
 }
 
 function clampDim32(v: number): number {
@@ -59,11 +100,12 @@ function clampDim32(v: number): number {
 }
 
 /**
- * Nettleser-direkte syntese (brukes kun når backend kjører i nettverksisolert sky-sandkasse)
+ * Nettleser-direkte FLUX ZeroGPU (bruker brukerens egen personlige IP-kvote)
  */
 async function browserDirectGradioFlux(
   trace: StudioGraphExecutionResult,
-  hfToken?: string
+  hfToken?: string,
+  spaceId: 'black-forest-labs/FLUX.1-schnell' | 'multimodalart/FLUX.1-merged' = 'black-forest-labs/FLUX.1-schnell'
 ): Promise<string> {
   const validToken =
     hfToken && hfToken.trim().startsWith('hf_')
@@ -71,28 +113,47 @@ async function browserDirectGradioFlux(
       : undefined;
 
   const client = await Client.connect(
-    'black-forest-labs/FLUX.1-schnell',
+    spaceId,
     validToken ? { token: validToken } : undefined
   );
 
   try {
     const safeSeed = Math.abs(Math.floor(trace.resolvedSeed)) % 2147483647;
-    const result = await client.predict('/infer', {
-      prompt: trace.masterPrompt.slice(0, 900),
-      seed: safeSeed,
-      randomize_seed: false,
-      width: clampDim32(trace.resolvedWidth),
-      height: clampDim32(trace.resolvedHeight),
-      num_inference_steps: 4,
-    });
+    const width = clampDim32(trace.resolvedWidth);
+    const height = clampDim32(trace.resolvedHeight);
+    const payload =
+      spaceId === 'multimodalart/FLUX.1-merged'
+        ? {
+            prompt: trace.masterPrompt.slice(0, 900),
+            seed: safeSeed,
+            randomize_seed: false,
+            width,
+            height,
+            guidance_scale: 3.5,
+            num_inference_steps: 8,
+          }
+        : {
+            prompt: trace.masterPrompt.slice(0, 900),
+            seed: safeSeed,
+            randomize_seed: false,
+            width,
+            height,
+            num_inference_steps: 4,
+          };
 
-    const dataArr = result.data as Array<Record<string, unknown>>;
-    const first = dataArr?.[0] as { url?: string; data?: string } | undefined;
-    if (first?.data && first.data.startsWith('data:image/')) {
-      return first.data;
+    const result = await client.predict('/infer', payload);
+
+    const dataArr = result.data as unknown[];
+    const first = dataArr?.[0] as { url?: string; data?: string } | string | undefined;
+    if (typeof first === 'string' && first.startsWith('data:image/')) {
+      return first;
     }
-    if (first?.url) {
-      const resp = await fetch(first.url);
+    const firstObj = typeof first === 'object' && first ? first : undefined;
+    if (firstObj?.data && firstObj.data.startsWith('data:image/')) {
+      return firstObj.data;
+    }
+    if (firstObj?.url) {
+      const resp = await fetch(firstObj.url);
       if (resp.ok) {
         const blob = await resp.blob();
         return await new Promise<string>((resolve, reject) => {
@@ -102,7 +163,7 @@ async function browserDirectGradioFlux(
           reader.readAsDataURL(blob);
         });
       }
-      return first.url;
+      return firstObj.url;
     }
     throw new Error('Ingen bilde-URL fra FLUX.1 ZeroGPU');
   } finally {
@@ -117,14 +178,49 @@ async function browserDirectGradioFlux(
 async function browserDirectAiHorde(
   trace: StudioGraphExecutionResult
 ): Promise<string> {
-  const maxSide = 896;
+  let modelName = 'Flux.1-Schnell fp8 (Compact)';
+  let isFlux = true;
+
+  try {
+    const mRes = await fetch(
+      'https://aihorde.net/api/v2/status/models?type=image&min_count=1'
+    );
+    if (mRes.ok) {
+      const models = (await mRes.json()) as Array<{ name: string; count: number }>;
+      const byName = new Map(models.map((m) => [m.name, m]));
+      if (byName.get('Flux.1-Schnell fp8 (Compact)')?.count) {
+        modelName = 'Flux.1-Schnell fp8 (Compact)';
+        isFlux = true;
+      } else if (byName.get('Flux.1-Schnell')?.count) {
+        modelName = 'Flux.1-Schnell';
+        isFlux = true;
+      } else {
+        for (const xl of [
+          'AlbedoBase XL (SDXL)',
+          'Juggernaut XL',
+          'Dreamshaper XL',
+          'ICBINP XL',
+        ]) {
+          if (byName.get(xl)?.count) {
+            modelName = xl;
+            isFlux = false;
+            break;
+          }
+        }
+      }
+    }
+  } catch {
+    // Behold Flux.1-Schnell fp8 (Compact)
+  }
+
+  const maxSide = isFlux ? 896 : 640;
   const scale = maxSide / Math.max(trace.resolvedWidth, trace.resolvedHeight);
   const hordeW = Math.max(384, Math.round((trace.resolvedWidth * scale) / 64) * 64);
   const hordeH = Math.max(384, Math.round((trace.resolvedHeight * scale) / 64) * 64);
 
   const headers = {
     apikey: '0000000000',
-    'Client-Agent': 'ImageCreatorStudio:1.3:browser',
+    'Client-Agent': 'ImageCreatorStudio:1.4:browser',
     'Content-Type': 'application/json',
   };
 
@@ -132,14 +228,16 @@ async function browserDirectAiHorde(
     method: 'POST',
     headers,
     body: JSON.stringify({
-      prompt: trace.masterPrompt.slice(0, 650),
-      models: ['Flux.1-Schnell fp8 (Compact)'],
+      prompt: isFlux
+        ? trace.masterPrompt.slice(0, 650)
+        : `${trace.masterPrompt.slice(0, 550)} ### ${trace.compiledNegativePrompt.slice(0, 220)}`,
+      models: [modelName],
       params: {
         width: hordeW,
         height: hordeH,
-        steps: 4,
-        cfg_scale: 1,
-        sampler_name: 'k_euler',
+        steps: isFlux ? 4 : 20,
+        cfg_scale: isFlux ? 1 : 6.5,
+        sampler_name: isFlux ? 'k_euler' : 'k_dpmpp_2m',
         seed: String(trace.resolvedSeed),
         n: 1,
       },
@@ -155,7 +253,7 @@ async function browserDirectAiHorde(
   const { id } = (await submitRes.json()) as { id?: string };
   if (!id) throw new Error('Mangler jobb-ID fra AI Horde');
 
-  const deadline = Date.now() + 55000;
+  const deadline = Date.now() + 65000;
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, 2500));
     const check = await fetch(`https://aihorde.net/api/v2/generate/check/${id}`, {
@@ -220,29 +318,56 @@ export async function runStudioImageSynthesis(
     message: 'Genererer ekte AI-bilde med FLUX (tar vanligvis 3–12 sek)...',
   });
 
-  // 1. Kjør via Node-backend (/api/generate) – ingen CORS-begrensninger på lokal PC!
-  const serverRes = await fetch('/api/generate', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      masterPrompt: trace.masterPrompt,
-      negativePrompt: trace.compiledNegativePrompt,
-      width: trace.resolvedWidth,
-      height: trace.resolvedHeight,
-      seed: trace.resolvedSeed,
-      qualityTier: request.qualityTier,
-      activeProvider: apiKeys.activeProvider,
-      apiKeys: {
-        falKey: apiKeys.falKey,
-        hfToken: apiKeys.hfToken,
-        togetherKey: apiKeys.togetherKey,
-        openaiKey: apiKeys.openaiKey,
-        geminiKey: apiKeys.geminiKey,
-      },
-    }),
-  });
+  // 1. Kjør via Node/Vercel-backend (/api/generate) med sikker JSON-lesing
+  let serverHttpOk = false;
+  let serverData: ServerGenerateResponse = {
+    ok: false,
+    allowBrowserFallback: true,
+    errorMessage: 'Kunne ikke nå /api/generate',
+  };
 
-  const serverData = (await serverRes.json()) as ServerGenerateResponse;
+  try {
+    const serverRes = await fetch('/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        masterPrompt: trace.masterPrompt,
+        negativePrompt: trace.compiledNegativePrompt,
+        width: trace.resolvedWidth,
+        height: trace.resolvedHeight,
+        seed: trace.resolvedSeed,
+        qualityTier: request.qualityTier,
+        activeProvider: apiKeys.activeProvider,
+        apiKeys: {
+          falKey: apiKeys.falKey,
+          hfToken: apiKeys.hfToken,
+          togetherKey: apiKeys.togetherKey,
+          openaiKey: apiKeys.openaiKey,
+          geminiKey: apiKeys.geminiKey,
+        },
+      }),
+    });
+
+    serverHttpOk = serverRes.ok;
+    const rawText = await serverRes.text();
+    try {
+      serverData = JSON.parse(rawText) as ServerGenerateResponse;
+    } catch {
+      // Hvis sky-gateway (f.eks. Vercel 504/500) returnerte ren tekst fremfor JSON:
+      // unngå krasj og ruter sømløst videre til nettleser-direkte FLUX!
+      serverData = {
+        ok: false,
+        allowBrowserFallback: true,
+        errorMessage: `Sky-endepunkt svarte HTTP ${serverRes.status}`,
+      };
+    }
+  } catch {
+    serverData = {
+      ok: false,
+      allowBrowserFallback: true,
+      errorMessage: 'Nettverksavbrudd mot /api/generate',
+    };
+  }
 
   let imageUrl = '';
   let providerUsed = '';
@@ -252,26 +377,47 @@ export async function runStudioImageSynthesis(
     imageUrl = serverData.imageUrl;
     providerUsed = serverData.providerUsed || 'FLUX Studio AI';
     paidUsed = Boolean(serverData.paidUsed);
-  } else if (serverData.sandboxRestricted) {
-    // 2. Kun hvis serveren kjører i nettverksisolert sky-container (Arena Preview):
-    // kjør ekte FLUX ZeroGPU / AI Horde direkte fra brukerens nettleser!
+  } else if (
+    serverData.sandboxRestricted ||
+    serverData.allowBrowserFallback ||
+    !serverHttpOk
+  ) {
+    // 2. Direkte nettleser-syntese fra brukerens egen IP (egen personlig ZeroGPU-kvote + ingen 60s sky-timeout!)
     onProgress?.({
       stepIndex: 4,
       nodeId: 'synthesis_worker',
-      message: 'Kobler direkte fra nettleser til FLUX.1 [schnell] ZeroGPU...',
+      message: 'Kobler direkte til FLUX.1 [schnell] ZeroGPU...',
     });
 
     try {
-      imageUrl = await browserDirectGradioFlux(trace, apiKeys.hfToken);
-      providerUsed = 'FLUX.1 [schnell] · Nettleser ZeroGPU (Gratis)';
+      imageUrl = await browserDirectGradioFlux(
+        trace,
+        apiKeys.hfToken,
+        'black-forest-labs/FLUX.1-schnell'
+      );
+      providerUsed = 'FLUX.1 [schnell] · ZeroGPU (Gratis)';
     } catch {
-      onProgress?.({
-        stepIndex: 4,
-        nodeId: 'synthesis_worker',
-        message: 'ZeroGPU opptatt – bytter til gratis AI Horde GPU-klynge...',
-      });
-      imageUrl = await browserDirectAiHorde(trace);
-      providerUsed = 'AI Horde · Community GPU (Gratis)';
+      try {
+        onProgress?.({
+          stepIndex: 4,
+          nodeId: 'synthesis_worker',
+          message: 'Prøver sekundær FLUX.1 ZeroGPU-klynge...',
+        });
+        imageUrl = await browserDirectGradioFlux(
+          trace,
+          apiKeys.hfToken,
+          'multimodalart/FLUX.1-merged'
+        );
+        providerUsed = 'FLUX.1 Merged · ZeroGPU (Gratis)';
+      } catch {
+        onProgress?.({
+          stepIndex: 4,
+          nodeId: 'synthesis_worker',
+          message: 'ZeroGPU opptatt – genererer med FLUX/SDXL på AI Horde...',
+        });
+        imageUrl = await browserDirectAiHorde(trace);
+        providerUsed = 'AI Horde · FLUX/SDXL GPU (Gratis)';
+      }
     }
   } else {
     const details = (serverData.attempts || [])

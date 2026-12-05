@@ -6,7 +6,8 @@
   "description": "Høykvalitets AI-bildegenerering med Multi-Agent Graph-arkitektur og lavpris Pay-as-you-go motor",
   "scripts": {
     "dev": "tsx server/index.ts",
-    "build": "vite build",
+    "build:api": "node scripts/bundle-api.mjs",
+    "build": "node scripts/bundle-api.mjs && vite build",
     "start": "NODE_ENV=production tsx server/index.ts",
     "preview": "NODE_ENV=production tsx server/index.ts",
     "typecheck": "tsc --noEmit",
