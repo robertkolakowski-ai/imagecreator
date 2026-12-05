@@ -1,0 +1,13 @@
+services:
+  imagecreator:
+    build: .
+    container_name: imagecreator-studio
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - NODE_ENV=production
+      - PORT=3000

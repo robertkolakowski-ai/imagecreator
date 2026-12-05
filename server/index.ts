@@ -3,11 +3,15 @@ import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
-import { STUDIO_RUNTIME_BLUEPRINT, executeStudioGraph } from '../agents/studio-graph/executeStudioGraph';
+import {
+  STUDIO_RUNTIME_BLUEPRINT,
+  executeStudioGraph,
+} from '../agents/studio-graph/executeStudioGraph';
 import { APP_BUILDER_BLUEPRINT } from '../agents/builder-graph/blueprint';
 import { runFilesystemBuilderVerification } from '../agents/builder-graph/runVerification';
 import { StudioGenerationRequest } from '../agents/types';
 import { executeServerImageSynthesis, ServerGenerateInput } from './providers';
+import { translateNorwegianSubjectServer } from './translate';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -39,24 +43,30 @@ async function startServer() {
     });
   });
 
-  app.post('/api/agent-graph/plan', (req, res) => {
+  app.post('/api/agent-graph/plan', async (req, res) => {
     try {
       const payload = req.body as StudioGenerationRequest;
-      const result = executeStudioGraph({
-        prompt: String(payload.prompt || ''),
-        negativePrompt: payload.negativePrompt ? String(payload.negativePrompt) : '',
-        genre: payload.genre || 'photorealism',
-        qualityTier: payload.qualityTier || 'free',
-        aspectRatio: payload.aspectRatio || '16:9',
-        lens: payload.lens || 'auto',
-        lighting: payload.lighting || 'auto',
-        magicPrompt: payload.magicPrompt ?? true,
-        seed: payload.seed ?? null,
-        creativity: Number(payload.creativity || 4.5),
-        batchCount: Number(payload.batchCount || 1),
-        preferredProvider: payload.preferredProvider || 'builtin_free',
-        hasReferenceImage: Boolean(payload.hasReferenceImage),
-      });
+      const rawPrompt = String(payload.prompt || '');
+      const translatedSubject = await translateNorwegianSubjectServer(rawPrompt);
+
+      const result = executeStudioGraph(
+        {
+          prompt: rawPrompt,
+          negativePrompt: payload.negativePrompt ? String(payload.negativePrompt) : '',
+          genre: payload.genre || 'photorealism',
+          qualityTier: payload.qualityTier || 'free',
+          aspectRatio: payload.aspectRatio || '16:9',
+          lens: payload.lens || 'auto',
+          lighting: payload.lighting || 'auto',
+          magicPrompt: payload.magicPrompt ?? true,
+          seed: payload.seed ?? null,
+          creativity: Number(payload.creativity || 4.5),
+          batchCount: Number(payload.batchCount || 1),
+          preferredProvider: payload.preferredProvider || 'builtin_free',
+          hasReferenceImage: Boolean(payload.hasReferenceImage),
+        },
+        translatedSubject
+      );
       res.json(result);
     } catch (error) {
       res.status(400).json({

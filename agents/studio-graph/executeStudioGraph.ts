@@ -126,14 +126,17 @@ export const STUDIO_RUNTIME_BLUEPRINT: AgentGraphBlueprint = {
   ],
 };
 
-export function executeStudioGraph(req: StudioGenerationRequest): StudioGraphExecutionResult {
+export function executeStudioGraph(
+  req: StudioGenerationRequest,
+  preTranslatedSubject?: string
+): StudioGraphExecutionResult {
   const cleanPrompt = req.prompt.trim() || 'Dramatisk norsk fjordlandskap i gyllen kveldssol';
   const genreSpec = GENRES[req.genre] ?? GENRES.photorealism;
   const aspectSpec = ASPECT_RATIOS[req.aspectRatio] ?? ASPECT_RATIOS['16:9'];
   const tierSpec = QUALITY_TIERS[req.qualityTier] ?? QUALITY_TIERS.free;
 
-  const effectiveLensId = req.lens === 'auto' ? genreSpec.defaultLens : req.lens;
-  const effectiveLightingId = req.lighting === 'auto' ? genreSpec.defaultLighting : req.lighting;
+  const effectiveLensId = req.lens;
+  const effectiveLightingId = req.lighting;
   const lensSpec = LENSES[effectiveLensId] ?? LENSES.auto;
   const lightingSpec = LIGHTING_PRESETS[effectiveLightingId] ?? LIGHTING_PRESETS.auto;
 
@@ -172,18 +175,15 @@ export function executeStudioGraph(req: StudioGenerationRequest): StudioGraphExe
   };
 
   // --- AGENT 2: Magisk Prompt-regissør ---
+  const localTranslated = translateNorwegianConceptToStudioEnglish(cleanPrompt);
+  // Hvis lokalt leksikon fant rik landemerke-beskrivelse (f.eks. Operaen i Oslo), bruk den;
+  // ellers bruk serverens fullspråklige oversettelse hvis tilgjengelig.
   const translatedSubject =
-    req.magicPrompt || lang !== 'en'
-      ? translateNorwegianConceptToStudioEnglish(cleanPrompt)
-      : cleanPrompt;
+    preTranslatedSubject && localTranslated.length <= cleanPrompt.length + 18
+      ? preTranslatedSubject
+      : localTranslated;
 
-  const compositionalAnchor = req.magicPrompt
-    ? genreSpec.isPhotographic
-      ? 'balanced rule-of-thirds editorial framing, tactile real-world textures, authentic depth'
-      : 'intentional visual hierarchy, gallery-worthy composition, refined color balance'
-    : '';
-
-  const directedCore = [translatedSubject, compositionalAnchor].filter(Boolean).join(', ');
+  const directedCore = translatedSubject;
 
   const node2: StudioGraphTraceNode = {
     nodeId: 'prompt_director',
@@ -206,10 +206,11 @@ export function executeStudioGraph(req: StudioGenerationRequest): StudioGraphExe
   };
 
   // --- AGENT 3: Optikk-, Lys- & Stil-ingeniør ---
+  // Hold selve motivet først og tydeligst slik at bilde-AI aldri mister hovedmotivet!
   const positiveParts: string[] = [directedCore];
 
   if (req.magicPrompt) {
-    positiveParts.push(...genreSpec.positiveTokens.slice(0, 4));
+    positiveParts.push(...genreSpec.positiveTokens.slice(0, 2));
     if (genreSpec.isPhotographic && lensSpec.id !== 'auto') {
       positiveParts.push(lensSpec.promptFragment);
     }
@@ -217,7 +218,7 @@ export function executeStudioGraph(req: StudioGenerationRequest): StudioGraphExe
       positiveParts.push(lightingSpec.promptFragment);
     }
     if (mentionsPerson && genreSpec.isPhotographic) {
-      positiveParts.push('natural skin micro-texture, lifelike catchlights in eyes, anatomically accurate hands');
+      positiveParts.push('natural skin texture, detailed eyes');
     }
   } else if (lensSpec.id !== 'auto' || lightingSpec.id !== 'auto') {
     if (lensSpec.id !== 'auto') positiveParts.push(lensSpec.promptFragment);

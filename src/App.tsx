@@ -104,7 +104,7 @@ export const App: React.FC = () => {
     qualityTier: 'free',
     aspectRatio: '16:9',
     lens: 'auto',
-    lighting: 'golden-hour',
+    lighting: 'auto',
     magicPrompt: true,
     seedLocked: false,
     seedValue: 482910,
