@@ -1,0 +1,345 @@
+import React, { useEffect, useState } from 'react';
+import { StudioGenerationRequest } from '@agents/types';
+import { AgentGraphView } from './components/AgentGraphView';
+import { DarkroomView } from './components/DarkroomView';
+import { EconomySettingsView } from './components/EconomySettingsView';
+import { GalleryView } from './components/GalleryView';
+import { StudioView } from './components/StudioView';
+import { TopNav } from './components/TopNav';
+import { SHOWCASE_PRESETS } from './data/presets';
+import {
+  runStudioImageSynthesis,
+  SynthesisProgressEvent,
+} from './services/imageEngine';
+import {
+  DarkroomAdjustments,
+  MainTabId,
+  ProviderApiKeys,
+  StudioImageItem,
+} from './types/studio';
+
+const STORAGE_ITEMS_KEY = 'imagecreator_user_items_v1';
+const STORAGE_KEYS_KEY = 'imagecreator_api_keys_v1';
+const STORAGE_SPENT_KEY = 'imagecreator_spent_nok_v1';
+
+const DEFAULT_API_KEYS: ProviderApiKeys = {
+  activeProvider: 'builtin_free',
+  falKey: '',
+  togetherKey: '',
+  openaiKey: '',
+  geminiKey: '',
+};
+
+export const App: React.FC = () => {
+  const [activeTab, setActiveTab] = useState<MainTabId>('studio');
+
+  const [userItems, setUserItems] = useState<StudioImageItem[]>(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_ITEMS_KEY);
+      return raw ? (JSON.parse(raw) as StudioImageItem[]) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [favoriteIds, setFavoriteIds] = useState<Record<string, boolean>>({
+    'preset-nordic-portrait': true,
+    'preset-trollstigen-car': true,
+    'preset-luxury-product': true,
+  });
+
+  const [apiKeys, setApiKeys] = useState<ProviderApiKeys>(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS_KEY);
+      return raw
+        ? { ...DEFAULT_API_KEYS, ...(JSON.parse(raw) as Partial<ProviderApiKeys>) }
+        : DEFAULT_API_KEYS;
+    } catch {
+      return DEFAULT_API_KEYS;
+    }
+  });
+
+  const [totalSpentNok, setTotalSpentNok] = useState<number>(() => {
+    try {
+      return Number(localStorage.getItem(STORAGE_SPENT_KEY) || '0') || 0;
+    } catch {
+      return 0;
+    }
+  });
+
+  const allItems: StudioImageItem[] = [
+    ...userItems.map((it) => ({
+      ...it,
+      isFavorite: favoriteIds[it.id] ?? it.isFavorite,
+    })),
+    ...SHOWCASE_PRESETS.map((it) => ({
+      ...it,
+      isFavorite: favoriteIds[it.id] ?? it.isFavorite,
+    })),
+  ];
+
+  const [selectedId, setSelectedId] = useState<string>(SHOWCASE_PRESETS[0].id);
+  const selectedItem =
+    allItems.find((it) => it.id === selectedId) ?? allItems[0];
+
+  const [studioForm, setStudioForm] = useState<{
+    prompt: string;
+    negativePrompt: string;
+    genre: StudioImageItem['genre'];
+    qualityTier: StudioImageItem['qualityTier'];
+    aspectRatio: StudioImageItem['aspectRatio'];
+    lens: StudioImageItem['lens'];
+    lighting: StudioImageItem['lighting'];
+    magicPrompt: boolean;
+    seedLocked: boolean;
+    seedValue: number;
+    creativity: number;
+    batchCount: number;
+    referenceImageDataUrl: string | null;
+  }>({
+    prompt: SHOWCASE_PRESETS[0].promptNo,
+    negativePrompt: '',
+    genre: 'photorealism',
+    qualityTier: 'free',
+    aspectRatio: '16:9',
+    lens: 'auto',
+    lighting: 'golden-hour',
+    magicPrompt: true,
+    seedLocked: false,
+    seedValue: 482910,
+    creativity: 4.5,
+    batchCount: 1,
+    referenceImageDataUrl: null,
+  });
+
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [progressEvent, setProgressEvent] =
+    useState<SynthesisProgressEvent | null>(null);
+
+  // Lagre brukerens genererte bilder (maks 18 i localStorage for å unngå kvote-sprengning)
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        STORAGE_ITEMS_KEY,
+        JSON.stringify(userItems.slice(0, 18))
+      );
+    } catch {
+      // Ignorer hvis bildet er for stort for localStorage; forblir i minnet i sesjonen
+    }
+  }, [userItems]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS_KEY, JSON.stringify(apiKeys));
+    } catch {
+      // Ignorer
+    }
+  }, [apiKeys]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_SPENT_KEY, String(totalSpentNok));
+    } catch {
+      // Ignorer
+    }
+  }, [totalSpentNok]);
+
+  const handleGenerate = async (request: StudioGenerationRequest) => {
+    setIsGenerating(true);
+    try {
+      const count = Math.max(1, Math.min(2, request.batchCount || 1));
+      let latestCreated: StudioImageItem | null = null;
+      const createdBatch: StudioImageItem[] = [];
+      let addedNok = 0;
+
+      for (let i = 0; i < count; i++) {
+        const seedForThis =
+          request.seed && i === 0
+            ? request.seed
+            : request.seed
+              ? request.seed + i
+              : null;
+
+        const result = await runStudioImageSynthesis(
+          { ...request, seed: seedForThis, batchCount: 1 },
+          apiKeys,
+          (ev) => setProgressEvent(ev)
+        );
+
+        const newItem: StudioImageItem = {
+          id: `gen-${Date.now()}-${i}`,
+          title:
+            request.prompt.trim().slice(0, 48) +
+            (request.prompt.trim().length > 48 ? '…' : ''),
+          promptNo: request.prompt.trim(),
+          masterPrompt: result.trace.masterPrompt,
+          negativePrompt: result.trace.compiledNegativePrompt,
+          imageUrl: result.imageUrl,
+          genre: request.genre,
+          qualityTier: request.qualityTier,
+          aspectRatio: request.aspectRatio,
+          width: result.trace.resolvedWidth,
+          height: result.trace.resolvedHeight,
+          lens: request.lens,
+          lighting: request.lighting,
+          seed: result.trace.resolvedSeed,
+          costNok: result.actualCostNok,
+          costOre: result.actualCostOre,
+          modelLabel: result.trace.selectedModelLabel,
+          providerUsed: result.providerUsed,
+          createdAt: new Date().toISOString(),
+          isFavorite: false,
+          graphTrace: result.trace,
+        };
+
+        createdBatch.push(newItem);
+        latestCreated = newItem;
+        addedNok += result.actualCostNok;
+      }
+
+      if (createdBatch.length > 0) {
+        setUserItems((prev) => [...createdBatch.reverse(), ...prev]);
+        if (latestCreated) {
+          setSelectedId(latestCreated.id);
+          setStudioForm((prev) => ({
+            ...prev,
+            seedValue: latestCreated!.seed,
+          }));
+        }
+        if (addedNok > 0) {
+          setTotalSpentNok((prev) => Number((prev + addedNok).toFixed(2)));
+        }
+      }
+    } finally {
+      setIsGenerating(false);
+      setProgressEvent(null);
+    }
+  };
+
+  const handleToggleFavorite = (id: string) => {
+    setFavoriteIds((prev) => ({
+      ...prev,
+      [id]: !(prev[id] ?? allItems.find((i) => i.id === id)?.isFavorite),
+    }));
+  };
+
+  const handleDeleteUserItem = (id: string) => {
+    setUserItems((prev) => prev.filter((it) => it.id !== id));
+    if (selectedId === id) {
+      setSelectedId(SHOWCASE_PRESETS[0].id);
+    }
+  };
+
+  const handleOpenInDarkroom = (item: StudioImageItem) => {
+    setSelectedId(item.id);
+    setActiveTab('darkroom');
+  };
+
+  const handleUseRecipeInStudio = (item: StudioImageItem) => {
+    setSelectedId(item.id);
+    setStudioForm((prev) => ({
+      ...prev,
+      prompt: item.promptNo,
+      genre: item.genre,
+      aspectRatio: item.aspectRatio,
+      lens: item.lens,
+      lighting: item.lighting,
+      seedValue: item.seed,
+    }));
+    setActiveTab('studio');
+  };
+
+  const handleSaveDarkroomCopy = (
+    baseItem: StudioImageItem,
+    renderedDataUrl: string,
+    width: number,
+    height: number,
+    adjustments: DarkroomAdjustments
+  ) => {
+    const editedItem: StudioImageItem = {
+      ...baseItem,
+      id: `edit-${Date.now()}`,
+      title: `${baseItem.title} (Mørkerom Master)`,
+      imageUrl: renderedDataUrl,
+      compareBeforeUrl: baseItem.imageUrl,
+      width,
+      height,
+      isShowcasePreset: false,
+      upscaled4k: adjustments.upscaleFactor === 4,
+      darkroom: adjustments,
+      createdAt: new Date().toISOString(),
+    };
+    setUserItems((prev) => [editedItem, ...prev]);
+    setSelectedId(editedItem.id);
+  };
+
+  return (
+    <div className="min-h-screen bg-[#07080C] text-zinc-100 flex flex-col">
+      <TopNav
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        totalSpentNok={totalSpentNok}
+        generatedCount={allItems.length}
+        apiKeys={apiKeys}
+      />
+
+      <div className="flex-1">
+        {activeTab === 'studio' && (
+          <StudioView
+            items={allItems}
+            selectedItem={selectedItem}
+            onSelectItem={(item) => setSelectedId(item.id)}
+            onToggleFavorite={handleToggleFavorite}
+            onOpenInDarkroom={handleOpenInDarkroom}
+            onNavigateTab={setActiveTab}
+            onGenerate={handleGenerate}
+            isGenerating={isGenerating}
+            progressEvent={progressEvent}
+            apiKeys={apiKeys}
+            studioForm={studioForm}
+            setStudioForm={setStudioForm}
+          />
+        )}
+
+        {activeTab === 'graph' && (
+          <AgentGraphView
+            selectedItem={selectedItem}
+            onSendPromptToStudio={(prompt) => {
+              setStudioForm((prev) => ({ ...prev, prompt }));
+              setActiveTab('studio');
+            }}
+          />
+        )}
+
+        {activeTab === 'darkroom' && (
+          <DarkroomView
+            item={selectedItem}
+            onSaveEditedCopy={handleSaveDarkroomCopy}
+          />
+        )}
+
+        {activeTab === 'gallery' && (
+          <GalleryView
+            items={allItems}
+            onUseRecipeInStudio={handleUseRecipeInStudio}
+            onOpenInDarkroom={handleOpenInDarkroom}
+            onToggleFavorite={handleToggleFavorite}
+            onDeleteItem={handleDeleteUserItem}
+          />
+        )}
+
+        {activeTab === 'economy' && (
+          <EconomySettingsView
+            apiKeys={apiKeys}
+            onSaveApiKeys={(next) => setApiKeys(next)}
+            totalSpentNok={totalSpentNok}
+            sessionGenerations={userItems.length}
+            onResetLedger={() => setTotalSpentNok(0)}
+          />
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default App;
