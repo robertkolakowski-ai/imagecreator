@@ -1,0 +1,135 @@
+export type GenreId =
+  | 'photorealism'
+  | 'portrait'
+  | 'landscape'
+  | 'product'
+  | 'architecture'
+  | 'illustration'
+  | 'stylized3d'
+  | 'anime'
+  | 'design_logo';
+
+export type QualityTierId = 'free' | 'draft' | 'studio_hd' | 'master_4k';
+
+export type AspectRatioId = '1:1' | '16:9' | '9:16' | '4:5' | '3:2' | '21:9';
+
+export type LensPresetId =
+  | 'auto'
+  | '85mm-f1.4'
+  | '35mm-f2'
+  | '24mm-wide'
+  | '100mm-macro'
+  | '50mm-leica';
+
+export type LightingPresetId =
+  | 'auto'
+  | 'golden-hour'
+  | 'nordic-overcast'
+  | 'studio-softbox'
+  | 'cinema-noir'
+  | 'blue-hour';
+
+export type ProviderId = 'builtin_free' | 'fal' | 'together' | 'openai' | 'gemini';
+
+export interface AgentNodeSpec {
+  id: string;
+  order: number;
+  name: string;
+  role: string;
+  category: 'analysis' | 'creative' | 'optics' | 'routing' | 'synthesis' | 'critic' | 'architecture' | 'ui';
+  description: string;
+  systemDirective: string;
+  inputs: string[];
+  outputs: string[];
+  position: { x: number; y: number };
+}
+
+export interface GraphEdgeSpec {
+  id: string;
+  from: string;
+  to: string;
+  label?: string;
+  conditional?: boolean;
+}
+
+export interface AgentGraphBlueprint {
+  id: 'studio-runtime-graph' | 'app-builder-graph';
+  title: string;
+  subtitle: string;
+  version: string;
+  nodes: AgentNodeSpec[];
+  edges: GraphEdgeSpec[];
+}
+
+export interface StudioGenerationRequest {
+  prompt: string;
+  negativePrompt?: string;
+  genre: GenreId;
+  qualityTier: QualityTierId;
+  aspectRatio: AspectRatioId;
+  lens: LensPresetId;
+  lighting: LightingPresetId;
+  magicPrompt: boolean;
+  seed?: number | null;
+  creativity: number; // 1.0 - 10.0 (CFG / guidance)
+  batchCount: number;
+  preferredProvider?: ProviderId;
+  hasReferenceImage?: boolean;
+}
+
+export interface StudioGraphTraceNode {
+  nodeId: string;
+  name: string;
+  role: string;
+  status: 'pending' | 'running' | 'completed' | 'warning';
+  durationMs: number;
+  summary: string;
+  highlights: string[];
+  payload: Record<string, unknown>;
+}
+
+export interface StudioGraphExecutionResult {
+  runId: string;
+  timestamp: string;
+  originalPrompt: string;
+  detectedLanguage: 'no' | 'en' | 'mixed';
+  detectedTextInImage: string | null;
+  masterPrompt: string;
+  compiledNegativePrompt: string;
+  resolvedWidth: number;
+  resolvedHeight: number;
+  resolvedSeed: number;
+  selectedModelId: string;
+  selectedModelLabel: string;
+  selectedProvider: ProviderId;
+  estimatedCostNok: number;
+  estimatedCostOre: number;
+  recommendedLut: string;
+  qualityScoreEstimate: number;
+  nodes: StudioGraphTraceNode[];
+}
+
+export interface BuilderCriticCheck {
+  id: string;
+  dimension: 'Visuell Kvalitet' | 'UI & Interaksjon' | 'AI Agent-Pipeline' | 'Pris & Økonomi' | 'Ytelse & Responsivitet';
+  check: string;
+  passed: boolean;
+  score: number;
+  evidence: string;
+}
+
+export interface BuilderVerificationReport {
+  graphId: string;
+  executedAt: string;
+  iterationCount: number;
+  overallScore: number;
+  passedGate: boolean;
+  threshold: number;
+  checks: BuilderCriticCheck[];
+  agentSummaries: Array<{
+    agentId: string;
+    name: string;
+    deliverable: string;
+    status: 'verified';
+  }>;
+}
