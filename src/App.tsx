@@ -25,6 +25,7 @@ const STORAGE_SPENT_KEY = 'imagecreator_spent_nok_v1';
 const DEFAULT_API_KEYS: ProviderApiKeys = {
   activeProvider: 'builtin_free',
   falKey: '',
+  hfToken: '',
   togetherKey: '',
   openaiKey: '',
   geminiKey: '',
@@ -115,16 +116,18 @@ export const App: React.FC = () => {
   const [isGenerating, setIsGenerating] = useState(false);
   const [progressEvent, setProgressEvent] =
     useState<SynthesisProgressEvent | null>(null);
+  const [generationError, setGenerationError] = useState<string | null>(null);
+  const [lastEngineNotice, setLastEngineNotice] = useState<string | null>(null);
 
-  // Lagre brukerens genererte bilder (maks 18 i localStorage for å unngå kvote-sprengning)
+  // Lagre siste 6 brukerbilder i localStorage (alle bilder beholdes i minnet i sesjonen)
   useEffect(() => {
     try {
       localStorage.setItem(
         STORAGE_ITEMS_KEY,
-        JSON.stringify(userItems.slice(0, 18))
+        JSON.stringify(userItems.slice(0, 6))
       );
     } catch {
-      // Ignorer hvis bildet er for stort for localStorage; forblir i minnet i sesjonen
+      // Ignorer hvis localStorage er full; beholdes i sesjonsminnet
     }
   }, [userItems]);
 
@@ -146,6 +149,8 @@ export const App: React.FC = () => {
 
   const handleGenerate = async (request: StudioGenerationRequest) => {
     setIsGenerating(true);
+    setGenerationError(null);
+    setLastEngineNotice(null);
     try {
       const count = Math.max(1, Math.min(2, request.batchCount || 1));
       let latestCreated: StudioImageItem | null = null;
@@ -201,6 +206,7 @@ export const App: React.FC = () => {
         setUserItems((prev) => [...createdBatch.reverse(), ...prev]);
         if (latestCreated) {
           setSelectedId(latestCreated.id);
+          setLastEngineNotice(`Generert med ${latestCreated.providerUsed}`);
           setStudioForm((prev) => ({
             ...prev,
             seedValue: latestCreated!.seed,
@@ -210,6 +216,12 @@ export const App: React.FC = () => {
           setTotalSpentNok((prev) => Number((prev + addedNok).toFixed(2)));
         }
       }
+    } catch (err) {
+      setGenerationError(
+        err instanceof Error
+          ? err.message
+          : 'Ukjent feil under bildegenerering. Prøv igjen.'
+      );
     } finally {
       setIsGenerating(false);
       setProgressEvent(null);
@@ -295,6 +307,9 @@ export const App: React.FC = () => {
             onGenerate={handleGenerate}
             isGenerating={isGenerating}
             progressEvent={progressEvent}
+            generationError={generationError}
+            onClearError={() => setGenerationError(null)}
+            lastEngineNotice={lastEngineNotice}
             apiKeys={apiKeys}
             studioForm={studioForm}
             setStudioForm={setStudioForm}

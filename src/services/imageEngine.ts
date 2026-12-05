@@ -1,3 +1,4 @@
+import { Client } from '@gradio/client';
 import { executeStudioGraph } from '@agents/studio-graph/executeStudioGraph';
 import {
   StudioGenerationRequest,
@@ -24,6 +25,16 @@ export interface SynthesisOutput {
   trace: StudioGraphExecutionResult;
 }
 
+interface ServerGenerateResponse {
+  ok: boolean;
+  sandboxRestricted?: boolean;
+  imageUrl?: string;
+  providerUsed?: string;
+  paidUsed?: boolean;
+  attempts?: Array<{ provider: string; ok: boolean; ms: number; error?: string }>;
+  errorMessage?: string;
+}
+
 async function planWithAgentGraph(
   request: StudioGenerationRequest
 ): Promise<StudioGraphExecutionResult> {
@@ -37,304 +48,134 @@ async function planWithAgentGraph(
       return (await res.json()) as StudioGraphExecutionResult;
     }
   } catch {
-    // Fallback til lokal identisk graf-motor
+    // Fallback til identisk lokal graf-motor
   }
   return executeStudioGraph(request);
 }
 
-function loadImageWithTimeout(url: string, timeoutMs = 18000): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    const timer = window.setTimeout(() => {
-      img.src = '';
-      reject(new Error('Tidsavbrudd ved lasting av skybilde'));
-    }, timeoutMs);
-
-    img.onload = () => {
-      window.clearTimeout(timer);
-      if (img.naturalWidth > 32 && img.naturalHeight > 32) {
-        resolve(img);
-      } else {
-        reject(new Error('Ugyldig bildedata mottatt'));
-      }
-    };
-    img.onerror = () => {
-      window.clearTimeout(timer);
-      reject(new Error('Kunne ikke hente bilde fra sky-endepunkt'));
-    };
-    img.src = url;
-  });
-}
-
-async function tryFalSynthesis(
-  trace: StudioGraphExecutionResult,
-  falKey: string,
-  tier: StudioGenerationRequest['qualityTier']
-): Promise<string> {
-  const endpoint =
-    tier === 'draft'
-      ? 'https://fal.run/fal-ai/flux/schnell'
-      : 'https://fal.run/fal-ai/flux-pro/v1.1';
-
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: {
-      Authorization: `Key ${falKey.trim()}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      prompt: trace.masterPrompt,
-      image_size: {
-        width: trace.resolvedWidth,
-        height: trace.resolvedHeight,
-      },
-      seed: trace.resolvedSeed,
-      num_images: 1,
-      enable_safety_checker: true,
-    }),
-  });
-
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`fal.ai svarte med ${res.status}: ${errText.slice(0, 120)}`);
-  }
-
-  const data = await res.json();
-  const url = data?.images?.[0]?.url || data?.image?.url;
-  if (!url) throw new Error('Ingen bilde-URL returnert fra fal.ai');
-  return url;
-}
-
-async function tryTogetherSynthesis(
-  trace: StudioGraphExecutionResult,
-  togetherKey: string,
-  tier: StudioGenerationRequest['qualityTier']
-): Promise<string> {
-  const model =
-    tier === 'draft' || tier === 'free'
-      ? 'black-forest-labs/FLUX.1-schnell'
-      : 'black-forest-labs/FLUX.1.1-pro';
-
-  const res = await fetch('https://api.together.xyz/v1/images/generations', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${togetherKey.trim()}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model,
-      prompt: trace.masterPrompt,
-      width: trace.resolvedWidth,
-      height: trace.resolvedHeight,
-      seed: trace.resolvedSeed,
-      steps: tier === 'draft' ? 4 : 28,
-      n: 1,
-      response_format: 'b64_json',
-    }),
-  });
-
-  if (!res.ok) {
-    throw new Error(`Together AI feilet (${res.status})`);
-  }
-  const data = await res.json();
-  const b64 = data?.data?.[0]?.b64_json;
-  if (b64) return `data:image/jpeg;base64,${b64}`;
-  const url = data?.data?.[0]?.url;
-  if (url) return url;
-  throw new Error('Mangler bildedata fra Together AI');
-}
-
-async function tryOpenAISynthesis(
-  trace: StudioGraphExecutionResult,
-  openaiKey: string
-): Promise<string> {
-  const size =
-    trace.resolvedWidth > trace.resolvedHeight
-      ? '1792x1024'
-      : trace.resolvedHeight > trace.resolvedWidth
-        ? '1024x1792'
-        : '1024x1024';
-
-  const res = await fetch('https://api.openai.com/v1/images/generations', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${openaiKey.trim()}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model: 'dall-e-3',
-      prompt: trace.masterPrompt,
-      n: 1,
-      size,
-      quality: 'hd',
-    }),
-  });
-
-  if (!res.ok) {
-    throw new Error(`OpenAI feilet (${res.status})`);
-  }
-  const data = await res.json();
-  const url = data?.data?.[0]?.url;
-  if (!url) throw new Error('Mangler URL fra OpenAI');
-  return url;
-}
-
-async function tryGeminiImagenSynthesis(
-  trace: StudioGraphExecutionResult,
-  geminiKey: string
-): Promise<string> {
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${encodeURIComponent(geminiKey.trim())}`;
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      instances: [{ prompt: trace.masterPrompt }],
-      parameters: { sampleCount: 1 },
-    }),
-  });
-  if (!res.ok) {
-    throw new Error(`Gemini Imagen feilet (${res.status})`);
-  }
-  const data = await res.json();
-  const b64 = data?.predictions?.[0]?.bytesBase64Encoded;
-  if (!b64) throw new Error('Ingen bildedata fra Gemini Imagen');
-  return `data:image/png;base64,${b64}`;
-}
-
-async function tryFreeFluxCloudSynthesis(
-  trace: StudioGraphExecutionResult
-): Promise<string> {
-  const concisePrompt = trace.masterPrompt.slice(0, 650);
-  const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(
-    concisePrompt
-  )}?width=${trace.resolvedWidth}&height=${trace.resolvedHeight}&seed=${trace.resolvedSeed}&model=flux&nologo=true`;
-
-  const img = await loadImageWithTimeout(url, 17500);
-  const canvas = document.createElement('canvas');
-  canvas.width = img.naturalWidth || trace.resolvedWidth;
-  canvas.height = img.naturalHeight || trace.resolvedHeight;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return url;
-  ctx.drawImage(img, 0, 0);
-  return canvas.toDataURL('image/jpeg', 0.94);
+function clampDim32(v: number): number {
+  const clamped = Math.max(512, Math.min(1536, v));
+  return Math.round(clamped / 32) * 32;
 }
 
 /**
- * Garantert feilsikker lokal høyoppløselig Studio-syntese dersom brukeren er offline
- * eller gratis sky-API har kø, slik at appen alltid leverer et skarpt resultat i riktig format.
+ * Nettleser-direkte syntese (brukes kun når backend kjører i nettverksisolert sky-sandkasse)
  */
-async function generateLocalProceduralStudioImage(
-  req: StudioGenerationRequest,
-  trace: StudioGraphExecutionResult
+async function browserDirectGradioFlux(
+  trace: StudioGraphExecutionResult,
+  hfToken?: string
 ): Promise<string> {
-  const canvas = document.createElement('canvas');
-  canvas.width = trace.resolvedWidth;
-  canvas.height = trace.resolvedHeight;
-  const ctx = canvas.getContext('2d')!;
-  const w = canvas.width;
-  const h = canvas.height;
+  const validToken =
+    hfToken && hfToken.trim().startsWith('hf_')
+      ? (hfToken.trim() as `hf_${string}`)
+      : undefined;
 
-  let seed = trace.resolvedSeed;
-  const rand = () => {
-    seed = (seed * 1664525 + 1013904223) % 4294967296;
-    return seed / 4294967296;
-  };
+  const client = await Client.connect(
+    'black-forest-labs/FLUX.1-schnell',
+    validToken ? { token: validToken } : undefined
+  );
 
-  // Himmel / Atmosfære-palett tilpasset lyssetting & sjanger
-  const palettes: Record<string, [string, string, string, string]> = {
-    'golden-hour': ['#0F172A', '#3B1D36', '#C2593F', '#F6BD60'],
-    'blue-hour': ['#050814', '#0C1B33', '#1B3B5A', '#4EA8DE'],
-    'nordic-overcast': ['#111827', '#1F2937', '#4B5563', '#9CA3AF'],
-    'studio-softbox': ['#090A0F', '#141824', '#262D40', '#6366F1'],
-    'cinema-noir': ['#040507', '#0D1321', '#1D2D44', '#F59E0B'],
-    auto: ['#090D16', '#16213E', '#2E4374', '#7C83FD'],
-  };
+  try {
+    const safeSeed = Math.abs(Math.floor(trace.resolvedSeed)) % 2147483647;
+    const result = await client.predict('/infer', {
+      prompt: trace.masterPrompt.slice(0, 900),
+      seed: safeSeed,
+      randomize_seed: false,
+      width: clampDim32(trace.resolvedWidth),
+      height: clampDim32(trace.resolvedHeight),
+      num_inference_steps: 4,
+    });
 
-  const [c0, c1, c2, c3] = palettes[req.lighting] || palettes.auto;
-  const grad = ctx.createLinearGradient(0, 0, w * 0.25, h);
-  grad.addColorStop(0, c0);
-  grad.addColorStop(0.45, c1);
-  grad.addColorStop(0.8, c2);
-  grad.addColorStop(1, c3);
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, w, h);
-
-  // Volumetriske lysglød-sfærer
-  const glowX = w * (0.3 + rand() * 0.4);
-  const glowY = h * (0.25 + rand() * 0.3);
-  const radial = ctx.createRadialGradient(glowX, glowY, 10, glowX, glowY, Math.max(w, h) * 0.55);
-  radial.addColorStop(0, 'rgba(255, 240, 210, 0.34)');
-  radial.addColorStop(0.45, 'rgba(99, 102, 241, 0.12)');
-  radial.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = radial;
-  ctx.fillRect(0, 0, w, h);
-
-  if (req.genre === 'design_logo' || trace.detectedTextInImage) {
-    // Minimalistisk Skandinavisk Emblem & Typografi-komposisjon
-    ctx.strokeStyle = 'rgba(245, 198, 105, 0.85)';
-    ctx.lineWidth = Math.max(2, w * 0.003);
-    const cx = w / 2;
-    const cy = h * 0.43;
-    const r = Math.min(w, h) * 0.18;
-
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(cx - r * 0.7, cy + r * 0.45);
-    ctx.lineTo(cx - r * 0.15, cy - r * 0.45);
-    ctx.lineTo(cx + r * 0.15, cy + r * 0.08);
-    ctx.lineTo(cx + r * 0.42, cy - r * 0.28);
-    ctx.lineTo(cx + r * 0.72, cy + r * 0.45);
-    ctx.closePath();
-    ctx.stroke();
-
-    const titleText = (trace.detectedTextInImage || req.prompt.slice(0, 22)).toUpperCase();
-    ctx.fillStyle = '#F8FAFC';
-    ctx.font = `600 ${Math.round(Math.min(w, h) * 0.055)}px Inter, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.fillText(titleText, cx, cy + r * 1.55);
-
-    ctx.fillStyle = 'rgba(226, 232, 240, 0.65)';
-    ctx.font = `500 ${Math.round(Math.min(w, h) * 0.02)}px "JetBrains Mono", monospace`;
-    ctx.fillText('NORDIC DESIGN STUDIO · VECTOR MASTER', cx, cy + r * 1.88);
-  } else {
-    // Flerlags nordiske fjellkam-silhuetter & vannrefleksjon
-    for (let layer = 0; layer < 4; layer++) {
-      const baseY = h * (0.46 + layer * 0.11);
-      const amp = h * (0.14 - layer * 0.022);
-      ctx.beginPath();
-      ctx.moveTo(0, h);
-      let x = 0;
-      while (x <= w + 40) {
-        const noise =
-          Math.sin(x * 0.004 + layer * 2.1 + trace.resolvedSeed * 0.01) * amp * 0.6 +
-          Math.cos(x * 0.011 - layer) * amp * 0.35;
-        ctx.lineTo(x, baseY + noise);
-        x += 24;
-      }
-      ctx.lineTo(w, h);
-      ctx.closePath();
-      const alpha = 0.35 + layer * 0.2;
-      ctx.fillStyle = `rgba(${10 + layer * 4}, ${14 + layer * 6}, ${24 + layer * 8}, ${alpha})`;
-      ctx.fill();
+    const dataArr = result.data as Array<Record<string, unknown>>;
+    const first = dataArr?.[0] as { url?: string; data?: string } | undefined;
+    if (first?.data && first.data.startsWith('data:image/')) {
+      return first.data;
     }
-
-    // Optiske bokeh-lyspunkter
-    for (let i = 0; i < 36; i++) {
-      const bx = rand() * w;
-      const by = rand() * h * 0.82;
-      const br = 2 + rand() * (Math.min(w, h) * 0.022);
-      ctx.beginPath();
-      ctx.arc(bx, by, br, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(255, 245, 225, ${0.04 + rand() * 0.14})`;
-      ctx.fill();
+    if (first?.url) {
+      const resp = await fetch(first.url);
+      if (resp.ok) {
+        const blob = await resp.blob();
+        return await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve(String(reader.result));
+          reader.onerror = reject;
+          reader.readAsDataURL(blob);
+        });
+      }
+      return first.url;
+    }
+    throw new Error('Ingen bilde-URL fra FLUX.1 ZeroGPU');
+  } finally {
+    try {
+      client.close();
+    } catch {
+      // Ignorer
     }
   }
+}
 
-  return canvas.toDataURL('image/jpeg', 0.94);
+async function browserDirectAiHorde(
+  trace: StudioGraphExecutionResult
+): Promise<string> {
+  const maxSide = 640;
+  const scale = maxSide / Math.max(trace.resolvedWidth, trace.resolvedHeight);
+  const hordeW = Math.max(384, Math.round((trace.resolvedWidth * scale) / 64) * 64);
+  const hordeH = Math.max(384, Math.round((trace.resolvedHeight * scale) / 64) * 64);
+
+  const headers = {
+    apikey: '0000000000',
+    'Client-Agent': 'ImageCreatorStudio:1.2:browser',
+    'Content-Type': 'application/json',
+  };
+
+  const submitRes = await fetch('https://aihorde.net/api/v2/generate/async', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      prompt: `${trace.masterPrompt.slice(0, 500)} ### ${trace.compiledNegativePrompt.slice(0, 200)}`,
+      params: {
+        width: hordeW,
+        height: hordeH,
+        steps: 20,
+        cfg_scale: 7,
+        sampler_name: 'k_euler_a',
+        seed: String(trace.resolvedSeed),
+        n: 1,
+      },
+      nsfw: false,
+      censor_nsfw: true,
+      r2: true,
+    }),
+  });
+
+  if (!submitRes.ok) {
+    throw new Error(`AI Horde svarte ${submitRes.status}`);
+  }
+  const { id } = (await submitRes.json()) as { id?: string };
+  if (!id) throw new Error('Mangler jobb-ID fra AI Horde');
+
+  const deadline = Date.now() + 55000;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 2500));
+    const check = await fetch(`https://aihorde.net/api/v2/generate/check/${id}`, {
+      headers,
+    });
+    if (!check.ok) continue;
+    const chk = (await check.json()) as { done?: boolean; faulted?: boolean };
+    if (chk.faulted) throw new Error('AI Horde jobb feilet');
+    if (chk.done) {
+      const st = await fetch(`https://aihorde.net/api/v2/generate/status/${id}`, {
+        headers,
+      });
+      const stJson = (await st.json()) as {
+        generations?: Array<{ img?: string }>;
+      };
+      const img = stJson.generations?.[0]?.img;
+      if (!img) throw new Error('Tomt bilde fra AI Horde');
+      return img.startsWith('http') ? img : `data:image/webp;base64,${img}`;
+    }
+  }
+  throw new Error('Tidsavbrudd hos AI Horde');
 }
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -351,21 +192,21 @@ export async function runStudioImageSynthesis(
   });
   const trace = await planWithAgentGraph(request);
 
-  await delay(160);
+  await delay(120);
   onProgress?.({
     stepIndex: 1,
     nodeId: 'prompt_director',
-    message: 'Oversetter og bygger strukturert studio-prompt...',
+    message: 'Oversetter norsk motiv til strukturert engelsk studio-regi...',
   });
 
-  await delay(160);
+  await delay(120);
   onProgress?.({
     stepIndex: 2,
     nodeId: 'optics_engineer',
     message: 'Kalibrerer virtuell kameraoptikk, lys og negativt skjold...',
   });
 
-  await delay(140);
+  await delay(100);
   onProgress?.({
     stepIndex: 3,
     nodeId: 'cost_model_router',
@@ -375,52 +216,71 @@ export async function runStudioImageSynthesis(
   onProgress?.({
     stepIndex: 4,
     nodeId: 'synthesis_worker',
-    message: 'Genererer høyoppløselig bilde...',
+    message: 'Genererer ekte AI-bilde med FLUX (tar vanligvis 3–12 sek)...',
   });
 
+  // 1. Kjør via Node-backend (/api/generate) – ingen CORS-begrensninger på lokal PC!
+  const serverRes = await fetch('/api/generate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      masterPrompt: trace.masterPrompt,
+      negativePrompt: trace.compiledNegativePrompt,
+      width: trace.resolvedWidth,
+      height: trace.resolvedHeight,
+      seed: trace.resolvedSeed,
+      qualityTier: request.qualityTier,
+      activeProvider: apiKeys.activeProvider,
+      apiKeys: {
+        falKey: apiKeys.falKey,
+        hfToken: apiKeys.hfToken,
+        togetherKey: apiKeys.togetherKey,
+        openaiKey: apiKeys.openaiKey,
+        geminiKey: apiKeys.geminiKey,
+      },
+    }),
+  });
+
+  const serverData = (await serverRes.json()) as ServerGenerateResponse;
+
   let imageUrl = '';
-  let providerUsed = 'FLUX Cloud (Gratis)';
-  let actualCostNok = trace.estimatedCostNok;
-  let actualCostOre = trace.estimatedCostOre;
+  let providerUsed = '';
+  let paidUsed = false;
 
-  const wantsPaidTier = request.qualityTier !== 'free';
+  if (serverData.ok && serverData.imageUrl) {
+    imageUrl = serverData.imageUrl;
+    providerUsed = serverData.providerUsed || 'FLUX Studio AI';
+    paidUsed = Boolean(serverData.paidUsed);
+  } else if (serverData.sandboxRestricted) {
+    // 2. Kun hvis serveren kjører i nettverksisolert sky-container (Arena Preview):
+    // kjør ekte FLUX ZeroGPU / AI Horde direkte fra brukerens nettleser!
+    onProgress?.({
+      stepIndex: 4,
+      nodeId: 'synthesis_worker',
+      message: 'Kobler direkte fra nettleser til FLUX.1 [schnell] ZeroGPU...',
+    });
 
-  try {
-    if (wantsPaidTier && apiKeys.falKey.trim()) {
-      imageUrl = await tryFalSynthesis(trace, apiKeys.falKey, request.qualityTier);
-      providerUsed = `fal.ai · ${trace.selectedModelLabel}`;
-    } else if (wantsPaidTier && apiKeys.togetherKey.trim()) {
-      imageUrl = await tryTogetherSynthesis(trace, apiKeys.togetherKey, request.qualityTier);
-      providerUsed = 'Together AI · FLUX';
-    } else if (wantsPaidTier && apiKeys.openaiKey.trim()) {
-      imageUrl = await tryOpenAISynthesis(trace, apiKeys.openaiKey);
-      providerUsed = 'OpenAI · HD';
-    } else if (wantsPaidTier && apiKeys.geminiKey.trim()) {
-      imageUrl = await tryGeminiImagenSynthesis(trace, apiKeys.geminiKey);
-      providerUsed = 'Google Imagen 3';
-    } else {
-      // Gratis ut-av-boksen FLUX Cloud-motor (0 kr når ingen API-nøkkel er lagt inn)
-      if (wantsPaidTier) {
-        // Ingen betalingsnøkkel registrert ennå -> kjør gratis-motoren uten kostnad
-        actualCostNok = 0;
-        actualCostOre = 0;
-      }
-      imageUrl = await tryFreeFluxCloudSynthesis(trace);
-      providerUsed = 'FLUX Cloud (0 kr Gratis)';
-    }
-  } catch {
-    // Prøv gratis FLUX Cloud som sekundær, deretter garantert lokal høyoppløselig Studio-motor
     try {
-      imageUrl = await tryFreeFluxCloudSynthesis(trace);
-      providerUsed = 'FLUX Cloud (0 kr Fallback)';
-      actualCostNok = 0;
-      actualCostOre = 0;
+      imageUrl = await browserDirectGradioFlux(trace, apiKeys.hfToken);
+      providerUsed = 'FLUX.1 [schnell] · Nettleser ZeroGPU (Gratis)';
     } catch {
-      imageUrl = await generateLocalProceduralStudioImage(request, trace);
-      providerUsed = 'Lokal Studio-Motor (Offline-sikker)';
-      actualCostNok = 0;
-      actualCostOre = 0;
+      onProgress?.({
+        stepIndex: 4,
+        nodeId: 'synthesis_worker',
+        message: 'ZeroGPU opptatt – bytter til gratis AI Horde GPU-klynge...',
+      });
+      imageUrl = await browserDirectAiHorde(trace);
+      providerUsed = 'AI Horde · Community GPU (Gratis)';
     }
+  } else {
+    const details = (serverData.attempts || [])
+      .map((a) => `${a.provider}: ${a.error || 'feilet'}`)
+      .join(' | ');
+    throw new Error(
+      serverData.errorMessage
+        ? `${serverData.errorMessage}${details ? ` (${details})` : ''}`
+        : `Kunne ikke generere bilde akkurat nå. ${details}`
+    );
   }
 
   onProgress?.({
@@ -428,15 +288,38 @@ export async function runStudioImageSynthesis(
     nodeId: 'quality_critic',
     message: 'Kvalitetskritiker verifiserer skarphet og klargjør Mørkerom...',
   });
-  await delay(140);
+  await delay(100);
 
   return {
     imageUrl,
     providerUsed,
-    actualCostNok,
-    actualCostOre,
+    actualCostNok: paidUsed ? trace.estimatedCostNok : 0,
+    actualCostOre: paidUsed ? trace.estimatedCostOre : 0,
     trace,
   };
+}
+
+function loadImageElement(url: string, timeoutMs = 15000): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    if (!url.startsWith('data:') && !url.startsWith('/')) {
+      img.crossOrigin = 'anonymous';
+    }
+    const timer = window.setTimeout(() => {
+      img.src = '';
+      reject(new Error('Tidsavbrudd ved lasting av bilde til Mørkerom'));
+    }, timeoutMs);
+
+    img.onload = () => {
+      window.clearTimeout(timer);
+      resolve(img);
+    };
+    img.onerror = () => {
+      window.clearTimeout(timer);
+      reject(new Error('Kunne ikke laste bilde i Mørkerom'));
+    };
+    img.src = url;
+  });
 }
 
 /**
@@ -447,9 +330,9 @@ export async function renderDarkroomImageToDataUrl(
   adjustments: DarkroomAdjustments = DEFAULT_DARKROOM,
   format: 'image/png' | 'image/jpeg' | 'image/webp' = 'image/png'
 ): Promise<{ dataUrl: string; width: number; height: number }> {
-  const img = await loadImageWithTimeout(sourceUrl, 15000);
+  const img = await loadImageElement(sourceUrl, 15000);
   const scale = adjustments.upscaleFactor || 1;
-  const maxDim = 3840; // Opptil ekte 4K UHD
+  const maxDim = 3840;
   let targetW = Math.round(img.naturalWidth * scale);
   let targetH = Math.round(img.naturalHeight * scale);
 
@@ -488,13 +371,11 @@ export async function renderDarkroomImageToDataUrl(
   ctx.drawImage(img, 0, 0, targetW, targetH);
   ctx.filter = 'none';
 
-  // Fargetone-slør fra LUT
   if (lut.tintOverlay && lut.tintOverlay !== 'transparent') {
     ctx.fillStyle = lut.tintOverlay;
     ctx.fillRect(0, 0, targetW, targetH);
   }
 
-  // Varm/Kald fargebalanse
   if (adjustments.warmth !== 0) {
     ctx.fillStyle =
       adjustments.warmth > 0
@@ -503,7 +384,6 @@ export async function renderDarkroomImageToDataUrl(
     ctx.fillRect(0, 0, targetW, targetH);
   }
 
-  // Optisk vignett
   if (adjustments.vignette > 0) {
     const vig = ctx.createRadialGradient(
       targetW / 2,
@@ -519,7 +399,6 @@ export async function renderDarkroomImageToDataUrl(
     ctx.fillRect(0, 0, targetW, targetH);
   }
 
-  // Analogt filmkorn (35mm grain)
   if (adjustments.grain > 0) {
     const grainTile = document.createElement('canvas');
     grainTile.width = 160;
@@ -542,7 +421,6 @@ export async function renderDarkroomImageToDataUrl(
     }
   }
 
-  // Valgfritt typografi- / vannmerkelag
   if (adjustments.overlayText.trim()) {
     const fontSize = Math.max(18, Math.round(Math.min(targetW, targetH) * 0.042));
     ctx.font = `600 ${fontSize}px Inter, sans-serif`;

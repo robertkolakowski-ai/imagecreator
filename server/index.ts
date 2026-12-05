@@ -7,6 +7,7 @@ import { STUDIO_RUNTIME_BLUEPRINT, executeStudioGraph } from '../agents/studio-g
 import { APP_BUILDER_BLUEPRINT } from '../agents/builder-graph/blueprint';
 import { runFilesystemBuilderVerification } from '../agents/builder-graph/runVerification';
 import { StudioGenerationRequest } from '../agents/types';
+import { executeServerImageSynthesis, ServerGenerateInput } from './providers';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -18,7 +19,7 @@ async function startServer() {
   const port = Number(process.env.PORT || 5173);
   const isProd = process.env.NODE_ENV === 'production';
 
-  app.use(express.json({ limit: '15mb' }));
+  app.use(express.json({ limit: '25mb' }));
 
   app.get('/api/health', (_req, res) => {
     res.json({
@@ -60,6 +61,30 @@ async function startServer() {
     } catch (error) {
       res.status(400).json({
         error: error instanceof Error ? error.message : 'Kunne ikke kjøre Agent Graph',
+      });
+    }
+  });
+
+  app.post('/api/generate', async (req, res) => {
+    try {
+      const body = req.body as ServerGenerateInput;
+      const output = await executeServerImageSynthesis({
+        masterPrompt: String(body.masterPrompt || ''),
+        negativePrompt: String(body.negativePrompt || ''),
+        width: Number(body.width || 1024),
+        height: Number(body.height || 1024),
+        seed: Number(body.seed || 123456),
+        qualityTier: body.qualityTier || 'free',
+        activeProvider: body.activeProvider,
+        apiKeys: body.apiKeys || {},
+      });
+      res.json(output);
+    } catch (error) {
+      res.status(500).json({
+        ok: false,
+        attempts: [],
+        errorMessage:
+          error instanceof Error ? error.message : 'Uventet serverfeil under bildegenerering',
       });
     }
   });

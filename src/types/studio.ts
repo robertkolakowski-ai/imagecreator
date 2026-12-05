@@ -69,6 +69,7 @@ export interface StudioImageItem {
 export interface ProviderApiKeys {
   activeProvider: ProviderId;
   falKey: string;
+  hfToken: string;
   togetherKey: string;
   openaiKey: string;
   geminiKey: string;

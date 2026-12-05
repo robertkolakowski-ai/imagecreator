@@ -53,6 +53,9 @@ interface StudioViewProps {
   onGenerate: (req: StudioGenerationRequest) => Promise<void>;
   isGenerating: boolean;
   progressEvent: SynthesisProgressEvent | null;
+  generationError?: string | null;
+  onClearError?: () => void;
+  lastEngineNotice?: string | null;
   apiKeys: ProviderApiKeys;
   studioForm: {
     prompt: string;
@@ -84,6 +87,9 @@ export const StudioView: React.FC<StudioViewProps> = ({
   onGenerate,
   isGenerating,
   progressEvent,
+  generationError,
+  onClearError,
+  lastEngineNotice,
   apiKeys,
   studioForm,
   setStudioForm,
@@ -840,6 +846,34 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
         {/* Bunn: Flytende Studio Command Bar (Krea / Runway-stil) */}
         <div className="max-w-4xl w-full mx-auto space-y-2">
+          {generationError && (
+            <div className="rounded-xl bg-rose-950/80 border border-rose-500/40 px-3.5 py-2.5 flex items-start justify-between gap-3 text-xs text-rose-200">
+              <div>
+                <span className="font-semibold text-rose-100 block">
+                  Generering feilet:
+                </span>
+                <span className="text-[11px] leading-relaxed">{generationError}</span>
+              </div>
+              {onClearError && (
+                <button
+                  onClick={onClearError}
+                  className="p-1 text-rose-300 hover:text-white shrink-0"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          )}
+
+          {lastEngineNotice && !generationError && (
+            <div className="rounded-xl bg-emerald-950/60 border border-emerald-500/30 px-3 py-1.5 flex items-center justify-between text-[11px] text-emerald-200">
+              <span className="flex items-center gap-1.5">
+                <Check className="w-3.5 h-3.5 text-emerald-400" />
+                {lastEngineNotice}
+              </span>
+              <span className="font-mono text-emerald-400/80">Seed #{selectedItem.seed}</span>
+            </div>
+          )}
           {/* Hurtig-idéer */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
             <span className="text-[11px] text-zinc-500 shrink-0 mr-1">Prøv idé:</span>

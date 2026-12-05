@@ -1,0 +1,769 @@
+import { Client } from '@gradio/client';
+import { QualityTierId } from '../agents/types';
+
+export interface ServerGenerateInput {
+  masterPrompt: string;
+  negativePrompt: string;
+  width: number;
+  height: number;
+  seed: number;
+  qualityTier: QualityTierId;
+  activeProvider?: string;
+  apiKeys?: {
+    falKey?: string;
+    hfToken?: string;
+    togetherKey?: string;
+    openaiKey?: string;
+    geminiKey?: string;
+  };
+}
+
+export interface ProviderAttempt {
+  provider: string;
+  ok: boolean;
+  ms: number;
+  error?: string;
+}
+
+export interface ServerGenerateOutput {
+  ok: boolean;
+  sandboxRestricted?: boolean;
+  imageUrl?: string;
+  providerUsed?: string;
+  paidUsed?: boolean;
+  attempts: ProviderAttempt[];
+  errorMessage?: string;
+}
+
+function detectImageMimeFromBuffer(buf: Buffer, headerContentType?: string | null): string | null {
+  if (buf.byteLength < 1024) return null;
+
+  // JPEG: FF D8 FF
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return 'image/jpeg';
+  }
+  // PNG: 89 50 4E 47
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
+    return 'image/png';
+  }
+  // WEBP: "RIFF"...."WEBP"
+  if (
+    buf[0] === 0x52 &&
+    buf[1] === 0x49 &&
+    buf[2] === 0x46 &&
+    buf[3] === 0x46 &&
+    buf[8] === 0x57 &&
+    buf[9] === 0x45 &&
+    buf[10] === 0x42 &&
+    buf[11] === 0x50
+  ) {
+    return 'image/webp';
+  }
+
+  // Avvis HTML/JSON-feilsider selv om status var 200
+  const headStr = buf.subarray(0, 32).toString('utf8').trimStart();
+  if (headStr.startsWith('<') || headStr.startsWith('{') || headStr.startsWith('[')) {
+    return null;
+  }
+
+  if (headerContentType && headerContentType.toLowerCase().startsWith('image/')) {
+    return headerContentType.split(';')[0].trim();
+  }
+
+  return null;
+}
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs = 30000
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, {
+      ...init,
+      signal: controller.signal,
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) ImageCreatorStudio/1.2',
+        ...(init.headers || {}),
+      },
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchImageAsDataUrl(
+  url: string,
+  headers: Record<string, string> = {},
+  timeoutMs = 32000
+): Promise<string> {
+  const res = await fetchWithTimeout(
+    url,
+    {
+      method: 'GET',
+      headers: {
+        Accept: 'image/webp,image/png,image/jpeg,image/*;q=0.9,*/*;q=0.5',
+        ...headers,
+      },
+    },
+    timeoutMs
+  );
+
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status} fra bilde-URL`);
+  }
+
+  const arr = await res.arrayBuffer();
+  const buf = Buffer.from(arr);
+  const mime = detectImageMimeFromBuffer(buf, res.headers.get('content-type'));
+  if (!mime) {
+    throw new Error('Mottok ikke gyldige bildedata (HTML/tekst avvist)');
+  }
+
+  return `data:${mime};base64,${buf.toString('base64')}`;
+}
+
+function clampDim32(v: number): number {
+  const clamped = Math.max(512, Math.min(1536, v));
+  return Math.round(clamped / 32) * 32;
+}
+
+/**
+ * GRATIS MOTOR 1: Offisiell Black Forest Labs FLUX.1-schnell på Hugging Face ZeroGPU
+ */
+async function generateViaGradioFluxSpace(
+  spaceId: string,
+  input: ServerGenerateInput,
+  hfToken?: string
+): Promise<string> {
+  const validToken =
+    hfToken && hfToken.trim().startsWith('hf_')
+      ? (hfToken.trim() as `hf_${string}`)
+      : undefined;
+
+  const client = await Promise.race([
+    Client.connect(spaceId, validToken ? { token: validToken } : undefined),
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error(`Tidsavbrudd ved tilkobling til ${spaceId}`)), 15000)
+    ),
+  ]);
+
+  try {
+    const safeSeed = Math.abs(Math.floor(input.seed)) % 2147483647;
+    const width = clampDim32(input.width);
+    const height = clampDim32(input.height);
+
+    const payload =
+      spaceId === 'multimodalart/FLUX.1-merged'
+        ? {
+            prompt: input.masterPrompt.slice(0, 900),
+            seed: safeSeed,
+            randomize_seed: false,
+            width,
+            height,
+            guidance_scale: 3.5,
+            num_inference_steps: 8,
+          }
+        : {
+            prompt: input.masterPrompt.slice(0, 900),
+            seed: safeSeed,
+            randomize_seed: false,
+            width,
+            height,
+            num_inference_steps: 4,
+          };
+
+    const result = await Promise.race([
+      client.predict('/infer', payload),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error(`Tidsavbrudd under GPU-generering på ${spaceId}`)), 38000)
+      ),
+    ]);
+
+    const dataArr = result.data as unknown[];
+    const first = dataArr?.[0];
+    if (!first) {
+      throw new Error('Tomt svar fra Gradio FLUX Space');
+    }
+
+    if (typeof first === 'string' && first.startsWith('data:image/')) {
+      return first;
+    }
+
+    const fileObj = first as { url?: string; path?: string; data?: string };
+    if (fileObj.data && fileObj.data.startsWith('data:image/')) {
+      return fileObj.data;
+    }
+
+    let fileUrl = fileObj.url || '';
+    if (!fileUrl && fileObj.path && client.config?.root) {
+      const root = client.config.root.replace(/\/$/, '');
+      fileUrl = `${root}/gradio_api/file=${fileObj.path}`;
+    }
+
+    if (!fileUrl) {
+      throw new Error('Fant ingen bilde-URL i svaret fra Gradio Space');
+    }
+
+    const authHeaders: Record<string, string> = validToken
+      ? { Authorization: `Bearer ${validToken}` }
+      : {};
+    return await fetchImageAsDataUrl(fileUrl, authHeaders, 20000);
+  } finally {
+    try {
+      client.close();
+    } catch {
+      // Ignorer lukkefeil
+    }
+  }
+}
+
+/**
+ * GRATIS / TOKEN MOTOR: Hugging Face Serverless Inference Router (hvis hf_ token er oppgitt)
+ */
+async function generateViaHuggingFaceRouter(
+  input: ServerGenerateInput,
+  hfToken: string
+): Promise<string> {
+  const res = await fetchWithTimeout(
+    'https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell',
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${hfToken.trim()}`,
+        'Content-Type': 'application/json',
+        Accept: 'image/jpeg,image/png,image/webp',
+      },
+      body: JSON.stringify({
+        inputs: input.masterPrompt.slice(0, 900),
+        parameters: {
+          width: clampDim32(input.width),
+          height: clampDim32(input.height),
+          num_inference_steps: 4,
+          seed: input.seed,
+        },
+      }),
+    },
+    30000
+  );
+
+  if (!res.ok) {
+    throw new Error(`HF Router svarte HTTP ${res.status}`);
+  }
+  const buf = Buffer.from(await res.arrayBuffer());
+  const mime = detectImageMimeFromBuffer(buf, res.headers.get('content-type'));
+  if (!mime) {
+    throw new Error('HF Router returnerte ikke bilde');
+  }
+  return `data:${mime};base64,${buf.toString('base64')}`;
+}
+
+/**
+ * GRATIS MOTOR 2: Pollinations 2026 Unified + Legacy Flux Endpoints (uten nologo-restriksjon)
+ */
+async function generateViaPollinationsServer(
+  input: ServerGenerateInput
+): Promise<string> {
+  const shortPrompt = input.masterPrompt.slice(0, 340).trim();
+  const w = clampDim32(input.width);
+  const h = clampDim32(input.height);
+
+  // 2A: Ny OpenAI-kompatibel POST på gen.pollinations.ai
+  try {
+    const postRes = await fetchWithTimeout(
+      'https://gen.pollinations.ai/v1/images/generations',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'flux',
+          prompt: shortPrompt,
+          size: `${w}x${h}`,
+          seed: input.seed,
+          response_format: 'b64_json',
+        }),
+      },
+      26000
+    );
+
+    if (postRes.ok) {
+      const json = (await postRes.json()) as {
+        data?: Array<{ b64_json?: string; url?: string }>;
+      };
+      const b64 = json?.data?.[0]?.b64_json;
+      if (b64 && b64.length > 500) {
+        return `data:image/jpeg;base64,${b64}`;
+      }
+      const u = json?.data?.[0]?.url;
+      if (u) {
+        return await fetchImageAsDataUrl(u, {}, 20000);
+      }
+    }
+  } catch {
+    // Gå videre til GET-endepunktene
+  }
+
+  // 2B: GET gen.pollinations.ai/image/{prompt}
+  try {
+    const unifiedUrl = `https://gen.pollinations.ai/image/${encodeURIComponent(
+      shortPrompt
+    )}?model=flux&width=${w}&height=${h}&seed=${input.seed}`;
+    return await fetchImageAsDataUrl(unifiedUrl, {}, 28000);
+  } catch {
+    // Gå videre til legacy endepunkt
+  }
+
+  // 2C: Legacy image.pollinations.ai/prompt/{prompt} (UTEN nologo=true som krever konto)
+  const legacyUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(
+    shortPrompt
+  )}?model=flux&width=${w}&height=${h}&seed=${input.seed}`;
+  return await fetchImageAsDataUrl(legacyUrl, {}, 32000);
+}
+
+/**
+ * GRATIS MOTOR 3: AI Horde (100 % nøkkelfritt åpent GPU-fellesskap med apikey 0000000000)
+ */
+async function generateViaAiHorde(input: ServerGenerateInput): Promise<string> {
+  // Skaler innenfor 640px (multiplum av 64) slik at anonym forespørsel (0000000000)
+  // aldri avvises pga. KudosUpfront og fullføres raskt!
+  const maxSide = 640;
+  const scale = maxSide / Math.max(input.width, input.height);
+  const hordeW = Math.max(384, Math.round((input.width * scale) / 64) * 64);
+  const hordeH = Math.max(384, Math.round((input.height * scale) / 64) * 64);
+
+  const combinedPrompt = `${input.masterPrompt.slice(0, 550)} ### ${input.negativePrompt.slice(
+    0,
+    240
+  )}`;
+
+  const headers = {
+    apikey: '0000000000',
+    'Client-Agent': 'ImageCreatorStudio:1.2:github.com/robertkolakowski-ai/imagecreator',
+    'Content-Type': 'application/json',
+  };
+
+  const submitRes = await fetchWithTimeout(
+    'https://aihorde.net/api/v2/generate/async',
+    {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        prompt: combinedPrompt,
+        params: {
+          width: hordeW,
+          height: hordeH,
+          steps: 20,
+          cfg_scale: 7,
+          sampler_name: 'k_euler_a',
+          seed: String(input.seed),
+          n: 1,
+        },
+        nsfw: false,
+        censor_nsfw: true,
+        r2: true,
+      }),
+    },
+    15000
+  );
+
+  if (!submitRes.ok) {
+    const txt = await submitRes.text();
+    throw new Error(`AI Horde avviste jobb (${submitRes.status}): ${txt.slice(0, 90)}`);
+  }
+
+  const submitJson = (await submitRes.json()) as { id?: string };
+  const jobId = submitJson.id;
+  if (!jobId) {
+    throw new Error('AI Horde returnerte ingen jobb-ID');
+  }
+
+  const deadline = Date.now() + 55000;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 2400));
+    const checkRes = await fetchWithTimeout(
+      `https://aihorde.net/api/v2/generate/check/${jobId}`,
+      { headers },
+      10000
+    );
+    if (!checkRes.ok) continue;
+    const checkData = (await checkRes.json()) as {
+      done?: boolean;
+      faulted?: boolean;
+      is_possible?: boolean;
+    };
+    if (checkData.faulted || checkData.is_possible === false) {
+      throw new Error('AI Horde kunne ikke fullføre genereringen');
+    }
+    if (checkData.done) {
+      const statusRes = await fetchWithTimeout(
+        `https://aihorde.net/api/v2/generate/status/${jobId}`,
+        { headers },
+        15000
+      );
+      if (!statusRes.ok) {
+        throw new Error(`AI Horde status HTTP ${statusRes.status}`);
+      }
+      const statusData = (await statusRes.json()) as {
+        generations?: Array<{ img?: string }>;
+      };
+      const imgField = statusData.generations?.[0]?.img;
+      if (!imgField) {
+        throw new Error('AI Horde returnerte tomt bilde');
+      }
+      if (imgField.startsWith('http')) {
+        return await fetchImageAsDataUrl(imgField, {}, 20000);
+      }
+      return `data:image/webp;base64,${imgField}`;
+    }
+  }
+
+  throw new Error('AI Horde tidsavbrudd (kø for lang)');
+}
+
+/**
+ * BETALTE / PERSONLIGE API-MOTORER (Kjøres trygt fra Node-backend uten CORS-problemer)
+ */
+async function generateViaFalServer(
+  input: ServerGenerateInput,
+  falKey: string
+): Promise<string> {
+  const endpoint =
+    input.qualityTier === 'draft'
+      ? 'https://fal.run/fal-ai/flux/schnell'
+      : 'https://fal.run/fal-ai/flux-pro/v1.1';
+
+  const res = await fetchWithTimeout(
+    endpoint,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Key ${falKey.trim()}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        prompt: input.masterPrompt,
+        image_size: { width: input.width, height: input.height },
+        seed: input.seed,
+        num_images: 1,
+        enable_safety_checker: true,
+      }),
+    },
+    40000
+  );
+
+  if (!res.ok) {
+    const txt = await res.text();
+    throw new Error(`fal.ai HTTP ${res.status}: ${txt.slice(0, 120)}`);
+  }
+  const data = (await res.json()) as {
+    images?: Array<{ url?: string }>;
+    image?: { url?: string };
+  };
+  const url = data?.images?.[0]?.url || data?.image?.url;
+  if (!url) throw new Error('Ingen URL fra fal.ai');
+  return await fetchImageAsDataUrl(url, {}, 25000);
+}
+
+async function generateViaTogetherServer(
+  input: ServerGenerateInput,
+  togetherKey: string
+): Promise<string> {
+  const model =
+    input.qualityTier === 'draft' || input.qualityTier === 'free'
+      ? 'black-forest-labs/FLUX.1-schnell'
+      : 'black-forest-labs/FLUX.1.1-pro';
+
+  const res = await fetchWithTimeout(
+    'https://api.together.xyz/v1/images/generations',
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${togetherKey.trim()}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model,
+        prompt: input.masterPrompt,
+        width: clampDim32(input.width),
+        height: clampDim32(input.height),
+        seed: input.seed,
+        steps: input.qualityTier === 'draft' ? 4 : 24,
+        n: 1,
+        response_format: 'b64_json',
+      }),
+    },
+    40000
+  );
+
+  if (!res.ok) {
+    throw new Error(`Together AI HTTP ${res.status}`);
+  }
+  const data = (await res.json()) as {
+    data?: Array<{ b64_json?: string; url?: string }>;
+  };
+  const b64 = data?.data?.[0]?.b64_json;
+  if (b64) return `data:image/jpeg;base64,${b64}`;
+  const url = data?.data?.[0]?.url;
+  if (url) return await fetchImageAsDataUrl(url, {}, 20000);
+  throw new Error('Tomt svar fra Together AI');
+}
+
+async function generateViaOpenAIServer(
+  input: ServerGenerateInput,
+  openaiKey: string
+): Promise<string> {
+  const size =
+    input.width > input.height
+      ? '1792x1024'
+      : input.height > input.width
+        ? '1024x1792'
+        : '1024x1024';
+
+  const res = await fetchWithTimeout(
+    'https://api.openai.com/v1/images/generations',
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${openaiKey.trim()}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: 'dall-e-3',
+        prompt: input.masterPrompt.slice(0, 3800),
+        n: 1,
+        size,
+        quality: 'hd',
+        response_format: 'b64_json',
+      }),
+    },
+    45000
+  );
+
+  if (!res.ok) {
+    throw new Error(`OpenAI HTTP ${res.status}`);
+  }
+  const data = (await res.json()) as {
+    data?: Array<{ b64_json?: string; url?: string }>;
+  };
+  const b64 = data?.data?.[0]?.b64_json;
+  if (b64) return `data:image/png;base64,${b64}`;
+  const url = data?.data?.[0]?.url;
+  if (url) return await fetchImageAsDataUrl(url, {}, 20000);
+  throw new Error('Tomt svar fra OpenAI');
+}
+
+async function generateViaGeminiServer(
+  input: ServerGenerateInput,
+  geminiKey: string
+): Promise<string> {
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${encodeURIComponent(
+    geminiKey.trim()
+  )}`;
+  const res = await fetchWithTimeout(
+    endpoint,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        instances: [{ prompt: input.masterPrompt }],
+        parameters: { sampleCount: 1 },
+      }),
+    },
+    40000
+  );
+
+  if (!res.ok) {
+    throw new Error(`Gemini Imagen HTTP ${res.status}`);
+  }
+  const data = (await res.json()) as {
+    predictions?: Array<{ bytesBase64Encoded?: string }>;
+  };
+  const b64 = data?.predictions?.[0]?.bytesBase64Encoded;
+  if (!b64) throw new Error('Tomt svar fra Gemini Imagen');
+  return `data:image/png;base64,${b64}`;
+}
+
+function isNetworkSandboxBlockedError(msg: string): boolean {
+  return /Space metadata could not be loaded|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|fetch failed/i.test(
+    msg
+  );
+}
+
+async function isServerOutboundSandboxed(): Promise<boolean> {
+  try {
+    const res = await fetchWithTimeout(
+      'https://huggingface.co/api/spaces/black-forest-labs/FLUX.1-schnell',
+      { method: 'HEAD' },
+      2500
+    );
+    return !res.ok && res.status === 0;
+  } catch (err) {
+    const msg = err instanceof Error ? `${err.message} ${(err as { cause?: { code?: string } }).cause?.code || ''}` : String(err);
+    return /ENOTFOUND|EAI_AGAIN|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|fetch failed/i.test(msg);
+  }
+}
+
+/**
+ * Hoved-orkestrator på serveren: prøver konfigurerte nøkler først, og kjører
+ * ellers 4 ekte gratis AI-motorer i rekkefølge til vi har et gyldig bilde.
+ */
+export async function executeServerImageSynthesis(
+  input: ServerGenerateInput
+): Promise<ServerGenerateOutput> {
+  const attempts: ProviderAttempt[] = [];
+  const keys = input.apiKeys || {};
+  const wantsPaid = input.qualityTier !== 'free';
+
+  if (await isServerOutboundSandboxed()) {
+    return {
+      ok: false,
+      sandboxRestricted: true,
+      attempts: [
+        {
+          provider: 'Server Outbound Check',
+          ok: false,
+          ms: 120,
+          error: 'Isolert container-nettverk detektert – bruker direkte nettleser-syntese.',
+        },
+      ],
+      errorMessage: 'Server er nettverksisolert – kjører direkte fra nettleser.',
+    };
+  }
+
+  const runStep = async (
+    label: string,
+    paid: boolean,
+    fn: () => Promise<string>
+  ): Promise<ServerGenerateOutput | null> => {
+    const t0 = Date.now();
+    try {
+      const imageUrl = await fn();
+      attempts.push({ provider: label, ok: true, ms: Date.now() - t0 });
+      return {
+        ok: true,
+        imageUrl,
+        providerUsed: label,
+        paidUsed: paid,
+        attempts,
+      };
+    } catch (err) {
+      const rawErr =
+        err instanceof Error
+          ? `${err.message}${
+              (err as { cause?: { code?: string; message?: string } }).cause
+                ? ` (${
+                    (err as { cause?: { code?: string; message?: string } }).cause
+                      ?.code ||
+                    (err as { cause?: { code?: string; message?: string } }).cause
+                      ?.message
+                  })`
+                : ''
+            }`
+          : String(err);
+      attempts.push({
+        provider: label,
+        ok: false,
+        ms: Date.now() - t0,
+        error: rawErr,
+      });
+      return null;
+    }
+  };
+
+  // 1. Hvis bruker har lagt inn betalt/egen API-nøkkel og valgt høyere nivå
+  if (wantsPaid && keys.falKey?.trim()) {
+    const hit = await runStep('fal.ai · FLUX', true, () =>
+      generateViaFalServer(input, keys.falKey!)
+    );
+    if (hit) return hit;
+  }
+
+  if (wantsPaid && keys.togetherKey?.trim()) {
+    const hit = await runStep('Together AI · FLUX', true, () =>
+      generateViaTogetherServer(input, keys.togetherKey!)
+    );
+    if (hit) return hit;
+  }
+
+  if (wantsPaid && keys.openaiKey?.trim()) {
+    const hit = await runStep('OpenAI · DALL·E 3 HD', true, () =>
+      generateViaOpenAIServer(input, keys.openaiKey!)
+    );
+    if (hit) return hit;
+  }
+
+  if (wantsPaid && keys.geminiKey?.trim()) {
+    const hit = await runStep('Google Imagen 3', true, () =>
+      generateViaGeminiServer(input, keys.geminiKey!)
+    );
+    if (hit) return hit;
+  }
+
+  // Hvis bruker har gratis Hugging Face Token (hf_...)
+  if (keys.hfToken?.trim()) {
+    const hit = await runStep('Hugging Face · FLUX.1 [schnell]', false, () =>
+      generateViaHuggingFaceRouter(input, keys.hfToken!)
+    );
+    if (hit) return hit;
+  }
+
+  // 2. EKTE GRATIS AI-MOTORER (Krever INGEN API-nøkkel eller registrering!)
+  // 2A: Offisiell Black Forest Labs FLUX.1-schnell (ZeroGPU)
+  const hitZeroGpu1 = await runStep(
+    'FLUX.1 [schnell] · HuggingFace ZeroGPU (Gratis)',
+    false,
+    () => generateViaGradioFluxSpace('black-forest-labs/FLUX.1-schnell', input, keys.hfToken)
+  );
+  if (hitZeroGpu1) return hitZeroGpu1;
+
+  // Hvis første nettverkskall feilet pga. isolert container-nettverk (f.eks. Arena E2B sandbox),
+  // gi beskjed umiddelbart slik at nettleseren tar over direkte uten å vente 30s!
+  if (
+    attempts.length > 0 &&
+    attempts.every((a) => isNetworkSandboxBlockedError(a.error || ''))
+  ) {
+    return {
+      ok: false,
+      sandboxRestricted: true,
+      attempts,
+      errorMessage: 'Server kjører i nettverksisolert sandkasse – ruter direkte via nettleser.',
+    };
+  }
+
+  // 2B: Sekundær gratis FLUX.1 Space på HuggingFace ZeroGPU
+  const hitZeroGpu2 = await runStep(
+    'FLUX.1 Merged · HuggingFace ZeroGPU (Gratis)',
+    false,
+    () => generateViaGradioFluxSpace('multimodalart/FLUX.1-merged', input, keys.hfToken)
+  );
+  if (hitZeroGpu2) return hitZeroGpu2;
+
+  // 2C: Pollinations Flux (2026 Unified + Legacy server-side)
+  const hitPollinations = await runStep(
+    'Pollinations · FLUX (Gratis)',
+    false,
+    () => generateViaPollinationsServer(input)
+  );
+  if (hitPollinations) return hitPollinations;
+
+  // 2D: AI Horde (100% gratis fellesskaps-GPU uten nøkkel)
+  const hitHorde = await runStep('AI Horde · Community GPU (Gratis)', false, () =>
+    generateViaAiHorde(input)
+  );
+  if (hitHorde) return hitHorde;
+
+  const allBlocked = attempts.every((a) =>
+    isNetworkSandboxBlockedError(a.error || '')
+  );
+
+  return {
+    ok: false,
+    sandboxRestricted: allBlocked,
+    attempts,
+    errorMessage:
+      'Alle gratis AI-motorer er enten midlertidig i kø eller uten nettverkstilgang. Se detaljer under eller prøv igjen om noen sekunder.',
+  };
+}
