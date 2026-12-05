@@ -278,11 +278,29 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="md:col-span-2">
+            <label className="block text-xs text-zinc-300 mb-1">
+              Hugging Face Token (Valgfritt – 100 % gratis på huggingface.co/settings/tokens){' '}
+              <span className="text-emerald-400 font-mono text-[10px]">
+                (Gir ekstra gratis ZeroGPU & FLUX.1 [schnell] kvote uten bankkort)
+              </span>
+            </label>
+            <input
+              type="password"
+              placeholder="hf_..."
+              value={draftKeys.hfToken || ''}
+              onChange={(e) =>
+                setDraftKeys((p) => ({ ...p, hfToken: e.target.value }))
+              }
+              className="w-full bg-[#090B11] border border-white/[0.08] rounded-xl px-3.5 py-2 text-xs font-mono text-zinc-100"
+            />
+          </div>
+
           <div>
             <label className="block text-xs text-zinc-300 mb-1">
               fal.ai API-nøkkel{' '}
               <span className="text-emerald-400 font-mono text-[10px]">
-                (Anbefalt: FLUX Schnell 4 øre + FLUX 1.1 Pro 38 øre)
+                (Anbefalt for FLUX Schnell 4 øre + FLUX 1.1 Pro 38 øre)
               </span>
             </label>
             <input

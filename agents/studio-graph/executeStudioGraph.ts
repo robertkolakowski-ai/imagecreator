@@ -172,9 +172,10 @@ export function executeStudioGraph(req: StudioGenerationRequest): StudioGraphExe
   };
 
   // --- AGENT 2: Magisk Prompt-regissør ---
-  const translatedSubject = req.magicPrompt
-    ? translateNorwegianConceptToStudioEnglish(cleanPrompt)
-    : cleanPrompt;
+  const translatedSubject =
+    req.magicPrompt || lang !== 'en'
+      ? translateNorwegianConceptToStudioEnglish(cleanPrompt)
+      : cleanPrompt;
 
   const compositionalAnchor = req.magicPrompt
     ? genreSpec.isPhotographic
