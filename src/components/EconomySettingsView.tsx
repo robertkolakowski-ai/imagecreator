@@ -1,16 +1,15 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ProviderId } from '@agents/types';
 import {
   Check,
-  Coins,
   KeyRound,
   Lock,
   ShieldCheck,
-  Sparkles,
   TrendingDown,
   Zap,
 } from 'lucide-react';
 import { ProviderApiKeys } from '../types/studio';
+import { ApiKeySetupGuide } from './ApiKeySetupGuide';
 
 interface EconomySettingsViewProps {
   apiKeys: ProviderApiKeys;
@@ -35,6 +34,10 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
   const [monthlyImages, setMonthlyImages] = useState<number>(120);
   const [hdSharePercent, setHdSharePercent] = useState<number>(25);
   const [savedBanner, setSavedBanner] = useState(false);
+
+  useEffect(() => {
+    setDraftKeys(apiKeys);
+  }, [apiKeys]);
 
   // Kalkyle: Utkast à 0.04 kr, Studio HD à 0.38 kr
   const hdCount = Math.round((monthlyImages * hdSharePercent) / 100);
@@ -229,7 +232,10 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
         </div>
       </div>
 
-      {/* API-Nøkkelhvelv (Bytt eller koble til ekte Pro-motorer) */}
+      {/* Komplett Steg-for-Steg Nøkkel-Guide med hurtiginnlegging */}
+      <ApiKeySetupGuide apiKeys={apiKeys} onSaveApiKeys={onSaveApiKeys} />
+
+      {/* API-Nøkkelhvelv (Samlet oversikt over alle felt) */}
       <form onSubmit={handleSave} className="studio-surface rounded-2xl p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
