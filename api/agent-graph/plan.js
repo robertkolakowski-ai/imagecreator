@@ -504,6 +504,24 @@ var NORWEGIAN_VISUAL_LEXICON = [
   [nw("midt\\s+i"), "in the middle of"],
   [nw("p\xE5\\s+toppen\\s+av"), "on top of"],
   [nw("p\xE5\\s+taket\\s+av"), "on the roof of"],
+  // Bilderedigering & LinkedIn-uttrykk
+  [nw("bytt(\\s+ut)?|endre"), "change"],
+  [nw("kl\xE6r(ne)?|antrekk(et)?"), "outfit"],
+  [nw("marinebl\xE5"), "tailored navy blue"],
+  [nw("m\xF8rkebl\xE5"), "dark navy"],
+  [nw("blazer"), "blazer"],
+  [nw("dressjakke|dress"), "suit jacket"],
+  [nw("hvit\\s+skjorte"), "crisp white dress shirt"],
+  [nw("skjorte"), "shirt"],
+  [nw("skandinavisk\\s+kontor(milj\xF8)?|nordisk\\s+kontor(milj\xF8)?"), "bright modern Scandinavian office"],
+  [nw("lyst\\s+moderne"), "bright modern"],
+  [nw("kontor(et|milj\xF8)?"), "modern office"],
+  [nw("studiobakgrunn"), "clean studio backdrop"],
+  [nw("bakgrunn(en)?"), "background"],
+  [nw("behold"), "keep"],
+  [nw("personens"), "the person's"],
+  [nw("ansiktstrekk"), "facial features"],
+  [nw("helt\\s+uendret|uendret|identisk"), "completely unchanged"],
   // Mennesker & Roller
   [nw("kvinne(r|n)?|dame(r|n)?"), "woman"],
   [nw("mann(en)?|menn"), "man"],
@@ -785,9 +803,30 @@ function executeStudioGraph(req, preTranslatedSubject) {
       magicPromptEnabled: req.magicPrompt
     }
   };
+  const isImageEditMode = Boolean(
+    req.hasReferenceImage || req.specialistModel === "flux_kontext_edit"
+  );
+  const mentionsLinkedIn = /linkedin|cv[-\s]?bilde|jobbportrett|headshot|profilbilde|forretningsportrett/i.test(
+    cleanPrompt
+  );
   const positiveParts = [directedCore];
-  if (req.magicPrompt) {
+  if (isImageEditMode) {
+    if (mentionsPerson || mentionsLinkedIn || /ansikt|behold|samme\s+person|linkedin|blazer|dress|bakgrunn/i.test(cleanPrompt)) {
+      positiveParts.push(
+        "keep the exact same person, facial structure, eyes, and natural skin texture unchanged"
+      );
+    }
+    if (lightingSpec.id !== "auto") {
+      positiveParts.push(lightingSpec.promptFragment);
+    }
+    positiveParts.push("seamless photorealistic edit, natural lighting match");
+  } else if (req.magicPrompt) {
     positiveParts.push(...genreSpec.positiveTokens.slice(0, 2));
+    if (mentionsLinkedIn) {
+      positiveParts.push(
+        "authentic professional executive headshot, natural skin pores, approachable confident expression, flattering soft key light"
+      );
+    }
     if (genreSpec.isPhotographic && lensSpec.id !== "auto") {
       positiveParts.push(lensSpec.promptFragment);
     }
@@ -814,42 +853,72 @@ function executeStudioGraph(req, preTranslatedSubject) {
   const node3 = {
     nodeId: "optics_engineer",
     name: "Optikk-, Lys- & Stil-ingeni\xF8r",
-    role: "Virtuelt kamera & stilfysikk",
+    role: isImageEditMode ? "Kontekst-bevaring & lysmatch" : "Virtuelt kamera & stilfysikk",
     status: "completed",
     durationMs: 26,
-    summary: `${lensSpec.focalBadge} \xB7 ${lightingSpec.label} \xB7 LUT: ${genreSpec.recommendedLut}`,
+    summary: isImageEditMode ? `FLUX Kontext Bilde-redigering \xB7 Identitetsl\xE5s aktiv` : `${lensSpec.focalBadge} \xB7 ${lightingSpec.label} \xB7 LUT: ${genreSpec.recommendedLut}`,
     highlights: [
-      `Optikk: ${lensSpec.label} (${lensSpec.focalBadge})`,
+      isImageEditMode ? "Ansikts- & identitetsbevaring aktivert for opplastet bilde" : `Optikk: ${lensSpec.label} (${lensSpec.focalBadge})`,
       `Lyssetting: ${lightingSpec.label}`,
       `Negativt skjold: ${genreSpec.negativeTokens.length + 3} artefakt-filtre aktive`
     ],
     payload: {
       lens: lensSpec.id,
       lighting: lightingSpec.id,
+      editMode: isImageEditMode,
       recommendedLut: genreSpec.recommendedLut,
       masterPromptLength: masterPrompt.length
     }
   };
   const batchCount = Math.max(1, Math.min(4, req.batchCount || 1));
-  const totalCostNok = Number((tierSpec.costNok * batchCount).toFixed(2));
-  const totalCostOre = tierSpec.costOre * batchCount;
-  const selectedProvider = req.qualityTier === "free" ? "builtin_free" : req.preferredProvider && req.preferredProvider !== "builtin_free" ? req.preferredProvider : "fal";
-  const typographyNotice = quotedText && req.qualityTier === "draft" ? "Tekst i bilde oppdaget: Studio HD anbefales for 100% rettskriving" : null;
+  let resolvedModelId = tierSpec.modelId;
+  let resolvedModelLabel = tierSpec.modelLabel;
+  let unitCostNok = tierSpec.costNok;
+  let unitCostOre = tierSpec.costOre;
+  if (isImageEditMode) {
+    if (req.qualityTier === "free") {
+      resolvedModelId = "black-forest-labs/FLUX.1-Kontext-Dev";
+      resolvedModelLabel = "FLUX.1 Kontext [Dev] (Gratis Redigering)";
+      unitCostNok = 0;
+      unitCostOre = 0;
+    } else {
+      resolvedModelId = "fal-ai/flux-pro/kontext";
+      resolvedModelLabel = "FLUX.1 Kontext [Pro] (Ansikts- & Bilderedigering)";
+      unitCostNok = 0.42;
+      unitCostOre = 42;
+    }
+  } else if (req.specialistModel === "recraft_vector") {
+    resolvedModelId = "fal-ai/recraft-v3";
+    resolvedModelLabel = req.qualityTier === "free" ? "FLUX Design Regi (Recraft V3 med Pro-n\xF8kkel)" : "Recraft V3 \xB7 Logo & Vektordesign";
+  } else if (req.specialistModel === "ideogram_text" || (req.genre === "design_logo" || Boolean(quotedText)) && req.qualityTier !== "free" && req.specialistModel === "auto") {
+    resolvedModelId = "fal-ai/ideogram/v3";
+    resolvedModelLabel = "Ideogram V3 \xB7 Skarp Tekst & Plakat";
+  } else if (req.specialistModel === "gpt_image" && req.qualityTier !== "free") {
+    resolvedModelId = "gpt-image-1";
+    resolvedModelLabel = "OpenAI GPT Image / DALL\xB7E 3";
+  } else if (req.specialistModel === "imagen3" && req.qualityTier !== "free") {
+    resolvedModelId = "imagen-3.0-generate-002";
+    resolvedModelLabel = "Google Imagen 3";
+  }
+  const totalCostNok = Number((unitCostNok * batchCount).toFixed(2));
+  const totalCostOre = unitCostOre * batchCount;
+  const selectedProvider = req.qualityTier === "free" ? "builtin_free" : req.specialistModel === "gpt_image" ? "openai" : req.specialistModel === "imagen3" ? "gemini" : req.preferredProvider && req.preferredProvider !== "builtin_free" ? req.preferredProvider : "fal";
+  const typographyNotice = quotedText && req.qualityTier === "draft" ? "Tekst i bilde oppdaget: Studio HD eller Ideogram V3 anbefales for 100% rettskriving" : null;
   const node4 = {
     nodeId: "cost_model_router",
     name: "\xD8konomi- & Modell-ruter",
-    role: "Kostnadsoptimal modellruting",
+    role: "Oppgavebasert modellruting",
     status: typographyNotice ? "warning" : "completed",
     durationMs: 14,
-    summary: `${tierSpec.modelLabel} \xB7 ${aspectSpec.width}\xD7${aspectSpec.height}px \xB7 ${totalCostNok === 0 ? "0,00 kr (Gratis)" : `${totalCostNok.toFixed(2).replace(".", ",")} kr`}`,
+    summary: `${resolvedModelLabel} \xB7 ${aspectSpec.width}\xD7${aspectSpec.height}px \xB7 ${totalCostNok === 0 ? "0,00 kr (Gratis)" : `${totalCostNok.toFixed(2).replace(".", ",")} kr`}`,
     highlights: [
-      `Valgt motor: ${tierSpec.modelLabel}`,
+      `Valgt spesialist-motor: ${resolvedModelLabel}`,
       `Oppl\xF8sning: ${aspectSpec.width} \xD7 ${aspectSpec.height} px (${aspectSpec.label})`,
       `Kostnad (${batchCount} ${batchCount === 1 ? "bilde" : "bilder"}): ${totalCostOre === 0 ? "0 \xF8re (Gratis)" : `${totalCostOre} \xF8re`}`,
       ...typographyNotice ? [typographyNotice] : []
     ],
     payload: {
-      modelId: tierSpec.modelId,
+      modelId: resolvedModelId,
       provider: selectedProvider,
       width: aspectSpec.width,
       height: aspectSpec.height,
@@ -863,11 +932,11 @@ function executeStudioGraph(req, preTranslatedSubject) {
     role: "Bildegenerering",
     status: "completed",
     durationMs: req.qualityTier === "draft" ? 980 : req.qualityTier === "free" ? 1420 : 2350,
-    summary: `Klargjort for ${tierSpec.modelLabel} (Seed #${resolvedSeed})`,
+    summary: `Klargjort for ${resolvedModelLabel} (Seed #${resolvedSeed})`,
     highlights: [
       `Seed l\xE5st til #${resolvedSeed} for reproduserbar oppgradering`,
       `Guidance / Kreativitet: ${req.creativity.toFixed(1)}`,
-      req.hasReferenceImage ? "Bilde-til-bilde referansestruktur tilkoblet" : "Tekst-til-bilde ren diffusjon"
+      isImageEditMode ? "FLUX Kontext bilde-til-bilde redigering (bevarer identitet)" : "Tekst-til-bilde diffusjon"
     ],
     payload: {
       seed: resolvedSeed,
@@ -907,8 +976,8 @@ function executeStudioGraph(req, preTranslatedSubject) {
     resolvedWidth: aspectSpec.width,
     resolvedHeight: aspectSpec.height,
     resolvedSeed,
-    selectedModelId: tierSpec.modelId,
-    selectedModelLabel: tierSpec.modelLabel,
+    selectedModelId: resolvedModelId,
+    selectedModelLabel: resolvedModelLabel,
     selectedProvider,
     estimatedCostNok: totalCostNok,
     estimatedCostOre: totalCostOre,
@@ -1033,7 +1102,8 @@ async function handler(req, res) {
         creativity: Number(payload.creativity || 4.5),
         batchCount: Number(payload.batchCount || 1),
         preferredProvider: payload.preferredProvider || "builtin_free",
-        hasReferenceImage: Boolean(payload.hasReferenceImage)
+        specialistModel: payload.specialistModel || "auto",
+        hasReferenceImage: Boolean(payload.hasReferenceImage || payload.referenceImageDataUrl)
       },
       translatedSubject
     );

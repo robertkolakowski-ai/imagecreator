@@ -203,11 +203,37 @@ export function executeStudioGraph(
   };
 
   // --- AGENT 3: Optikk-, Lys- & Stil-ingeniør ---
-  // Hold selve motivet først og tydeligst slik at bilde-AI aldri mister hovedmotivet!
+  const isImageEditMode = Boolean(
+    req.hasReferenceImage || req.specialistModel === 'flux_kontext_edit'
+  );
+  const mentionsLinkedIn = /linkedin|cv[-\s]?bilde|jobbportrett|headshot|profilbilde|forretningsportrett/i.test(
+    cleanPrompt
+  );
+
   const positiveParts: string[] = [directedCore];
 
-  if (req.magicPrompt) {
+  if (isImageEditMode) {
+    // I FLUX Kontext bilderedigering skal instruksen være presis og bevare ansikt/identitet!
+    if (
+      mentionsPerson ||
+      mentionsLinkedIn ||
+      /ansikt|behold|samme\s+person|linkedin|blazer|dress|bakgrunn/i.test(cleanPrompt)
+    ) {
+      positiveParts.push(
+        'keep the exact same person, facial structure, eyes, and natural skin texture unchanged'
+      );
+    }
+    if (lightingSpec.id !== 'auto') {
+      positiveParts.push(lightingSpec.promptFragment);
+    }
+    positiveParts.push('seamless photorealistic edit, natural lighting match');
+  } else if (req.magicPrompt) {
     positiveParts.push(...genreSpec.positiveTokens.slice(0, 2));
+    if (mentionsLinkedIn) {
+      positiveParts.push(
+        'authentic professional executive headshot, natural skin pores, approachable confident expression, flattering soft key light'
+      );
+    }
     if (genreSpec.isPhotographic && lensSpec.id !== 'auto') {
       positiveParts.push(lensSpec.promptFragment);
     }
@@ -238,18 +264,23 @@ export function executeStudioGraph(
   const node3: StudioGraphTraceNode = {
     nodeId: 'optics_engineer',
     name: 'Optikk-, Lys- & Stil-ingeniør',
-    role: 'Virtuelt kamera & stilfysikk',
+    role: isImageEditMode ? 'Kontekst-bevaring & lysmatch' : 'Virtuelt kamera & stilfysikk',
     status: 'completed',
     durationMs: 26,
-    summary: `${lensSpec.focalBadge} · ${lightingSpec.label} · LUT: ${genreSpec.recommendedLut}`,
+    summary: isImageEditMode
+      ? `FLUX Kontext Bilde-redigering · Identitetslås aktiv`
+      : `${lensSpec.focalBadge} · ${lightingSpec.label} · LUT: ${genreSpec.recommendedLut}`,
     highlights: [
-      `Optikk: ${lensSpec.label} (${lensSpec.focalBadge})`,
+      isImageEditMode
+        ? 'Ansikts- & identitetsbevaring aktivert for opplastet bilde'
+        : `Optikk: ${lensSpec.label} (${lensSpec.focalBadge})`,
       `Lyssetting: ${lightingSpec.label}`,
       `Negativt skjold: ${genreSpec.negativeTokens.length + 3} artefakt-filtre aktive`,
     ],
     payload: {
       lens: lensSpec.id,
       lighting: lightingSpec.id,
+      editMode: isImageEditMode,
       recommendedLut: genreSpec.recommendedLut,
       masterPromptLength: masterPrompt.length,
     },
@@ -257,36 +288,80 @@ export function executeStudioGraph(
 
   // --- AGENT 4: Økonomi- & Modell-ruter ---
   const batchCount = Math.max(1, Math.min(4, req.batchCount || 1));
-  const totalCostNok = Number((tierSpec.costNok * batchCount).toFixed(2));
-  const totalCostOre = tierSpec.costOre * batchCount;
+
+  let resolvedModelId = tierSpec.modelId;
+  let resolvedModelLabel = tierSpec.modelLabel;
+  let unitCostNok = tierSpec.costNok;
+  let unitCostOre = tierSpec.costOre;
+
+  if (isImageEditMode) {
+    if (req.qualityTier === 'free') {
+      resolvedModelId = 'black-forest-labs/FLUX.1-Kontext-Dev';
+      resolvedModelLabel = 'FLUX.1 Kontext [Dev] (Gratis Redigering)';
+      unitCostNok = 0;
+      unitCostOre = 0;
+    } else {
+      resolvedModelId = 'fal-ai/flux-pro/kontext';
+      resolvedModelLabel = 'FLUX.1 Kontext [Pro] (Ansikts- & Bilderedigering)';
+      unitCostNok = 0.42;
+      unitCostOre = 42;
+    }
+  } else if (req.specialistModel === 'recraft_vector') {
+    resolvedModelId = 'fal-ai/recraft-v3';
+    resolvedModelLabel =
+      req.qualityTier === 'free'
+        ? 'FLUX Design Regi (Recraft V3 med Pro-nøkkel)'
+        : 'Recraft V3 · Logo & Vektordesign';
+  } else if (
+    req.specialistModel === 'ideogram_text' ||
+    ((req.genre === 'design_logo' || Boolean(quotedText)) &&
+      req.qualityTier !== 'free' &&
+      req.specialistModel === 'auto')
+  ) {
+    resolvedModelId = 'fal-ai/ideogram/v3';
+    resolvedModelLabel = 'Ideogram V3 · Skarp Tekst & Plakat';
+  } else if (req.specialistModel === 'gpt_image' && req.qualityTier !== 'free') {
+    resolvedModelId = 'gpt-image-1';
+    resolvedModelLabel = 'OpenAI GPT Image / DALL·E 3';
+  } else if (req.specialistModel === 'imagen3' && req.qualityTier !== 'free') {
+    resolvedModelId = 'imagen-3.0-generate-002';
+    resolvedModelLabel = 'Google Imagen 3';
+  }
+
+  const totalCostNok = Number((unitCostNok * batchCount).toFixed(2));
+  const totalCostOre = unitCostOre * batchCount;
 
   const selectedProvider: ProviderId =
     req.qualityTier === 'free'
       ? 'builtin_free'
-      : req.preferredProvider && req.preferredProvider !== 'builtin_free'
-        ? req.preferredProvider
-        : 'fal';
+      : req.specialistModel === 'gpt_image'
+        ? 'openai'
+        : req.specialistModel === 'imagen3'
+          ? 'gemini'
+          : req.preferredProvider && req.preferredProvider !== 'builtin_free'
+            ? req.preferredProvider
+            : 'fal';
 
   const typographyNotice =
     quotedText && req.qualityTier === 'draft'
-      ? 'Tekst i bilde oppdaget: Studio HD anbefales for 100% rettskriving'
+      ? 'Tekst i bilde oppdaget: Studio HD eller Ideogram V3 anbefales for 100% rettskriving'
       : null;
 
   const node4: StudioGraphTraceNode = {
     nodeId: 'cost_model_router',
     name: 'Økonomi- & Modell-ruter',
-    role: 'Kostnadsoptimal modellruting',
+    role: 'Oppgavebasert modellruting',
     status: typographyNotice ? 'warning' : 'completed',
     durationMs: 14,
-    summary: `${tierSpec.modelLabel} · ${aspectSpec.width}×${aspectSpec.height}px · ${totalCostNok === 0 ? '0,00 kr (Gratis)' : `${totalCostNok.toFixed(2).replace('.', ',')} kr`}`,
+    summary: `${resolvedModelLabel} · ${aspectSpec.width}×${aspectSpec.height}px · ${totalCostNok === 0 ? '0,00 kr (Gratis)' : `${totalCostNok.toFixed(2).replace('.', ',')} kr`}`,
     highlights: [
-      `Valgt motor: ${tierSpec.modelLabel}`,
+      `Valgt spesialist-motor: ${resolvedModelLabel}`,
       `Oppløsning: ${aspectSpec.width} × ${aspectSpec.height} px (${aspectSpec.label})`,
       `Kostnad (${batchCount} ${batchCount === 1 ? 'bilde' : 'bilder'}): ${totalCostOre === 0 ? '0 øre (Gratis)' : `${totalCostOre} øre`}`,
       ...(typographyNotice ? [typographyNotice] : []),
     ],
     payload: {
-      modelId: tierSpec.modelId,
+      modelId: resolvedModelId,
       provider: selectedProvider,
       width: aspectSpec.width,
       height: aspectSpec.height,
@@ -302,11 +377,13 @@ export function executeStudioGraph(
     role: 'Bildegenerering',
     status: 'completed',
     durationMs: req.qualityTier === 'draft' ? 980 : req.qualityTier === 'free' ? 1420 : 2350,
-    summary: `Klargjort for ${tierSpec.modelLabel} (Seed #${resolvedSeed})`,
+    summary: `Klargjort for ${resolvedModelLabel} (Seed #${resolvedSeed})`,
     highlights: [
       `Seed låst til #${resolvedSeed} for reproduserbar oppgradering`,
       `Guidance / Kreativitet: ${req.creativity.toFixed(1)}`,
-      req.hasReferenceImage ? 'Bilde-til-bilde referansestruktur tilkoblet' : 'Tekst-til-bilde ren diffusjon',
+      isImageEditMode
+        ? 'FLUX Kontext bilde-til-bilde redigering (bevarer identitet)'
+        : 'Tekst-til-bilde diffusjon',
     ],
     payload: {
       seed: resolvedSeed,
@@ -359,8 +436,8 @@ export function executeStudioGraph(
     resolvedWidth: aspectSpec.width,
     resolvedHeight: aspectSpec.height,
     resolvedSeed,
-    selectedModelId: tierSpec.modelId,
-    selectedModelLabel: tierSpec.modelLabel,
+    selectedModelId: resolvedModelId,
+    selectedModelLabel: resolvedModelLabel,
     selectedProvider,
     estimatedCostNok: totalCostNok,
     estimatedCostOre: totalCostOre,

@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   Aperture,
+  BookOpen,
   Coins,
   Compass,
   GitBranch,
@@ -39,6 +40,7 @@ export const TopNav: React.FC<TopNavProps> = ({
     icon: React.FC<{ className?: string }>;
   }> = [
     { id: 'studio', label: 'Skaperstudio', icon: Sparkles },
+    { id: 'guide', label: 'Prompt- & Modellguide', badge: 'NY', icon: BookOpen },
     { id: 'graph', label: 'Agent Graph', badge: '6×2 Noder', icon: GitBranch },
     { id: 'darkroom', label: 'Mørkerom & 4K', icon: SlidersHorizontal },
     { id: 'gallery', label: 'Galleri & Malverk', badge: String(generatedCount), icon: Compass },

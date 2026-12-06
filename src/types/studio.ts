@@ -8,7 +8,7 @@ import {
   StudioGraphExecutionResult,
 } from '@agents/types';
 
-export type MainTabId = 'studio' | 'graph' | 'darkroom' | 'gallery' | 'economy';
+export type MainTabId = 'studio' | 'guide' | 'graph' | 'darkroom' | 'gallery' | 'economy';
 
 export interface DarkroomAdjustments {
   lutId: string;

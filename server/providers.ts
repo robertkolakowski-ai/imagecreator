@@ -7,6 +7,8 @@ export interface ServerGenerateInput {
   height: number;
   seed: number;
   qualityTier: QualityTierId;
+  selectedModelId?: string;
+  referenceImageDataUrl?: string | null;
   activeProvider?: string;
   apiKeys?: {
     falKey?: string;
@@ -488,6 +490,107 @@ async function generateViaAiHorde(
   throw new Error('AI Horde tidsavbrudd (kø for lang)');
 }
 
+function dataUrlToBlob(dataUrl: string): Blob {
+  const commaIdx = dataUrl.indexOf(',');
+  if (commaIdx === -1) {
+    throw new Error('Ugyldig bilde-dataURL');
+  }
+  const header = dataUrl.slice(0, commaIdx);
+  const b64 = dataUrl.slice(commaIdx + 1);
+  const mimeMatch = header.match(/data:([^;]+)/);
+  const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+  const buf = Buffer.from(b64, 'base64');
+  return new Blob([buf], { type: mime });
+}
+
+/**
+ * GRATIS BILDE-REDIGERING / LINKEDIN-TILPASNING: FLUX.1 Kontext [Dev] på Hugging Face ZeroGPU
+ * Endrer klær, lys og bakgrunn på opplastet bilde mens personens ansikt beholdes!
+ */
+async function generateViaGradioKontextEdit(
+  input: ServerGenerateInput,
+  hfToken?: string,
+  maxWaitMs = 36000
+): Promise<string> {
+  if (!input.referenceImageDataUrl) {
+    throw new Error('Mangler opplastet bilde for FLUX Kontext');
+  }
+
+  const { Client } = await import('@gradio/client');
+  const validToken =
+    hfToken && hfToken.trim().startsWith('hf_')
+      ? (hfToken.trim() as `hf_${string}`)
+      : undefined;
+
+  const connectTimeout = Math.min(12000, Math.max(5000, Math.floor(maxWaitMs * 0.35)));
+  const client = await Promise.race([
+    Client.connect(
+      'black-forest-labs/FLUX.1-Kontext-Dev',
+      validToken ? { token: validToken } : undefined
+    ),
+    new Promise<never>((_, reject) =>
+      setTimeout(
+        () => reject(new Error('Tidsavbrudd ved tilkobling til FLUX.1-Kontext-Dev')),
+        connectTimeout
+      )
+    ),
+  ]);
+
+  try {
+    const safeSeed = Math.abs(Math.floor(input.seed)) % 2147483647;
+    const imageBlob = dataUrlToBlob(input.referenceImageDataUrl);
+    const predictTimeout = Math.max(12000, maxWaitMs - connectTimeout);
+
+    const result = await Promise.race([
+      client.predict('/infer', {
+        input_image: imageBlob,
+        prompt: input.masterPrompt.slice(0, 750),
+        seed: safeSeed,
+        randomize_seed: false,
+        guidance_scale: 2.5,
+        steps: 24,
+      }),
+      new Promise<never>((_, reject) =>
+        setTimeout(
+          () => reject(new Error('Tidsavbrudd under FLUX Kontext bilderedigering')),
+          predictTimeout
+        )
+      ),
+    ]);
+
+    const dataArr = result.data as unknown[];
+    const first = dataArr?.[0];
+    if (!first) {
+      throw new Error('Tomt svar fra FLUX.1-Kontext-Dev');
+    }
+    if (typeof first === 'string' && first.startsWith('data:image/')) {
+      return first;
+    }
+    const fileObj = first as { url?: string; path?: string; data?: string };
+    if (fileObj.data && fileObj.data.startsWith('data:image/')) {
+      return fileObj.data;
+    }
+    let fileUrl = fileObj.url || '';
+    if (!fileUrl && fileObj.path && client.config?.root) {
+      const root = client.config.root.replace(/\/$/, '');
+      fileUrl = `${root}/gradio_api/file=${fileObj.path}`;
+    }
+    if (!fileUrl) {
+      throw new Error('Fant ingen bilde-URL fra FLUX Kontext');
+    }
+    const authHeaders: Record<string, string> = validToken
+      ? { Authorization: `Bearer ${validToken}` }
+      : {};
+    return await fetchImageAsDataUrl(fileUrl, authHeaders, 20000);
+  } finally {
+    try {
+      client.close();
+    } catch {
+      // Ignorer
+    }
+  }
+}
+
 /**
  * BETALTE / PERSONLIGE API-MOTORER (Kjøres trygt fra Node-backend uten CORS-problemer)
  */
@@ -495,6 +598,72 @@ async function generateViaFalServer(
   input: ServerGenerateInput,
   falKey: string
 ): Promise<string> {
+  // 1. Hvis bilde er lastet opp (f.eks. LinkedIn-portrett eller bilderedigering) -> bruk FLUX.1 Kontext Pro!
+  if (input.referenceImageDataUrl) {
+    const kontextRes = await fetchWithTimeout(
+      'https://fal.run/fal-ai/flux-pro/kontext',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Key ${falKey.trim()}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          prompt: input.masterPrompt,
+          image_url: input.referenceImageDataUrl,
+          seed: input.seed,
+          guidance_scale: 3.2,
+          safety_tolerance: '4',
+        }),
+      },
+      44000
+    );
+    if (kontextRes.ok) {
+      const kData = (await kontextRes.json()) as {
+        images?: Array<{ url?: string }>;
+        image?: { url?: string };
+      };
+      const kUrl = kData?.images?.[0]?.url || kData?.image?.url;
+      if (kUrl) return await fetchImageAsDataUrl(kUrl, {}, 25000);
+    } else {
+      const errTxt = await kontextRes.text();
+      throw new Error(`FLUX Kontext HTTP ${kontextRes.status}: ${errTxt.slice(0, 120)}`);
+    }
+  }
+
+  // 2. Hvis bruker lager Logo / Vektor / Skarp tekst med Ideogram V3 eller Recraft V3
+  if (
+    input.selectedModelId === 'fal-ai/recraft-v3' ||
+    input.selectedModelId === 'fal-ai/ideogram/v3'
+  ) {
+    const specEndpoint = `https://fal.run/${input.selectedModelId}`;
+    const specRes = await fetchWithTimeout(
+      specEndpoint,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Key ${falKey.trim()}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          prompt: input.masterPrompt,
+          image_size: { width: input.width, height: input.height },
+          seed: input.seed,
+        }),
+      },
+      40000
+    );
+    if (specRes.ok) {
+      const sData = (await specRes.json()) as {
+        images?: Array<{ url?: string }>;
+        image?: { url?: string };
+      };
+      const sUrl = sData?.images?.[0]?.url || sData?.image?.url;
+      if (sUrl) return await fetchImageAsDataUrl(sUrl, {}, 25000);
+    }
+    // Fallback videre til FLUX 1.1 Pro dersom spesialist-endepunktet avviste parametre
+  }
+
   const endpoint =
     input.qualityTier === 'draft'
       ? 'https://fal.run/fal-ai/flux/schnell'
@@ -513,7 +682,7 @@ async function generateViaFalServer(
         image_size: { width: input.width, height: input.height },
         seed: input.seed,
         num_images: 1,
-        enable_safety_checker: true,
+        safety_tolerance: '4',
       }),
     },
     40000
@@ -758,10 +927,41 @@ export async function executeServerImageSynthesis(
 
   // 1. Hvis bruker har lagt inn betalt/egen API-nøkkel og valgt høyere nivå
   if (wantsPaid && keys.falKey?.trim()) {
-    const hit = await runStep('fal.ai · FLUX', true, () =>
+    const falLabel = input.referenceImageDataUrl
+      ? 'fal.ai · FLUX.1 Kontext [Pro] (Bilderedigering)'
+      : input.selectedModelId === 'fal-ai/ideogram/v3'
+        ? 'fal.ai · Ideogram V3'
+        : input.selectedModelId === 'fal-ai/recraft-v3'
+          ? 'fal.ai · Recraft V3'
+          : 'fal.ai · FLUX Pro';
+    const hit = await runStep(falLabel, true, () =>
       generateViaFalServer(input, keys.falKey!)
     );
     if (hit) return hit;
+  }
+
+  // Hvis referansebilde er lastet opp i gratismodus -> bruk FLUX.1 Kontext [Dev] ZeroGPU!
+  if (input.referenceImageDataUrl) {
+    const isVercel = Boolean(process.env.VERCEL);
+    const hitKontextFree = await runStep(
+      'FLUX.1 Kontext [Dev] · Bilderedigering (Gratis)',
+      false,
+      () =>
+        generateViaGradioKontextEdit(
+          input,
+          keys.hfToken,
+          isVercel ? 26000 : 45000
+        )
+    );
+    if (hitKontextFree) return hitKontextFree;
+
+    // Hvis serverens sky-IP ble avvist på ZeroGPU for Kontext, la nettleseren kjøre Kontext direkte fra brukerens egen IP!
+    return {
+      ok: false,
+      allowBrowserFallback: true,
+      attempts,
+      errorMessage: 'Ruter FLUX Kontext bilderedigering via din egen nettleser-kvote...',
+    };
   }
 
   if (wantsPaid && keys.togetherKey?.trim()) {
