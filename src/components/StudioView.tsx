@@ -6,6 +6,7 @@ import {
   LIGHTING_PRESETS,
   QUALITY_TIERS,
 } from '@agents/studio-graph/catalog';
+import { parseSemanticStudioIntent } from '@agents/studio-graph/intentParser';
 import {
   AspectRatioId,
   GenreId,
@@ -1689,11 +1690,36 @@ export const StudioView: React.FC<StudioViewProps> = ({
               }}
               placeholder={
                 studioForm.referenceImageDataUrl
-                  ? 'Beskriv hva du vil endre på det opplastede bildet (f.eks. «Bytt til marineblå blazer og lyst nordisk kontor, behold ansiktet uendret»)...'
-                  : 'Beskriv motivet på norsk (f.eks. «Ung dame i beige ullkåpe foran Operaen i Oslo i blåtime») – klikk forslagene under for å berike!'
+                  ? 'Beskriv med vanlige ord hva du vil endre på bildet (f.eks. «kan du fjerne en større del av rynkene, uten slips, lyst nordisk kontor»)...'
+                  : 'Beskriv motivet på vanlig norsk (f.eks. «Ung dame i beige ullkåpe foran Operaen i Oslo i blåtime, uten tekst»)...'
               }
               className="w-full bg-transparent text-sm text-zinc-100 placeholder:text-zinc-500 resize-none focus:outline-none leading-relaxed"
             />
+
+            {/* Sanntids bekreftelse på hvordan AI forstår beskjeden (fanger negasjoner, gradering og retusj) */}
+            {studioForm.prompt.trim().length > 3 && (() => {
+              const liveParsed = parseSemanticStudioIntent(studioForm.prompt);
+              return (
+                <div className="rounded-xl bg-indigo-500/[0.07] border border-indigo-400/20 px-3 py-1.5 flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] font-semibold text-indigo-300 mr-1">
+                    AI-forståelse:
+                  </span>
+                  {liveParsed.detectedActionsNo.map((act) => (
+                    <span
+                      key={act}
+                      className="text-[10px] px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/30 text-emerald-200"
+                    >
+                      ✓ {act}
+                    </span>
+                  ))}
+                  {liveParsed.extractedNegativesEn.length > 0 && (
+                    <span className="text-[10px] px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/30 text-amber-200">
+                      Blokkert: {liveParsed.extractedNegativesEn.join(', ')}
+                    </span>
+                  )}
+                </div>
+              );
+            })()}
 
             {/* Konkret norsk råd + 1-klikks byggeklosser for det som mangler! */}
             <div className="space-y-1.5 pt-1">

@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { parseSemanticStudioIntent } from '@agents/studio-graph/intentParser';
 import { StudioGenerationRequest } from '@agents/types';
 import {
   AlertCircle,
@@ -37,17 +38,29 @@ interface IndustryPack {
   id: string;
   label: string;
   subtitle: string;
-  editPromptNo: string;
+  clothesEditNo: string;
+  bgEditNo: string;
   newPromptNo: string;
 }
 
 const INDUSTRY_PACKS: IndustryPack[] = [
   {
+    id: 'custom_only',
+    label: 'Kun mine egne instrukser',
+    subtitle: 'Beholder klær og bakgrunn med mindre du ber om å endre dem i tekstfeltet',
+    clothesEditNo: '',
+    bgEditNo: '',
+    newPromptNo:
+      'Profesjonelt skandinavisk LinkedIn-portrett med flatterende naturlig portrettbelysning og ekte uttrykk',
+  },
+  {
     id: 'tech_ai',
     label: 'Tech, AI & Produktleder',
     subtitle: 'Marineblå merino/blazer, lyst nordisk kontor med glass og eik',
-    editPromptNo:
-      'Bytt antrekk til en moderne marineblå blazer over en ren mørk t-skjorte eller lys skjorte, sett bakgrunnen til et lyst skandinavisk teknologikontor med varmt eiketre og glass svakt ute av fokus, mykt naturlig dagslys',
+    clothesEditNo:
+      'Bytt antrekk til en moderne marineblå blazer over en ren mørk t-skjorte eller lys skjorte',
+    bgEditNo:
+      'sett bakgrunnen til et lyst skandinavisk teknologikontor med varmt eiketre og glass svakt ute av fokus i mykt naturlig dagslys',
     newPromptNo:
       'Profesjonelt LinkedIn-portrett av en vennlig skandinavisk teknologileder i marineblå blazer, lyst nordisk kontor med eikedetaljer ute av fokus, mykt vinduslys fra siden, naturlig hudtekstur og trygt blikk',
   },
@@ -55,8 +68,10 @@ const INDUSTRY_PACKS: IndustryPack[] = [
     id: 'executive_law',
     label: 'Toppleder, Finans & Jus',
     subtitle: 'Skreddersydd mørk dressjakke & hvit skjorte, rolig studiobakgrunn',
-    editPromptNo:
-      'Bytt klær til en eksklusiv skreddersydd koksgrå dressjakke og hvit skjorte, plasser personen foran en rolig varmgrå studiobakgrunn med klassisk balansert portrettbelysning',
+    clothesEditNo:
+      'Bytt klær til en eksklusiv skreddersydd koksgrå dressjakke og hvit skjorte',
+    bgEditNo:
+      'plasser personen foran en rolig varmgrå studiobakgrunn med klassisk balansert portrettbelysning',
     newPromptNo:
       'Klassisk executive LinkedIn-portrett i skreddersydd koksgrå dressjakke og hvit skjorte foran en rolig varmgrå studiobakgrunn, mykt tre-punkts Profoto-lys, ekte hudtekstur og rolig autoritet',
   },
@@ -64,8 +79,10 @@ const INDUSTRY_PACKS: IndustryPack[] = [
     id: 'consultant',
     label: 'Rådgiver & Konsulent',
     subtitle: 'Imøtekommende og tillitsvekkende i lyst skandinavisk miljø',
-    editPromptNo:
-      'Bytt antrekk til en lys marineblå eller sandfarget ullblazer og åpen hvit skjorte, lyst innbydende nordisk kontormiljø ute av fokus i bakgrunnen med flatterende naturlig vinduslys',
+    clothesEditNo:
+      'Bytt antrekk til en lys marineblå eller sandfarget ullblazer og åpen hvit skjorte',
+    bgEditNo:
+      'lyst innbydende nordisk kontormiljø ute av fokus i bakgrunnen med flatterende naturlig vinduslys',
     newPromptNo:
       'Tillitsvekkende halvnært LinkedIn-portrett av en skandinavisk rådgiver i pen ullblazer og hvit skjorte uten slips, mykt naturlig dagslys i lyst moderne kontormiljø med kremet uskarphet',
   },
@@ -73,8 +90,10 @@ const INDUSTRY_PACKS: IndustryPack[] = [
     id: 'creative_design',
     label: 'Kreativ, Design & Arkitektur',
     subtitle: 'Stilren sort/oliven strukturgenser, redaksjonelt lys og karakter',
-    editPromptNo:
-      'Bytt antrekk til en minimalistisk sort finstrikket merinogenser under en strukturjakke, sett bakgrunnen til et lyst nordisk arkitektstudio med betong og varmt treverk ute av fokus, redaksjonelt sidelys',
+    clothesEditNo:
+      'Bytt antrekk til en minimalistisk sort finstrikket merinogenser under en strukturjakke',
+    bgEditNo:
+      'sett bakgrunnen til et lyst nordisk arkitektstudio med betong og varmt treverk ute av fokus, redaksjonelt sidelys',
     newPromptNo:
       'Redaksjonelt portrett av en skandinavisk designer i sort merinogenser i et lyst arkitektstudio, mykt naturlig sidelys med fin dybde og autentisk hudtekstur',
   },
@@ -82,8 +101,10 @@ const INDUSTRY_PACKS: IndustryPack[] = [
     id: 'outdoor_bjorvika',
     label: 'Gründer Utendørs (Bjørvika-stil)',
     subtitle: 'Friskt utendørs dagslys med moderne arkitektur i uskarp bakgrunn',
-    editPromptNo:
-      'Bytt antrekk til en pen mørk frakk over en strikket genser, plasser personen utendørs i moderne nordisk bymiljø ved vannkanten med kremet 85mm uskarphet i bakgrunnen og mykt dagslys',
+    clothesEditNo:
+      'Bytt antrekk til en pen mørk frakk over en strikket genser',
+    bgEditNo:
+      'plasser personen utendørs i moderne nordisk bymiljø ved vannkanten med kremet 85mm uskarphet i bakgrunnen og mykt dagslys',
     newPromptNo:
       'Naturlig utendørs LinkedIn-portrett i pen mørk frakk i moderne nordisk byarkitektur ved sjøen, kremet 85mm bakgrunnsuskarphet og mykt flatterende dagslys',
   },
@@ -91,8 +112,10 @@ const INDUSTRY_PACKS: IndustryPack[] = [
     id: 'health_academia',
     label: 'Forskning, Helse & Akademia',
     subtitle: 'Lyst, rent og vennlig uttrykk med mykt naturlig lys',
-    editPromptNo:
-      'Bytt klær til en ren lys blå skjorte og mørk cardigan eller blazer, sett bakgrunnen til et lyst, rolig akademisk eller moderne fagmiljø svakt ute av fokus i naturlig dagslys',
+    clothesEditNo:
+      'Bytt klær til en ren lys blå skjorte og mørk cardigan eller blazer',
+    bgEditNo:
+      'sett bakgrunnen til et lyst, rolig akademisk eller moderne fagmiljø svakt ute av fokus i naturlig dagslys',
     newPromptNo:
       'Vennlig og troverdig portrett i lys blå skjorte og mørk blazer i et lyst skandinavisk kunnskapsmiljø med bøker og treverk mykt ute av fokus, naturlig dagslys',
   },
@@ -291,31 +314,56 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
     setPanY(0);
   };
 
+  // Sanntids semantisk tolkning av brukerens fritekst + hurtigvalg!
+  const liveIntentPreview = useMemo(() => {
+    const microText = MICRO_RETOUCHES.filter((m) => activeMicroIds[m.id])
+      .map((m) => m.fragment)
+      .join(', ');
+    return parseSemanticStudioIntent(microText, extraNote);
+  }, [activeMicroIds, extraNote]);
+
   const buildFinalHeadshotPrompt = (): string => {
-    const base = uploadedSelfie ? activePack.editPromptNo : activePack.newPromptNo;
+    const rd = liveIntentPreview.retouchDirectives;
     const microParts = MICRO_RETOUCHES.filter((m) => activeMicroIds[m.id]).map(
       (m) => m.fragment
     );
-    const parts = [base, ...microParts];
+
+    if (!uploadedSelfie) {
+      return [extraNote.trim(), activePack.newPromptNo, ...microParts]
+        .filter(Boolean)
+        .join(', ');
+    }
+
+    // Ved redigering av eget foto:
+    // 1. Brukerens egen beskjed står ALLTID FØRST (høyest vekt hos AI-modellen)
+    // 2. Hvis brukeren selv styrer klær eller ber om å beholde klær, dropper vi pakkens klesinstruks!
+    // 3. Hvis brukeren selv styrer bakgrunn eller ber om å beholde bakgrunn, dropper vi pakkens bakgrunnsinstruks!
+    const parts: string[] = [];
     if (extraNote.trim()) {
       parts.push(extraNote.trim());
     }
-    if (uploadedSelfie) {
-      parts.push(
-        'behold personens eksakte ansiktstrekk, hodeform, øyne og identitet helt uendret'
-      );
+    parts.push(...microParts);
+
+    if (!rd.keepOriginalClothes && !rd.customClothesNo && activePack.clothesEditNo) {
+      parts.push(activePack.clothesEditNo);
     }
-    return parts.join(', ');
+    if (
+      !rd.keepOriginalBackground &&
+      !rd.customBackgroundNo &&
+      activePack.bgEditNo
+    ) {
+      parts.push(activePack.bgEditNo);
+    }
+
+    return parts.filter(Boolean).join(', ');
   };
 
   const handleGenerateHeadshot = async () => {
     onClearError?.();
-    if (/rynke|glatt|linjer|hud/i.test(extraNote) && skinRetouchPct < 65) {
-      setSkinRetouchPct(75);
-    }
     const finalPrompt = buildFinalHeadshotPrompt();
     const created = await onGeneratePortrait({
       prompt: finalPrompt,
+      userPriorityInstruction: extraNote.trim() || undefined,
       genre: 'portrait',
       qualityTier: hasPaidKey ? 'studio_hd' : 'free',
       aspectRatio: '4:5',
@@ -330,6 +378,8 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
     });
     if (created) {
       setGeneratedHeadshot(created);
+      // Retusj fra beskjeden er nå bakt direkte inn i bildet fra motoren – nullstill ekstra-spaken til 0% så den ikke dobles!
+      setSkinRetouchPct(0);
     }
   };
 
@@ -553,13 +603,41 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
             })}
           </div>
 
-          <input
-            type="text"
+          <textarea
+            rows={2}
             value={extraNote}
             onChange={(e) => setExtraNote(e.target.value)}
-            placeholder="Eget ønske? (f.eks. «mørkegrønn blazer» eller «behold slips»)"
-            className="w-full bg-[#090B11] border border-white/[0.08] rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500"
+            placeholder="Skriv akkurat hva du ønsker på vanlig norsk – f.eks. «kan du fjerne en større del av rynkene», «behold klærne mine», «uten slips» eller «lysne under øynene»..."
+            className="w-full bg-[#090B11] border border-white/[0.08] focus:border-indigo-400/60 focus:outline-none rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 resize-none"
           />
+
+          {/* Sanntids bekreftelse som viser NØYAKTIG hvordan appen forstår beskjeden din! */}
+          {(extraNote.trim().length > 0 ||
+            Object.values(activeMicroIds).some(Boolean)) && (
+            <div className="rounded-xl bg-indigo-500/[0.08] border border-indigo-400/25 px-3 py-2 space-y-1.5">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-semibold text-indigo-200">
+                  Slik tolker AI beskjeden din (1. prioritet):
+                </span>
+                {(liveIntentPreview.retouchDirectives.keepOriginalClothes ||
+                  liveIntentPreview.retouchDirectives.customClothesNo) && (
+                  <span className="text-[10px] text-emerald-300 font-mono">
+                    Overstyrer stilpakkens klær
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {liveIntentPreview.detectedActionsNo.map((act) => (
+                  <span
+                    key={act}
+                    className="text-[10px] px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/30 text-emerald-200"
+                  >
+                    ✓ {act}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
 
           <button
             onClick={handleGenerateHeadshot}
@@ -639,10 +717,21 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                 <span>Se Før / Etter i full størrelse</span>
               </button>
             </div>
+            {generatedHeadshot.graphTrace?.parsedIntent && (
+              <div className="text-[11px] text-emerald-100/90 bg-black/20 rounded-lg px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  <strong>Utført instruks:</strong>{' '}
+                  {generatedHeadshot.graphTrace.parsedIntent.understoodSummaryNo}
+                </span>
+                <span className="text-[10px] font-mono text-emerald-300/80">
+                  {generatedHeadshot.graphTrace.parsedIntent.interpreterEngine}
+                </span>
+              </div>
+            )}
             {(generatedHeadshot.providerUsed.includes('BiRefNet') ||
               (lastEngineNotice && lastEngineNotice.includes('BiRefNet'))) && (
               <p className="text-[11px] text-emerald-100/80 leading-relaxed">
-                Tips: Gratis GPU-kø for ansiktsredigering var opptatt, så vi brukte <strong>BiRefNet + sanntids hudretusj</strong> (bevarer ditt ekte foto 100 %). Dra i <strong>«Sanntids Hud-retusj & Rynkedemping»</strong> under kortet for å dempe rynker nøyaktig så mye du vil – eller legg inn <code className="text-white">HF_TOKEN</code> (gratis) / <code className="text-white">FAL_KEY</code> (~42 øre) under Økonomi for full AI-endring av smil og antrekk.
+                Tips: Gratis GPU-kø for ansiktsredigering var opptatt, så vi brukte <strong>BiRefNet + automatisk hudretusj</strong> (bevarer ditt ekte foto 100 %). Dra gjerne ekstra i <strong>«Sanntids Hud-retusj & Rynkedemping»</strong> under kortet – eller legg inn <code className="text-white">HF_TOKEN</code> (gratis) / <code className="text-white">FAL_KEY</code> (~42 øre) under Økonomi for full AI-endring av smil og antrekk.
               </p>
             )}
           </div>

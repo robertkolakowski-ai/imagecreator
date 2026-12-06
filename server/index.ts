@@ -20,7 +20,7 @@ import {
   VideoGenerateInput,
   VisionCriticInput,
 } from './studioTools';
-import { translateNorwegianSubjectServer } from './translate';
+import { interpretStudioInstructionServer } from './intentInterpreter';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -68,13 +68,38 @@ async function startServer() {
 
   app.post('/api/agent-graph/plan', async (req, res) => {
     try {
-      const payload = req.body as StudioGenerationRequest;
+      const payload = req.body as StudioGenerationRequest & {
+        accessPin?: string;
+        apiKeys?: {
+          openaiKey?: string;
+          geminiKey?: string;
+          togetherKey?: string;
+          hfToken?: string;
+        };
+      };
       const rawPrompt = String(payload.prompt || '');
-      const translatedSubject = await translateNorwegianSubjectServer(rawPrompt);
+      const priorityNote = payload.userPriorityInstruction
+        ? String(payload.userPriorityInstruction)
+        : '';
+      const isImageEdit = Boolean(
+        payload.hasReferenceImage ||
+          payload.referenceImageDataUrl ||
+          payload.specialistModel === 'flux_kontext_edit'
+      );
+
+      const parsedIntent = await interpretStudioInstructionServer({
+        rawPrompt,
+        userPriorityInstruction: priorityNote,
+        isImageEdit,
+        genre: payload.genre || 'photorealism',
+        accessPin: payload.accessPin,
+        apiKeys: payload.apiKeys,
+      });
 
       const result = executeStudioGraph(
         {
           prompt: rawPrompt,
+          userPriorityInstruction: priorityNote,
           negativePrompt: payload.negativePrompt ? String(payload.negativePrompt) : '',
           genre: payload.genre || 'photorealism',
           qualityTier: payload.qualityTier || 'free',
@@ -87,9 +112,10 @@ async function startServer() {
           batchCount: Number(payload.batchCount || 1),
           preferredProvider: payload.preferredProvider || 'builtin_free',
           specialistModel: payload.specialistModel || 'auto',
-          hasReferenceImage: Boolean(payload.hasReferenceImage || payload.referenceImageDataUrl),
+          hasReferenceImage: isImageEdit,
         },
-        translatedSubject
+        parsedIntent.englishVisualDirective,
+        parsedIntent
       );
       res.json(result);
     } catch (error) {

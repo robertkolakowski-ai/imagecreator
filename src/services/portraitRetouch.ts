@@ -1,8 +1,18 @@
 /**
- * Profesjonell Portrett-Hudretusj (Edge-Preserving Bilateral YCbCr Skin Smoother).
- * Demper pannerynker, smilerynker ved øynene og linjer under øynene i sanntid,
- * samtidig som øyne, øyenbryn, hår, lepper og dress/skjorte forblir 100 % sylskarpe!
+ * Profesjonell Multi-Attributt Portrett-Hudretusj (YCbCr Bilateral + Skyggeløft + Øyeklarhet).
+ * Utfører fysisk og presist det brukeren ber om på norsk:
+ *  - wrinkleSmoothPct (0..100): Demper pannerynker, smilerynker og dype furer (3-skala kantbevarende filter)
+ *  - underEyeBrightenPct (0..100): Lysner mørke ringer og trøtte poser under øynene
+ *  - skinGlowWarmth (-40..+50): Gir frisk varm hudglød (+) eller demper rødflammet hud (-)
+ *  - eyeClarityPct (0..100): Forsterker skarphet i øyne/iris/vipper uten å skjerpe hudlinjer
  */
+
+export interface PortraitRetouchOptions {
+  wrinkleSmoothPct: number;
+  underEyeBrightenPct?: number;
+  skinGlowWarmth?: number;
+  eyeClarityPct?: number;
+}
 
 function loadHtmlImg(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -17,27 +27,23 @@ function loadHtmlImg(src: string): Promise<HTMLImageElement> {
 }
 
 /**
- * Myk hudtone-detektor i YCbCr-fargerom (returnerer 0.0 for klær/bakgrunn/øyne og opptil 1.0 for hud).
+ * Myk hudtone-detektor i YCbCr-fargerom (returnerer 0.0 for klær/bakgrunn/pupiller og opptil 1.0 for hud).
  */
 function computeSkinWeight(r: number, g: number, b: number): number {
   const y = 0.299 * r + 0.587 * g + 0.114 * b;
-  if (y < 32 || y > 246) return 0; // Unngå dype pupiller/hår og helt utbrente høylys
+  if (y < 28 || y > 248) return 0;
 
   const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
   const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
 
-  // Typisk menneskehud ligger rundt Cb [80..127], Cr [133..176]
-  const cbDist = Math.max(0, Math.abs(cb - 104) - 16) / 14;
-  const crDist = Math.max(0, Math.abs(cr - 153) - 15) / 14;
+  // Dekker både lys nordisk hud, varm olivenhud og dypere hudtoner
+  const cbDist = Math.max(0, Math.abs(cb - 105) - 18) / 15;
+  const crDist = Math.max(0, Math.abs(cr - 152) - 17) / 15;
   if (cbDist >= 1 || crDist >= 1) return 0;
 
   return (1 - cbDist) * (1 - crDist);
 }
 
-/**
- * Rask separabel 2-pass kantbevarende bilateral utglatting (fanger både fine linjer og dypere rynker
- * uten å viske ut øyne, bryn eller ansiktskonturer).
- */
 function runSeparableBilateralPass(
   src: Uint8ClampedArray,
   w: number,
@@ -55,7 +61,6 @@ function runSeparableBilateralPass(
     spatialLut[d + radius] = Math.exp(-(d * d) * inv2SigmaSpace2);
   }
 
-  // Pass 1: Horisontal
   for (let y = 0; y < h; y++) {
     const rowOff = y * w;
     for (let x = 0; x < w; x++) {
@@ -93,7 +98,6 @@ function runSeparableBilateralPass(
     }
   }
 
-  // Pass 2: Vertikal
   for (let y = 0; y < h; y++) {
     const yMin = Math.max(0, y - radius);
     const yMax = Math.min(h - 1, y + radius);
@@ -132,15 +136,26 @@ function runSeparableBilateralPass(
   return out;
 }
 
-/**
- * Utfører profesjonell rynkedemping og hudutjevning på et portrettbilde:
- * - wrinkleSmoothPct: 0..100 (0 = ingen endring, 65 = naturlig sterk rynkedemping, 90 = maksimal utglatting)
- */
 export async function applyPortraitSkinRetouch(
   sourceImageUrl: string,
-  wrinkleSmoothPct: number
+  optionsOrPct: number | PortraitRetouchOptions
 ): Promise<string> {
-  if (wrinkleSmoothPct <= 2) {
+  const opts: PortraitRetouchOptions =
+    typeof optionsOrPct === 'number'
+      ? { wrinkleSmoothPct: optionsOrPct }
+      : optionsOrPct;
+
+  const wrinklePct = Math.max(0, Math.min(100, opts.wrinkleSmoothPct || 0));
+  const underEyePct = Math.max(0, Math.min(100, opts.underEyeBrightenPct || 0));
+  const glowWarmth = Math.max(-40, Math.min(50, opts.skinGlowWarmth || 0));
+  const eyeClarity = Math.max(0, Math.min(100, opts.eyeClarityPct || 0));
+
+  if (
+    wrinklePct <= 2 &&
+    underEyePct <= 2 &&
+    Math.abs(glowWarmth) <= 2 &&
+    eyeClarity <= 2
+  ) {
     return sourceImageUrl;
   }
 
@@ -159,42 +174,88 @@ export async function applyPortraitSkinRetouch(
   const imgData = ctx.getImageData(0, 0, w, h);
   const orig = imgData.data;
 
-  // 2-trinns bilateral utjevning: fanger både fine linjer og dypere panne-/smilerynker
+  // Kjør flerskala kantbevarende utjevning (3 pass ved sterk rynkedemping >= 68 %)
   const radius1 = Math.max(4, Math.round(Math.min(w, h) * 0.011));
-  const radius2 = Math.max(7, Math.round(Math.min(w, h) * 0.02));
-  const pass1 = runSeparableBilateralPass(orig, w, h, radius1, 30);
-  const pass2 = runSeparableBilateralPass(pass1, w, h, radius2, 36);
+  const radius2 = Math.max(8, Math.round(Math.min(w, h) * 0.022));
+  const pass1 = runSeparableBilateralPass(orig, w, h, radius1, 32);
+  let smoothBuf = runSeparableBilateralPass(pass1, w, h, radius2, 40);
 
-  const strength = Math.min(0.94, (wrinkleSmoothPct / 100) * 0.94);
+  if (wrinklePct >= 68 || underEyePct >= 40) {
+    const radius3 = Math.max(12, Math.round(Math.min(w, h) * 0.032));
+    smoothBuf = runSeparableBilateralPass(smoothBuf, w, h, radius3, 46);
+  }
+
+  const strength = Math.min(0.96, (wrinklePct / 100) * 0.96);
+  const underEyeStrength = underEyePct / 100;
+  const clarityStrength = (eyeClarity / 100) * 0.55;
 
   for (let i = 0; i < orig.length; i += 4) {
-    const r = orig[i];
-    const g = orig[i + 1];
-    const b = orig[i + 2];
+    let r = orig[i];
+    let g = orig[i + 1];
+    let b = orig[i + 2];
 
     const skinW = computeSkinWeight(r, g, b);
-    if (skinW <= 0.02) continue;
+    const sr = smoothBuf[i];
+    const sg = smoothBuf[i + 1];
+    const sb = smoothBuf[i + 2];
 
-    const sr = pass2[i];
-    const sg = pass2[i + 1];
-    const sb = pass2[i + 2];
+    if (skinW > 0.03) {
+      const origLum = 0.299 * r + 0.587 * g + 0.114 * b;
+      const smoothLum = 0.299 * sr + 0.587 * sg + 0.114 * sb;
+      const lumDiff = smoothLum - origLum; // Positiv i mørke rynkesøkk og poser under øynene!
 
-    // Særlig i mørke rynkesøkk (hvor originalpikselen er mørkere enn utjevnet hud rundt)
-    // løfter vi skyggen i rynken litt ekstra slik at dype linjer jevnes ut uten å gjøre ansiktet flatt!
-    const origLum = 0.299 * r + 0.587 * g + 0.114 * b;
-    const smoothLum = 0.299 * sr + 0.587 * sg + 0.114 * sb;
-    const isWrinkleTrough = smoothLum - origLum > 2.5;
-    const localBlend = Math.min(
-      0.96,
-      skinW * strength * (isWrinkleTrough ? 1.18 : 0.86)
-    );
+      // 1. Rynkedemping + ekstra løft i mørke rynkesøkk
+      if (strength > 0) {
+        const isWrinkleTrough = lumDiff > 2.0;
+        const localBlend = Math.min(
+          0.97,
+          skinW * strength * (isWrinkleTrough ? 1.24 : 0.88)
+        );
+        const troughExtraLift =
+          isWrinkleTrough && wrinklePct >= 65
+            ? Math.min(14, lumDiff * 0.35 * strength * skinW)
+            : 0;
+        // 1 % mikro-hudkorn så ansiktet aldri ser ut som voks/plastikk
+        const grain = (((i * 2654435761) >>> 24) / 255 - 0.5) * 2.0 * localBlend;
 
-    // Legg tilbake 1.2 % subtil organisk hudpore-mikrotekstur så huden aldri ser ut som plastikk
-    const grain = (((i * 2654435761) >>> 24) / 255 - 0.5) * 2.2 * localBlend;
+        r = r + (sr - r) * localBlend + troughExtraLift + grain;
+        g = g + (sg - g) * localBlend + troughExtraLift + grain;
+        b = b + (sb - b) * localBlend + troughExtraLift + grain;
+      }
 
-    orig[i] = Math.min(255, Math.max(0, r + (sr - r) * localBlend + grain));
-    orig[i + 1] = Math.min(255, Math.max(0, g + (sg - g) * localBlend + grain));
-    orig[i + 2] = Math.min(255, Math.max(0, b + (sb - b) * localBlend + grain));
+      // 2. Lysning av mørke ringer / poser under øynene (løfter kjølige skygger i hud)
+      if (underEyeStrength > 0 && lumDiff > 1.5) {
+        const lift = Math.min(18, lumDiff * 0.65 * underEyeStrength * skinW);
+        r += lift * 1.06;
+        g += lift * 1.0;
+        b += lift * 0.88; // Demper blålig/lilla trøtthetsfarge under øynene
+      }
+
+      // 3. Frisk hudglød (+) eller demping av rødflammet hud (-)
+      if (glowWarmth > 0) {
+        const wFactor = (glowWarmth / 50) * skinW;
+        r += 7.5 * wFactor;
+        g += 3.2 * wFactor;
+        b -= 3.5 * wFactor;
+      } else if (glowWarmth < 0) {
+        const coolFactor = (Math.abs(glowWarmth) / 40) * skinW;
+        const rednessExcess = Math.max(0, r - (g * 0.65 + b * 0.35) - 18);
+        r -= rednessExcess * 0.32 * coolFactor;
+        g += rednessExcess * 0.08 * coolFactor;
+      }
+    } else if (clarityStrength > 0) {
+      // 4. Øyeklarhet & detaljskarphet (KUN på ikke-hud: øyne, iris, vipper, bryn, krage!)
+      const detailR = r - pass1[i];
+      const detailG = g - pass1[i + 1];
+      const detailB = b - pass1[i + 2];
+      r += detailR * clarityStrength;
+      g += detailG * clarityStrength;
+      b += detailB * clarityStrength;
+    }
+
+    orig[i] = Math.min(255, Math.max(0, r));
+    orig[i + 1] = Math.min(255, Math.max(0, g));
+    orig[i + 2] = Math.min(255, Math.max(0, b));
   }
 
   ctx.putImageData(imgData, 0, 0);
