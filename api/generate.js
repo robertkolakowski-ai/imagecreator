@@ -349,6 +349,71 @@ function dataUrlToBlob(dataUrl) {
   const buf = Buffer.from(b64, "base64");
   return new Blob([buf], { type: mime });
 }
+async function generateViaGradioQwenFastEdit(input, hfToken, maxWaitMs = 24e3) {
+  if (!input.referenceImageDataUrl) {
+    throw new Error("Mangler opplastet bilde");
+  }
+  const { Client } = await import("@gradio/client");
+  const validToken = hfToken && hfToken.trim().startsWith("hf_") ? hfToken.trim() : void 0;
+  const connectTimeout = Math.min(9e3, Math.max(4e3, Math.floor(maxWaitMs * 0.35)));
+  const client = await Promise.race([
+    Client.connect(
+      "multimodalart/Qwen-Image-Edit-Fast",
+      validToken ? { token: validToken } : void 0
+    ),
+    new Promise(
+      (_, reject) => setTimeout(
+        () => reject(new Error("Tidsavbrudd ved tilkobling til Qwen-Image-Edit-Fast")),
+        connectTimeout
+      )
+    )
+  ]);
+  try {
+    const safeSeed = Math.abs(Math.floor(input.seed)) % 2147483647;
+    const imageBlob = dataUrlToBlob(input.referenceImageDataUrl);
+    const predictTimeout = Math.max(9e3, maxWaitMs - connectTimeout);
+    const result = await Promise.race([
+      client.predict("/infer", {
+        image: imageBlob,
+        prompt: input.masterPrompt.slice(0, 750),
+        seed: safeSeed,
+        randomize_seed: false,
+        true_guidance_scale: 1,
+        num_inference_steps: 8,
+        rewrite_prompt: false
+      }),
+      new Promise(
+        (_, reject) => setTimeout(
+          () => reject(new Error("Tidsavbrudd under Qwen-Image-Edit-Fast")),
+          predictTimeout
+        )
+      )
+    ]);
+    const dataArr = result.data;
+    const first = dataArr?.[0];
+    if (!first) throw new Error("Tomt svar fra Qwen-Image-Edit-Fast");
+    if (typeof first === "string" && first.startsWith("data:image/")) {
+      return first;
+    }
+    const fileObj = first;
+    if (fileObj.data && fileObj.data.startsWith("data:image/")) {
+      return fileObj.data;
+    }
+    let fileUrl = fileObj.url || "";
+    if (!fileUrl && fileObj.path && client.config?.root) {
+      const root = client.config.root.replace(/\/$/, "");
+      fileUrl = `${root}/gradio_api/file=${fileObj.path}`;
+    }
+    if (!fileUrl) throw new Error("Fant ingen bilde-URL fra Qwen-Image-Edit-Fast");
+    const authHeaders = validToken ? { Authorization: `Bearer ${validToken}` } : {};
+    return await fetchImageAsDataUrl(fileUrl, authHeaders, 18e3);
+  } finally {
+    try {
+      client.close();
+    } catch {
+    }
+  }
+}
 async function generateViaGradioKontextEdit(input, hfToken, maxWaitMs = 36e3) {
   if (!input.referenceImageDataUrl) {
     throw new Error("Mangler opplastet bilde for FLUX Kontext");
@@ -657,7 +722,7 @@ async function executeServerImageSynthesis(input) {
       return null;
     }
   };
-  if (wantsPaid && keys.falKey?.trim()) {
+  if (keys.falKey?.trim() && (wantsPaid || Boolean(input.referenceImageDataUrl) || input.activeProvider === "fal")) {
     const falLabel = input.referenceImageDataUrl ? "fal.ai \xB7 FLUX.1 Kontext [Pro] (Bilderedigering)" : input.selectedModelId === "fal-ai/ideogram/v3" ? "fal.ai \xB7 Ideogram V3" : input.selectedModelId === "fal-ai/recraft-v3" ? "fal.ai \xB7 Recraft V3" : "fal.ai \xB7 FLUX Pro";
     const hit = await runStep(
       falLabel,
@@ -668,21 +733,33 @@ async function executeServerImageSynthesis(input) {
   }
   if (input.referenceImageDataUrl) {
     const isVercel2 = Boolean(process.env.VERCEL);
-    const hitKontextFree = await runStep(
-      "FLUX.1 Kontext [Dev] \xB7 Bilderedigering (Gratis)",
+    const hitQwenFast = await runStep(
+      "Qwen-Image-Edit Lightning \xB7 Ansikts- & Bilderedigering (Gratis)",
       false,
-      () => generateViaGradioKontextEdit(
+      () => generateViaGradioQwenFastEdit(
         input,
         keys.hfToken,
-        isVercel2 ? 26e3 : 45e3
+        isVercel2 ? 16e3 : 28e3
       )
     );
-    if (hitKontextFree) return hitKontextFree;
+    if (hitQwenFast) return hitQwenFast;
+    if (!isVercel2 || keys.hfToken?.trim()) {
+      const hitKontextFree = await runStep(
+        "FLUX.1 Kontext [Dev] \xB7 Bilderedigering (Gratis)",
+        false,
+        () => generateViaGradioKontextEdit(
+          input,
+          keys.hfToken,
+          isVercel2 ? 2e4 : 4e4
+        )
+      );
+      if (hitKontextFree) return hitKontextFree;
+    }
     return {
       ok: false,
       allowBrowserFallback: true,
       attempts,
-      errorMessage: "Ruter FLUX Kontext bilderedigering via din egen nettleser-kvote..."
+      errorMessage: "Ruter bilderedigering via din personlige nettleser-kvote..."
     };
   }
   if (wantsPaid && keys.togetherKey?.trim()) {

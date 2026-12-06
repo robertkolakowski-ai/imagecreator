@@ -505,6 +505,86 @@ function dataUrlToBlob(dataUrl: string): Blob {
   return new Blob([buf], { type: mime });
 }
 
+async function generateViaGradioQwenFastEdit(
+  input: ServerGenerateInput,
+  hfToken?: string,
+  maxWaitMs = 24000
+): Promise<string> {
+  if (!input.referenceImageDataUrl) {
+    throw new Error('Mangler opplastet bilde');
+  }
+  const { Client } = await import('@gradio/client');
+  const validToken =
+    hfToken && hfToken.trim().startsWith('hf_')
+      ? (hfToken.trim() as `hf_${string}`)
+      : undefined;
+
+  const connectTimeout = Math.min(9000, Math.max(4000, Math.floor(maxWaitMs * 0.35)));
+  const client = await Promise.race([
+    Client.connect(
+      'multimodalart/Qwen-Image-Edit-Fast',
+      validToken ? { token: validToken } : undefined
+    ),
+    new Promise<never>((_, reject) =>
+      setTimeout(
+        () => reject(new Error('Tidsavbrudd ved tilkobling til Qwen-Image-Edit-Fast')),
+        connectTimeout
+      )
+    ),
+  ]);
+
+  try {
+    const safeSeed = Math.abs(Math.floor(input.seed)) % 2147483647;
+    const imageBlob = dataUrlToBlob(input.referenceImageDataUrl);
+    const predictTimeout = Math.max(9000, maxWaitMs - connectTimeout);
+
+    const result = await Promise.race([
+      client.predict('/infer', {
+        image: imageBlob,
+        prompt: input.masterPrompt.slice(0, 750),
+        seed: safeSeed,
+        randomize_seed: false,
+        true_guidance_scale: 1.0,
+        num_inference_steps: 8,
+        rewrite_prompt: false,
+      }),
+      new Promise<never>((_, reject) =>
+        setTimeout(
+          () => reject(new Error('Tidsavbrudd under Qwen-Image-Edit-Fast')),
+          predictTimeout
+        )
+      ),
+    ]);
+
+    const dataArr = result.data as unknown[];
+    const first = dataArr?.[0];
+    if (!first) throw new Error('Tomt svar fra Qwen-Image-Edit-Fast');
+    if (typeof first === 'string' && first.startsWith('data:image/')) {
+      return first;
+    }
+    const fileObj = first as { url?: string; path?: string; data?: string };
+    if (fileObj.data && fileObj.data.startsWith('data:image/')) {
+      return fileObj.data;
+    }
+    let fileUrl = fileObj.url || '';
+    if (!fileUrl && fileObj.path && client.config?.root) {
+      const root = client.config.root.replace(/\/$/, '');
+      fileUrl = `${root}/gradio_api/file=${fileObj.path}`;
+    }
+    if (!fileUrl) throw new Error('Fant ingen bilde-URL fra Qwen-Image-Edit-Fast');
+    const authHeaders: Record<string, string> = validToken
+      ? { Authorization: `Bearer ${validToken}` }
+      : {};
+    return await fetchImageAsDataUrl(fileUrl, authHeaders, 18000);
+  } finally {
+    try {
+      client.close();
+    } catch {
+      // Ignorer
+    }
+  }
+}
+
 /**
  * GRATIS BILDE-REDIGERING / LINKEDIN-TILPASNING: FLUX.1 Kontext [Dev] på Hugging Face ZeroGPU
  * Endrer klær, lys og bakgrunn på opplastet bilde mens personens ansikt beholdes!
@@ -936,8 +1016,11 @@ export async function executeServerImageSynthesis(
     }
   };
 
-  // 1. Hvis bruker har lagt inn betalt/egen API-nøkkel og valgt høyere nivå
-  if (wantsPaid && keys.falKey?.trim()) {
+  // 1. Hvis bruker har lagt inn FAL_KEY (enten valgt Pro-nivå ELLER redigerer opplastet bilde)
+  if (
+    keys.falKey?.trim() &&
+    (wantsPaid || Boolean(input.referenceImageDataUrl) || input.activeProvider === 'fal')
+  ) {
     const falLabel = input.referenceImageDataUrl
       ? 'fal.ai · FLUX.1 Kontext [Pro] (Bilderedigering)'
       : input.selectedModelId === 'fal-ai/ideogram/v3'
@@ -951,27 +1034,43 @@ export async function executeServerImageSynthesis(
     if (hit) return hit;
   }
 
-  // Hvis referansebilde er lastet opp i gratismodus -> bruk FLUX.1 Kontext [Dev] ZeroGPU!
+  // Hvis referansebilde er lastet opp i gratismodus -> prøv først lynrask 8-stegs Qwen-Image-Edit-Fast,
+  // deretter FLUX.1 Kontext [Dev], og gi ellers stafettpinnen raskt til brukerens egen nettleser-IP!
   if (input.referenceImageDataUrl) {
     const isVercel = Boolean(process.env.VERCEL);
-    const hitKontextFree = await runStep(
-      'FLUX.1 Kontext [Dev] · Bilderedigering (Gratis)',
+
+    const hitQwenFast = await runStep(
+      'Qwen-Image-Edit Lightning · Ansikts- & Bilderedigering (Gratis)',
       false,
       () =>
-        generateViaGradioKontextEdit(
+        generateViaGradioQwenFastEdit(
           input,
           keys.hfToken,
-          isVercel ? 26000 : 45000
+          isVercel ? 16000 : 28000
         )
     );
-    if (hitKontextFree) return hitKontextFree;
+    if (hitQwenFast) return hitQwenFast;
 
-    // Hvis serverens sky-IP ble avvist på ZeroGPU for Kontext, la nettleseren kjøre Kontext direkte fra brukerens egen IP!
+    if (!isVercel || keys.hfToken?.trim()) {
+      const hitKontextFree = await runStep(
+        'FLUX.1 Kontext [Dev] · Bilderedigering (Gratis)',
+        false,
+        () =>
+          generateViaGradioKontextEdit(
+            input,
+            keys.hfToken,
+            isVercel ? 20000 : 40000
+          )
+      );
+      if (hitKontextFree) return hitKontextFree;
+    }
+
+    // Hvis serverens delte sky-IP ble avvist på ZeroGPU, lar vi nettleseren kjøre fra brukerens egen IP + garantert BiRefNet-fallback!
     return {
       ok: false,
       allowBrowserFallback: true,
       attempts,
-      errorMessage: 'Ruter FLUX Kontext bilderedigering via din egen nettleser-kvote...',
+      errorMessage: 'Ruter bilderedigering via din personlige nettleser-kvote...',
     };
   }
 

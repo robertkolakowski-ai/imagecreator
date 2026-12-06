@@ -1,25 +1,35 @@
 import React, { useRef, useState } from 'react';
 import { StudioGenerationRequest } from '@agents/types';
 import {
+  AlertCircle,
   Briefcase,
   Camera,
   Check,
+  Columns2,
   Download,
   Eye,
   ImagePlus,
   Loader2,
+  Maximize2,
   Sparkles,
   Upload,
   UserCheck,
   Wand2,
+  X,
 } from 'lucide-react';
-import { StudioImageItem } from '../types/studio';
+import { ProviderApiKeys, StudioImageItem } from '../types/studio';
 
 interface LinkedInStudioViewProps {
   selectedItem: StudioImageItem;
-  onGeneratePortrait: (req: StudioGenerationRequest) => Promise<void>;
+  apiKeys: ProviderApiKeys;
+  onGeneratePortrait: (
+    req: StudioGenerationRequest
+  ) => Promise<StudioImageItem | null>;
   isGenerating: boolean;
   progressMessage?: string;
+  generationError?: string | null;
+  onClearError?: () => void;
+  lastEngineNotice?: string | null;
 }
 
 interface IndustryPack {
@@ -136,7 +146,7 @@ const BANNER_PRESETS = [
   },
 ];
 
-async function compressFileToDataUrl(file: File, maxDim = 1152): Promise<string> {
+async function compressFileToDataUrl(file: File, maxDim = 1088): Promise<string> {
   const raw = await new Promise<string>((res, rej) => {
     const r = new FileReader();
     r.onload = () => res(String(r.result || ''));
@@ -148,10 +158,10 @@ async function compressFileToDataUrl(file: File, maxDim = 1152): Promise<string>
     img.onload = () => {
       const s = Math.min(1, maxDim / Math.max(img.width, img.height));
       const c = document.createElement('canvas');
-      c.width = Math.round(img.width * s);
-      c.height = Math.round(img.height * s);
+      c.width = Math.max(64, Math.round((img.width * s) / 16) * 16);
+      c.height = Math.max(64, Math.round((img.height * s) / 16) * 16);
       c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
-      resolve(c.toDataURL('image/jpeg', 0.89));
+      resolve(c.toDataURL('image/jpeg', 0.9));
     };
     img.onerror = () => resolve(raw);
     img.src = raw;
@@ -160,27 +170,39 @@ async function compressFileToDataUrl(file: File, maxDim = 1152): Promise<string>
 
 export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
   selectedItem,
+  apiKeys,
   onGeneratePortrait,
   isGenerating,
   progressMessage,
+  generationError,
+  onClearError,
+  lastEngineNotice,
 }) => {
   const [uploadedSelfie, setUploadedSelfie] = useState<string | null>(null);
-  const [selectedPackId, setSelectedPackId] = useState<string>(INDUSTRY_PACKS[0].id);
+  const [generatedHeadshot, setGeneratedHeadshot] =
+    useState<StudioImageItem | null>(null);
+  const [generatedBanner, setGeneratedBanner] =
+    useState<StudioImageItem | null>(null);
+  const [holdingBefore, setHoldingBefore] = useState(false);
+  const [fullPreviewOpen, setFullPreviewOpen] = useState(false);
+
+  const [selectedPackId, setSelectedPackId] = useState<string>(
+    INDUSTRY_PACKS[1].id
+  );
   const [activeMicroIds, setActiveMicroIds] = useState<Record<string, boolean>>({
     eye_catchlight: true,
   });
   const [extraNote, setExtraNote] = useState('');
 
   // Profilkort-forhåndsvisning & utsnitt (Zoom + X/Y pan)
-  const [zoom, setZoom] = useState(1.12);
-  const [panX, setPanX] = useState(0); // -40..+40 %
-  const [panY, setPanY] = useState(-4); // -40..+40 %
+  const [zoom, setZoom] = useState(1.08);
+  const [panX, setPanX] = useState(0);
+  const [panY, setPanY] = useState(0);
   const [showEyeGuide, setShowEyeGuide] = useState(true);
   const [previewName, setPreviewName] = useState('Navn Etternavn');
   const [previewHeadline, setPreviewHeadline] = useState(
     'Leder · Rådgiver · Teknologi & Forretningsutvikling'
   );
-  const [bannerUrl, setBannerUrl] = useState<string | null>(null);
   const [generatingBanner, setGeneratingBanner] = useState(false);
 
   const fileRef = useRef<HTMLInputElement>(null);
@@ -188,8 +210,25 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
   const activePack =
     INDUSTRY_PACKS.find((p) => p.id === selectedPackId) ?? INDUSTRY_PACKS[0];
 
-  // Hvis bruker har generert et nytt portrett i denne sesjonen viser vi selectedItem som aktivt profilbilde
-  const displayAvatarUrl = selectedItem.imageUrl;
+  const hasPaidKey = Boolean(
+    apiKeys.falKey.trim() ||
+      apiKeys.togetherKey.trim() ||
+      apiKeys.openaiKey.trim() ||
+      apiKeys.geminiKey.trim()
+  );
+
+  // VIKTIG: Hvis bruker har lastet opp eget foto, skal SIRKELEN ALLTID vise brukerens eget foto
+  // eller det ferdig genererte LinkedIn-portrettet av brukeren – aldri en fremmed demoperson!
+  const displayAvatarUrl =
+    holdingBefore && uploadedSelfie
+      ? uploadedSelfie
+      : generatedHeadshot
+        ? generatedHeadshot.imageUrl
+        : uploadedSelfie
+          ? uploadedSelfie
+          : selectedItem.imageUrl;
+
+  const effectiveBannerImage = generatedBanner?.imageUrl || null;
 
   const toggleMicro = (id: string) => {
     setActiveMicroIds((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -198,8 +237,13 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
   const handleUploadSelfie = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     if (!f) return;
+    onClearError?.();
     const compressed = await compressFileToDataUrl(f);
     setUploadedSelfie(compressed);
+    setGeneratedHeadshot(null);
+    setZoom(1.06);
+    setPanX(0);
+    setPanY(0);
   };
 
   const buildFinalHeadshotPrompt = (): string => {
@@ -220,30 +264,35 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
   };
 
   const handleGenerateHeadshot = async () => {
+    onClearError?.();
     const finalPrompt = buildFinalHeadshotPrompt();
-    await onGeneratePortrait({
+    const created = await onGeneratePortrait({
       prompt: finalPrompt,
       genre: 'portrait',
-      qualityTier: 'free',
+      qualityTier: hasPaidKey ? 'studio_hd' : 'free',
       aspectRatio: '4:5',
       lens: '85mm-f1.4',
       lighting: 'nordic-overcast',
       specialistModel: uploadedSelfie ? 'flux_kontext_edit' : 'flux_photoreal',
       magicPrompt: true,
-      creativity: 3.8,
+      creativity: 3.5,
       batchCount: 1,
       hasReferenceImage: Boolean(uploadedSelfie),
       referenceImageDataUrl: uploadedSelfie,
     });
+    if (created) {
+      setGeneratedHeadshot(created);
+    }
   };
 
   const handleGenerateBanner = async (presetPrompt: string) => {
     setGeneratingBanner(true);
+    onClearError?.();
     try {
-      await onGeneratePortrait({
+      const created = await onGeneratePortrait({
         prompt: presetPrompt,
         genre: 'architecture',
-        qualityTier: 'free',
+        qualityTier: hasPaidKey ? 'draft' : 'free',
         aspectRatio: '21:9',
         lens: '24mm-wide',
         lighting: 'blue-hour',
@@ -254,7 +303,9 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
         hasReferenceImage: false,
         referenceImageDataUrl: null,
       });
-      setBannerUrl('USE_LATEST');
+      if (created) {
+        setGeneratedBanner(created);
+      }
     } finally {
       setGeneratingBanner(false);
     }
@@ -317,11 +368,6 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
     img.src = srcUrl;
   };
 
-  const effectiveBannerImage =
-    bannerUrl === 'USE_LATEST' && selectedItem.aspectRatio === '21:9'
-      ? selectedItem.imageUrl
-      : bannerUrl;
-
   return (
     <div className="max-w-7xl mx-auto px-4 lg:px-8 py-6 grid grid-cols-1 lg:grid-cols-[420px_minmax(0,1fr)] gap-6">
       {/* VENSTRE: Opplasting, Bransjestil & Mikro-justeringer */}
@@ -330,7 +376,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-white flex items-center gap-1.5">
               <UserCheck className="w-4 h-4 text-indigo-400" />
-              1. Ditt Kildebilde (FLUX.1 Kontext)
+              1. Ditt Kildebilde (Ansiktsbevarende AI)
             </span>
             <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300">
               Beholder ansiktet
@@ -357,7 +403,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                   Eget foto er aktivt!
                 </p>
                 <p className="text-[11px] text-indigo-200/85 leading-snug">
-                  FLUX Kontext beholder ansiktet ditt og bytter kun klær, lys og bakgrunn.
+                  Ansiktet ditt beholdes mens lys, bakgrunn og stil tilpasses valgt bransje.
                 </p>
                 <div className="flex items-center gap-2 pt-0.5">
                   <button
@@ -368,7 +414,10 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                   </button>
                   <span className="text-zinc-600">·</span>
                   <button
-                    onClick={() => setUploadedSelfie(null)}
+                    onClick={() => {
+                      setUploadedSelfie(null);
+                      setGeneratedHeadshot(null);
+                    }}
                     className="text-[11px] text-zinc-400 hover:text-white"
                   >
                     Fjern (lag fiktivt portrett)
@@ -386,10 +435,10 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
               </div>
               <div>
                 <span className="text-xs font-semibold text-white block">
-                  Last opp selfie / mobilbilde av deg selv
+                  Last opp selfie / portrettfoto av deg selv
                 </span>
                 <span className="text-[11px] text-zinc-400 block mt-0.5">
-                  Tips: Ta bildet i vanlig dagslys ved et vindu uten solbriller – vi fikser dressjakke og kontorbakgrunn!
+                  Tips: Vanlig dagslys ved et vindu uten solbriller gir aller best resultat!
                 </span>
               </div>
             </button>
@@ -460,7 +509,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
             type="text"
             value={extraNote}
             onChange={(e) => setExtraNote(e.target.value)}
-            placeholder="Eget ønske? (f.eks. «mørkegrønn blazer» eller «behold skjegget»)"
+            placeholder="Eget ønske? (f.eks. «mørkegrønn blazer» eller «behold slips»)"
             className="w-full bg-[#090B11] border border-white/[0.08] rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500"
           />
 
@@ -479,7 +528,9 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                 <Sparkles className="w-4 h-4" />
                 <span>
                   {uploadedSelfie
-                    ? 'Lag LinkedIn-portrett av mitt foto'
+                    ? generatedHeadshot
+                      ? 'Generer ny LinkedIn-variant av mitt foto'
+                      : 'Lag LinkedIn-portrett av mitt foto'
                     : 'Generer LinkedIn-portrett'}
                 </span>
               </>
@@ -488,10 +539,75 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
         </div>
       </div>
 
-      {/* HØYRE: Live LinkedIn-Profilsimulator, Sirkel-utsnitt & Toppbanner */}
-      <div className="space-y-5">
+      {/* HØYRE: Statusmeldinger + Live LinkedIn-Profilsimulator + Sirkel-utsnitt + Toppbanner */}
+      <div className="space-y-4">
+        {/* Tydelig feilmelding hvis noe gikk galt */}
+        {generationError && (
+          <div className="rounded-xl bg-rose-950/85 border border-rose-500/45 px-4 py-3 flex items-start justify-between gap-3 text-xs text-rose-200">
+            <div className="flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+              <div>
+                <span className="font-semibold text-white block">
+                  Kunne ikke fullføre genereringen:
+                </span>
+                <span>{generationError}</span>
+              </div>
+            </div>
+            {onClearError && (
+              <button
+                onClick={onClearError}
+                className="text-rose-300 hover:text-white p-1"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Tydelig statusindikator for om sirkelen viser ubehandlet råfoto eller ferdig AI-portrett */}
+        {uploadedSelfie && !generatedHeadshot && !isGenerating && (
+          <div className="rounded-xl bg-amber-500/10 border border-amber-400/30 px-4 py-2.5 text-xs text-amber-200 flex items-center justify-between gap-3">
+            <span>
+              <strong>Forhåndsvisning av ditt opplastede råfoto:</strong> Velg bransjestil til venstre og trykk den lilla knappen <strong>«Lag LinkedIn-portrett av mitt foto»</strong> for å oppgradere lys, bakgrunn og antrekk!
+            </span>
+          </div>
+        )}
+
+        {generatedHeadshot && !isGenerating && (
+          <div className="rounded-xl bg-emerald-500/15 border border-emerald-400/35 px-4 py-2.5 text-xs text-emerald-200 flex flex-wrap items-center justify-between gap-2">
+            <span className="flex items-center gap-1.5 font-medium">
+              <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span>
+                Nytt LinkedIn-portrett er ferdig! ({lastEngineNotice || generatedHeadshot.providerUsed})
+              </span>
+            </span>
+            <button
+              onClick={() => setFullPreviewOpen(true)}
+              className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-white text-[11px] font-semibold flex items-center gap-1"
+            >
+              <Maximize2 className="w-3 h-3" />
+              <span>Se portrettet i full størrelse</span>
+            </button>
+          </div>
+        )}
+
         {/* Ekte LinkedIn-kort forhåndsvisning */}
-        <div className="rounded-2xl overflow-hidden bg-[#0E111A] border border-white/[0.09] shadow-2xl">
+        <div className="relative rounded-2xl overflow-hidden bg-[#0E111A] border border-white/[0.09] shadow-2xl">
+          {/* Live fremdriftsoverlay rett oppå LinkedIn-kortet mens AI jobber */}
+          {isGenerating && (
+            <div className="absolute inset-0 z-30 bg-[#070910]/80 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+              <div className="w-12 h-12 rounded-2xl bg-indigo-500/20 border border-indigo-400/40 flex items-center justify-center mb-3">
+                <Loader2 className="w-6 h-6 text-indigo-400 animate-spin" />
+              </div>
+              <p className="text-sm font-semibold text-white">
+                {progressMessage || 'Oppgraderer portrettet ditt...'}
+              </p>
+              <p className="text-xs text-zinc-400 mt-1 max-w-md">
+                Beholder ansiktet ditt og tilpasser portrettlys og studiobakgrunn (tar vanligvis 6–20 sekunder).
+              </p>
+            </div>
+          )}
+
           {/* Toppbanner (4:1 forhold, 1584x396) */}
           <div className="relative aspect-[4/1] w-full bg-gradient-to-r from-[#0F172A] via-[#1E293B] to-[#312E81] overflow-hidden">
             {effectiveBannerImage && (
@@ -512,7 +628,11 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
           <div className="px-6 pb-6 relative">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-14 sm:-mt-16 mb-3">
               {/* Den runde LinkedIn-rammen */}
-              <div className="relative w-32 h-32 sm:w-36 sm:h-36 rounded-full border-4 border-[#0E111A] bg-[#141824] overflow-hidden shadow-xl shrink-0">
+              <div
+                onClick={() => setFullPreviewOpen(true)}
+                title="Klikk for å se hele portrettet i stor visning"
+                className="relative w-32 h-32 sm:w-36 sm:h-36 rounded-full border-4 border-[#0E111A] bg-[#141824] overflow-hidden shadow-xl shrink-0 cursor-pointer group"
+              >
                 <img
                   src={displayAvatarUrl}
                   alt="Profilbilde i sirkel"
@@ -538,9 +658,29 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                     </span>
                   </div>
                 )}
+
+                {holdingBefore && (
+                  <span className="absolute bottom-2 inset-x-0 mx-auto w-fit px-2 py-0.5 rounded bg-black/80 text-[9px] font-mono text-amber-300">
+                    FØR
+                  </span>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                {uploadedSelfie && generatedHeadshot && (
+                  <button
+                    onMouseDown={() => setHoldingBefore(true)}
+                    onMouseUp={() => setHoldingBefore(false)}
+                    onMouseLeave={() => setHoldingBefore(false)}
+                    onTouchStart={() => setHoldingBefore(true)}
+                    onTouchEnd={() => setHoldingBefore(false)}
+                    className="px-3 py-1.5 rounded-lg text-xs border bg-white/[0.06] hover:bg-white/[0.12] border-white/15 text-zinc-200 flex items-center gap-1.5 select-none"
+                  >
+                    <Columns2 className="w-3.5 h-3.5 text-indigo-300" />
+                    <span>Hold for Før-foto</span>
+                  </button>
+                )}
+
                 <button
                   onClick={() => setShowEyeGuide((v) => !v)}
                   className={`px-3 py-1.5 rounded-lg text-xs border flex items-center gap-1.5 transition ${
@@ -593,9 +733,9 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
             </span>
             <button
               onClick={() => {
-                setZoom(1.12);
+                setZoom(1.08);
                 setPanX(0);
-                setPanY(-4);
+                setPanY(0);
               }}
               className="text-[11px] text-zinc-400 hover:text-white"
             >
@@ -699,6 +839,65 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Stor portrettvisning (Før vs Etter side-ved-side) */}
+      {fullPreviewOpen && (
+        <div
+          onClick={() => setFullPreviewOpen(false)}
+          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md p-4 sm:p-8 flex items-center justify-center"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-4xl w-full bg-[#0D101A] border border-white/15 rounded-2xl p-5 space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-semibold text-white">
+                Portrett-inspeksjon i full størrelse
+              </span>
+              <button
+                onClick={() => setFullPreviewOpen(false)}
+                className="px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs text-white flex items-center gap-1"
+              >
+                <X className="w-4 h-4" />
+                <span>Lukk</span>
+              </button>
+            </div>
+
+            <div
+              className={`grid gap-4 ${
+                uploadedSelfie && generatedHeadshot
+                  ? 'grid-cols-1 sm:grid-cols-2'
+                  : 'grid-cols-1'
+              }`}
+            >
+              {uploadedSelfie && generatedHeadshot && (
+                <div className="space-y-1.5 text-center">
+                  <span className="text-xs font-mono text-zinc-400">
+                    FØR: Opplastet foto
+                  </span>
+                  <img
+                    src={uploadedSelfie}
+                    alt="Før"
+                    className="max-h-[62vh] mx-auto rounded-xl object-contain border border-white/10"
+                  />
+                </div>
+              )}
+              <div className="space-y-1.5 text-center">
+                <span className="text-xs font-mono text-emerald-300">
+                  {generatedHeadshot
+                    ? 'ETTER: Ferdig LinkedIn-portrett'
+                    : 'Aktivt bilde'}
+                </span>
+                <img
+                  src={displayAvatarUrl}
+                  alt="Etter"
+                  className="max-h-[62vh] mx-auto rounded-xl object-contain border border-indigo-400/35"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
