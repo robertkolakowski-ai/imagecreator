@@ -55,6 +55,29 @@ export function parseSemanticStudioIntent(
     keepOriginalBackground: false,
   };
 
+  // 0. HELHETLIG «GJØR BILDET OPTIMALT FOR LINKEDIN»-INTENSJON (som i Arena-eksempelet!)
+  if (
+    /optimalt?\s+for\s+linkedin|optimaliser(?:e)?\s+(?:bildet\s+)?for\s+linkedin|perfekt\s+(?:til|for)\s+linkedin|oppgrader\s+til\s+linkedin/iu.test(
+      fullLower
+    )
+  ) {
+    retouch.wrinkleSmoothPct = Math.max(retouch.wrinkleSmoothPct, 48);
+    retouch.underEyeBrightenPct = Math.max(retouch.underEyeBrightenPct, 45);
+    retouch.skinGlowWarmth = retouch.skinGlowWarmth || 18;
+    retouch.eyeClarityPct = Math.max(retouch.eyeClarityPct, 55);
+    if (
+      !/\b(?:bytt|endre|ta\s+på)\s+(?:klær|antrekk|dress|blazer|skjorte)/iu.test(
+        fullLower
+      )
+    ) {
+      retouch.keepOriginalClothes = true;
+    }
+    actionsNo.push('Helhetlig LinkedIn-optimalisering (studiolys, rolig bakgrunn, frisk hud & skarpt blikk)');
+    extraEnglishDirectives.push(
+      'upgrade this photo into an optimal executive LinkedIn portrait with flattering soft three-point studio lighting, subtle warm skin tone balance, gently softened fatigue lines, crisp natural eye catchlights, and a clean softly vignette slate-blue/gray studio portrait backdrop while preserving the exact same person, hair, and existing attire'
+    );
+  }
+
   // 1. RYNKER, HUDLINJER & FORYNGELSE (med presis norsk gradering!)
   const mentionsWrinklesOrAging =
     /rynke|furer|linjer\s+i\s+(?:ansikt|panne|hud)|smilerynker|kråketær|glatt(?:ere|e)?\s+(?:ut\s+)?hud|yngre|foryng|wrinkle|forehead\s+lines|crow'?s\s+feet|smoother\s+skin/iu.test(

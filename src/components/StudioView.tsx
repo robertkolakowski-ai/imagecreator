@@ -467,6 +467,14 @@ export const StudioView: React.FC<StudioViewProps> = ({
               );
             })}
           </div>
+          <button
+            type="button"
+            onClick={() => onNavigateTab('economy')}
+            className="mt-2 w-full py-1.5 px-2.5 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-400/25 text-[11px] text-indigo-200 flex items-center justify-between transition"
+          >
+            <span>🔑 Slik lager og legger du inn nøkler</span>
+            <span className="font-mono text-indigo-300">Steg-for-steg →</span>
+          </button>
         </section>
 
         {/* NY: Spesialist-modell & Kunnskap */}

@@ -418,6 +418,7 @@ export const App: React.FC = () => {
           <LinkedInStudioView
             selectedItem={selectedItem}
             apiKeys={apiKeys}
+            onSaveApiKeys={(next) => setApiKeys(next)}
             onGeneratePortrait={handleGenerate}
             isGenerating={isGenerating}
             progressMessage={progressEvent?.message}

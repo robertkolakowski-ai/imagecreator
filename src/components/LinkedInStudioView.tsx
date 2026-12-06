@@ -10,8 +10,12 @@ import {
   Download,
   Eye,
   ImagePlus,
+  KeyRound,
+  Layers,
+  LayoutGrid,
   Loader2,
   Maximize2,
+  RotateCcw,
   Sparkles,
   Upload,
   UserCheck,
@@ -20,10 +24,14 @@ import {
 } from 'lucide-react';
 import { applyPortraitSkinRetouch } from '../services/portraitRetouch';
 import { ProviderApiKeys, StudioImageItem } from '../types/studio';
+import { ApiKeySetupGuide } from './ApiKeySetupGuide';
+
+type WorkspaceLayoutMode = 'both' | 'side_by_side' | 'linkedin_card';
 
 interface LinkedInStudioViewProps {
   selectedItem: StudioImageItem;
   apiKeys: ProviderApiKeys;
+  onSaveApiKeys: (next: ProviderApiKeys) => void;
   onGeneratePortrait: (
     req: StudioGenerationRequest
   ) => Promise<StudioImageItem | null>;
@@ -46,8 +54,9 @@ interface IndustryPack {
 const INDUSTRY_PACKS: IndustryPack[] = [
   {
     id: 'custom_only',
-    label: 'Kun mine egne instrukser',
-    subtitle: 'Beholder klær og bakgrunn med mindre du ber om å endre dem i tekstfeltet',
+    label: 'Kun mine egne instrukser (Behold klær)',
+    subtitle:
+      'Beholder klær og stil som på bildet med mindre du ber om endring i tekstfeltet',
     clothesEditNo: '',
     bgEditNo: '',
     newPromptNo:
@@ -129,6 +138,11 @@ const MICRO_RETOUCHES = [
       'med betydelig dempede rynker, jevnere panne og uthvilt naturlig hudtekstur',
   },
   {
+    id: 'brighten_undereye',
+    label: 'Lysne poser under øynene',
+    fragment: 'med friske uthvilte øyne uten mørke ringer eller poser under øynene',
+  },
+  {
     id: 'no_glare',
     label: 'Fjern gjenskinn i briller',
     fragment: 'uten forstyrrende lysreflekser i eventuelle brilleglass',
@@ -191,7 +205,7 @@ async function compressFileToDataUrl(file: File, maxDim = 1088): Promise<string>
       c.width = Math.max(64, Math.round((img.width * s) / 16) * 16);
       c.height = Math.max(64, Math.round((img.height * s) / 16) * 16);
       c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
-      resolve(c.toDataURL('image/jpeg', 0.9));
+      resolve(c.toDataURL('image/jpeg', 0.92));
     };
     img.onerror = () => resolve(raw);
     img.src = raw;
@@ -201,6 +215,7 @@ async function compressFileToDataUrl(file: File, maxDim = 1088): Promise<string>
 export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
   selectedItem,
   apiKeys,
+  onSaveApiKeys,
   onGeneratePortrait,
   isGenerating,
   progressMessage,
@@ -208,30 +223,40 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
   onClearError,
   lastEngineNotice,
 }) => {
+  const [layoutMode, setLayoutMode] = useState<WorkspaceLayoutMode>('both');
+  const [keyGuideOpen, setKeyGuideOpen] = useState(false);
+
   const [uploadedSelfie, setUploadedSelfie] = useState<string | null>(null);
-  const [generatedHeadshot, setGeneratedHeadshot] =
-    useState<StudioImageItem | null>(null);
+  const [headshotHistory, setHeadshotHistory] = useState<StudioImageItem[]>([]);
+  const [activeHistoryIdx, setActiveHistoryIdx] = useState<number>(-1);
+  const [editSourceMode, setEditSourceMode] = useState<'original' | 'current'>(
+    'original'
+  );
+
   const [generatedBanner, setGeneratedBanner] =
     useState<StudioImageItem | null>(null);
   const [holdingBefore, setHoldingBefore] = useState(false);
   const [fullPreviewOpen, setFullPreviewOpen] = useState(false);
 
-  const [selectedPackId, setSelectedPackId] = useState<string>(
-    INDUSTRY_PACKS[1].id
-  );
+  const [selectedPackId, setSelectedPackId] = useState<string>('custom_only');
   const [activeMicroIds, setActiveMicroIds] = useState<Record<string, boolean>>({
     eye_catchlight: true,
   });
   const [extraNote, setExtraNote] = useState('');
 
-  // Profilkort-forhåndsvisning & utsnitt (Zoom + X/Y pan) + Sanntids Hudretusj
-  const [zoom, setZoom] = useState(1.08);
-  const [panX, setPanX] = useState(0);
-  const [panY, setPanY] = useState(0);
+  // Sanntids portrett-retusj (4 uavhengige studio-spaker!)
   const [skinRetouchPct, setSkinRetouchPct] = useState(0);
+  const [underEyePct, setUnderEyePct] = useState(0);
+  const [skinGlowWarmth, setSkinGlowWarmth] = useState(0);
+  const [eyeClarityPct, setEyeClarityPct] = useState(0);
   const [retouchedAvatarUrl, setRetouchedAvatarUrl] = useState<string | null>(
     null
   );
+
+  // Profilkort-forhåndsvisning & utsnitt (Zoom + X/Y pan)
+  const [zoom, setZoom] = useState(1.08);
+  const [panX, setPanX] = useState(0);
+  const [panY, setPanY] = useState(0);
   const [showEyeGuide, setShowEyeGuide] = useState(true);
   const [previewName, setPreviewName] = useState('Navn Etternavn');
   const [previewHeadline, setPreviewHeadline] = useState(
@@ -240,6 +265,11 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
   const [generatingBanner, setGeneratingBanner] = useState(false);
 
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const generatedHeadshot =
+    activeHistoryIdx >= 0 && activeHistoryIdx < headshotHistory.length
+      ? headshotHistory[activeHistoryIdx]
+      : null;
 
   const activePack =
     INDUSTRY_PACKS.find((p) => p.id === selectedPackId) ?? INDUSTRY_PACKS[0];
@@ -250,53 +280,76 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
       apiKeys.openaiKey.trim() ||
       apiKeys.geminiKey.trim()
   );
+  const hasAnyUserKey = Boolean(hasPaidKey || apiKeys.hfToken.trim());
 
-  // Grunnlag for portrettet (før sanntids hudretusj-slider)
+  // ORIGINALBILDET til venstre i Side-ved-Side-arbeidsbenken – endres ALDRI underveis!
+  const originalReferenceUrl = uploadedSelfie || selectedItem.imageUrl;
+
+  // Grunnlag for det aktive arbeidsbildet til høyre (før sanntids finjusteringsspaker)
   const rawActiveAvatarUrl = generatedHeadshot
     ? generatedHeadshot.imageUrl
-    : uploadedSelfie
-      ? uploadedSelfie
-      : selectedItem.imageUrl;
+    : originalReferenceUrl;
 
-  // Kjør ekte kantbevarende YCbCr hud- og rynkeretusj i nettleseren når slider > 0 %
+  const hasLiveSliderAdjustment =
+    skinRetouchPct > 2 ||
+    underEyePct > 2 ||
+    Math.abs(skinGlowWarmth) > 2 ||
+    eyeClarityPct > 2;
+
   useEffect(() => {
     let cancelled = false;
-    if (skinRetouchPct <= 2) {
+    if (!hasLiveSliderAdjustment) {
       setRetouchedAvatarUrl(null);
       return;
     }
     const timer = setTimeout(() => {
-      applyPortraitSkinRetouch(rawActiveAvatarUrl, skinRetouchPct)
+      applyPortraitSkinRetouch(rawActiveAvatarUrl, {
+        wrinkleSmoothPct: skinRetouchPct,
+        underEyeBrightenPct: underEyePct,
+        skinGlowWarmth,
+        eyeClarityPct,
+      })
         .then((resUrl) => {
           if (!cancelled) setRetouchedAvatarUrl(resUrl);
         })
         .catch(() => {
           if (!cancelled) setRetouchedAvatarUrl(null);
         });
-    }, 60);
+    }, 55);
 
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [rawActiveAvatarUrl, skinRetouchPct]);
+  }, [
+    rawActiveAvatarUrl,
+    hasLiveSliderAdjustment,
+    skinRetouchPct,
+    underEyePct,
+    skinGlowWarmth,
+    eyeClarityPct,
+  ]);
 
-  // VIKTIG: Hvis bruker har lastet opp eget foto, skal SIRKELEN ALLTID vise brukerens eget foto
-  // eller det ferdig genererte LinkedIn-portrettet av brukeren – aldri en fremmed demoperson!
-  const displayAvatarUrl =
-    holdingBefore && uploadedSelfie
-      ? uploadedSelfie
-      : retouchedAvatarUrl || rawActiveAvatarUrl;
+  const workingPortraitUrl = retouchedAvatarUrl || rawActiveAvatarUrl;
+  const displayAvatarUrl = holdingBefore
+    ? originalReferenceUrl
+    : workingPortraitUrl;
 
   const effectiveBannerImage = generatedBanner?.imageUrl || null;
+
+  const resetLiveSliders = () => {
+    setSkinRetouchPct(0);
+    setUnderEyePct(0);
+    setSkinGlowWarmth(0);
+    setEyeClarityPct(0);
+  };
 
   const toggleMicro = (id: string) => {
     setActiveMicroIds((prev) => {
       const nextVal = !prev[id];
-      if (id === 'smooth_wrinkles' && nextVal && skinRetouchPct < 65) {
-        setSkinRetouchPct(72);
-      } else if (id === 'smooth_wrinkles' && !nextVal) {
-        setSkinRetouchPct(0);
+      if (!generatedHeadshot) {
+        if (id === 'smooth_wrinkles') setSkinRetouchPct(nextVal ? 72 : 0);
+        if (id === 'brighten_undereye') setUnderEyePct(nextVal ? 68 : 0);
       }
       return { ...prev, [id]: nextVal };
     });
@@ -308,13 +361,15 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
     onClearError?.();
     const compressed = await compressFileToDataUrl(f);
     setUploadedSelfie(compressed);
-    setGeneratedHeadshot(null);
+    setHeadshotHistory([]);
+    setActiveHistoryIdx(-1);
+    setEditSourceMode('original');
+    resetLiveSliders();
     setZoom(1.06);
     setPanX(0);
     setPanY(0);
   };
 
-  // Sanntids semantisk tolkning av brukerens fritekst + hurtigvalg!
   const liveIntentPreview = useMemo(() => {
     const microText = MICRO_RETOUCHES.filter((m) => activeMicroIds[m.id])
       .map((m) => m.fragment)
@@ -322,25 +377,27 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
     return parseSemanticStudioIntent(microText, extraNote);
   }, [activeMicroIds, extraNote]);
 
-  const buildFinalHeadshotPrompt = (): string => {
-    const rd = liveIntentPreview.retouchDirectives;
+  const buildFinalHeadshotPrompt = (overridePriorityNote?: string): string => {
+    const noteText =
+      overridePriorityNote !== undefined ? overridePriorityNote : extraNote;
+    const microText = MICRO_RETOUCHES.filter((m) => activeMicroIds[m.id])
+      .map((m) => m.fragment)
+      .join(', ');
+    const intent = parseSemanticStudioIntent(microText, noteText);
+    const rd = intent.retouchDirectives;
     const microParts = MICRO_RETOUCHES.filter((m) => activeMicroIds[m.id]).map(
       (m) => m.fragment
     );
 
     if (!uploadedSelfie) {
-      return [extraNote.trim(), activePack.newPromptNo, ...microParts]
+      return [noteText.trim(), activePack.newPromptNo, ...microParts]
         .filter(Boolean)
         .join(', ');
     }
 
-    // Ved redigering av eget foto:
-    // 1. Brukerens egen beskjed står ALLTID FØRST (høyest vekt hos AI-modellen)
-    // 2. Hvis brukeren selv styrer klær eller ber om å beholde klær, dropper vi pakkens klesinstruks!
-    // 3. Hvis brukeren selv styrer bakgrunn eller ber om å beholde bakgrunn, dropper vi pakkens bakgrunnsinstruks!
     const parts: string[] = [];
-    if (extraNote.trim()) {
-      parts.push(extraNote.trim());
+    if (noteText.trim()) {
+      parts.push(noteText.trim());
     }
     parts.push(...microParts);
 
@@ -355,32 +412,52 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
       parts.push(activePack.bgEditNo);
     }
 
-    return parts.filter(Boolean).join(', ');
+    return parts.filter(Boolean).join(', ') || 'gjør bildet optimalt for linkedin';
   };
 
-  const handleGenerateHeadshot = async () => {
+  const runHeadshotGeneration = async (customPriorityNote?: string) => {
     onClearError?.();
-    const finalPrompt = buildFinalHeadshotPrompt();
+    const effectiveNote =
+      customPriorityNote !== undefined ? customPriorityNote : extraNote;
+    const finalPrompt = buildFinalHeadshotPrompt(effectiveNote);
+
+    const sourceDataUrl = uploadedSelfie
+      ? editSourceMode === 'current' && workingPortraitUrl.startsWith('data:')
+        ? workingPortraitUrl
+        : uploadedSelfie
+      : null;
+
     const created = await onGeneratePortrait({
       prompt: finalPrompt,
-      userPriorityInstruction: extraNote.trim() || undefined,
+      userPriorityInstruction: effectiveNote.trim() || undefined,
       genre: 'portrait',
       qualityTier: hasPaidKey ? 'studio_hd' : 'free',
       aspectRatio: '4:5',
       lens: '85mm-f1.4',
       lighting: 'nordic-overcast',
-      specialistModel: uploadedSelfie ? 'flux_kontext_edit' : 'flux_photoreal',
+      specialistModel: sourceDataUrl ? 'flux_kontext_edit' : 'flux_photoreal',
       magicPrompt: true,
       creativity: 3.5,
       batchCount: 1,
-      hasReferenceImage: Boolean(uploadedSelfie),
-      referenceImageDataUrl: uploadedSelfie,
+      hasReferenceImage: Boolean(sourceDataUrl),
+      referenceImageDataUrl: sourceDataUrl,
     });
+
     if (created) {
-      setGeneratedHeadshot(created);
-      // Retusj fra beskjeden er nå bakt direkte inn i bildet fra motoren – nullstill ekstra-spaken til 0% så den ikke dobles!
-      setSkinRetouchPct(0);
+      setHeadshotHistory((prev) => {
+        const next = [...prev, created];
+        setActiveHistoryIdx(next.length - 1);
+        return next;
+      });
+      resetLiveSliders();
     }
+  };
+
+  const handleOneClickOptimalLinkedIn = async () => {
+    const magicPrompt = 'gjør bildet optimalt for linkedin';
+    setExtraNote(magicPrompt);
+    setSelectedPackId('custom_only');
+    await runHeadshotGeneration(magicPrompt);
   };
 
   const handleGenerateBanner = async (presetPrompt: string) => {
@@ -409,9 +486,21 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
     }
   };
 
+  const handleDownloadFullPortrait = () => {
+    const a = document.createElement('a');
+    a.href = workingPortraitUrl;
+    a.download = `linkedin-portrett-full-${Date.now()}.jpg`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  };
+
   const handleExportSquareAvatar = () => {
     const img = new Image();
-    if (!displayAvatarUrl.startsWith('data:') && !displayAvatarUrl.startsWith('/')) {
+    if (
+      !workingPortraitUrl.startsWith('data:') &&
+      !workingPortraitUrl.startsWith('/')
+    ) {
       img.crossOrigin = 'anonymous';
     }
     img.onload = () => {
@@ -423,7 +512,10 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
       ctx.fillStyle = '#11141F';
       ctx.fillRect(0, 0, size, size);
 
-      const coverScale = Math.max(size / img.naturalWidth, size / img.naturalHeight);
+      const coverScale = Math.max(
+        size / img.naturalWidth,
+        size / img.naturalHeight
+      );
       const drawW = img.naturalWidth * coverScale * zoom;
       const drawH = img.naturalHeight * coverScale * zoom;
       const dx = (size - drawW) / 2 + (panX / 100) * size;
@@ -437,7 +529,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
       a.click();
       document.body.removeChild(a);
     };
-    img.src = displayAvatarUrl;
+    img.src = workingPortraitUrl;
   };
 
   const handleExportExactBanner = (srcUrl: string) => {
@@ -452,7 +544,10 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
       c.width = targetW;
       c.height = targetH;
       const ctx = c.getContext('2d')!;
-      const s = Math.max(targetW / img.naturalWidth, targetH / img.naturalHeight);
+      const s = Math.max(
+        targetW / img.naturalWidth,
+        targetH / img.naturalHeight
+      );
       const dw = img.naturalWidth * s;
       const dh = img.naturalHeight * s;
       ctx.drawImage(img, (targetW - dw) / 2, (targetH - dh) / 2, dw, dh);
@@ -467,568 +562,876 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 lg:px-8 py-6 grid grid-cols-1 lg:grid-cols-[420px_minmax(0,1fr)] gap-6">
-      {/* VENSTRE: Opplasting, Bransjestil & Mikro-justeringer */}
-      <div className="space-y-5">
-        <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-white flex items-center gap-1.5">
-              <UserCheck className="w-4 h-4 text-indigo-400" />
-              1. Ditt Kildebilde (Ansiktsbevarende AI)
-            </span>
-            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300">
-              Beholder ansiktet
-            </span>
+    <div className="max-w-7xl mx-auto px-4 lg:px-8 py-5 space-y-5">
+      {/* TOPPBAR: Visningsvelger (Side-ved-Side Original vs Arbeidsbilde) + Nøkkel-Guide */}
+      <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-xs font-semibold text-zinc-300 mr-1.5">
+            Arbeidsmodus:
+          </span>
+          {(
+            [
+              {
+                id: 'both',
+                label: 'Side-ved-Side + Profilkort',
+                icon: LayoutGrid,
+              },
+              {
+                id: 'side_by_side',
+                label: 'Kun Stor Side-ved-Side (Original ↔ Nytt)',
+                icon: Columns2,
+              },
+              {
+                id: 'linkedin_card',
+                label: 'Kun LinkedIn-Profilkort',
+                icon: UserCheck,
+              },
+            ] as Array<{
+              id: WorkspaceLayoutMode;
+              label: string;
+              icon: React.FC<{ className?: string }>;
+            }>
+          ).map((m) => {
+            const Icon = m.icon;
+            const active = layoutMode === m.id;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => setLayoutMode(m.id)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-medium border flex items-center gap-1.5 transition ${
+                  active
+                    ? 'bg-indigo-600 border-indigo-400 text-white shadow'
+                    : 'bg-[#080A11] border-white/[0.08] text-zinc-300 hover:text-white'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{m.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setKeyGuideOpen(true)}
+          className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold border flex items-center gap-1.5 transition ${
+            hasAnyUserKey
+              ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200 hover:bg-emerald-500/25'
+              : 'bg-amber-500/15 border-amber-400/40 text-amber-200 hover:bg-amber-500/25'
+          }`}
+        >
+          <KeyRound className="w-3.5 h-3.5" />
+          <span>
+            {hasPaidKey
+              ? '✓ Pro-nøkkel aktiv (Nøkkel-guide)'
+              : hasAnyUserKey
+                ? '✓ HF-Token aktiv (Nøkkel-guide)'
+                : 'Slik lager og legger du inn nøkler →'}
+          </span>
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-[410px_minmax(0,1fr)] gap-6 items-start">
+        {/* VENSTRE KOLONNE: Opplasting, 1-klikks Optimalisering, Instrukser & Stil */}
+        <div className="space-y-4">
+          {/* 1. Kildebilde + 1-klikks «Gjør bildet optimalt for LinkedIn» */}
+          <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-white flex items-center gap-1.5">
+                <UserCheck className="w-4 h-4 text-indigo-400" />
+                1. Ditt Originalbilde (Alltid synlig til venstre)
+              </span>
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300">
+                Låser identitet
+              </span>
+            </div>
+
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              onChange={handleUploadSelfie}
+              className="hidden"
+            />
+
+            {uploadedSelfie ? (
+              <div className="space-y-2.5">
+                <div className="flex items-center gap-3 p-2.5 rounded-xl bg-indigo-500/10 border border-indigo-400/35">
+                  <img
+                    src={uploadedSelfie}
+                    alt="Din opplastede selfie"
+                    className="w-14 h-14 rounded-xl object-cover border border-white/15 shrink-0"
+                  />
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <p className="text-xs font-semibold text-white">
+                      Originalfoto er låst som referanse!
+                    </p>
+                    <div className="flex items-center gap-2 text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => fileRef.current?.click()}
+                        className="text-indigo-300 hover:text-white underline"
+                      >
+                        Bytt foto
+                      </button>
+                      <span className="text-zinc-600">·</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUploadedSelfie(null);
+                          setHeadshotHistory([]);
+                          setActiveHistoryIdx(-1);
+                          resetLiveSliders();
+                        }}
+                        className="text-zinc-400 hover:text-white"
+                      >
+                        Fjern
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 1-klikks hurtigknapp inspirert av «gjør bildet optimalt for linkedin» */}
+                <button
+                  type="button"
+                  disabled={isGenerating}
+                  onClick={handleOneClickOptimalLinkedIn}
+                  className="w-full py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-50 text-white text-xs font-semibold flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span>✨ 1-Klikk: «Gjør bildet optimalt for LinkedIn»</span>
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                className="w-full p-4 rounded-xl border border-dashed border-indigo-400/45 bg-indigo-500/10 hover:bg-indigo-500/15 text-left flex items-center gap-3 transition"
+              >
+                <div className="w-10 h-10 rounded-xl bg-indigo-500/20 flex items-center justify-center shrink-0">
+                  <Upload className="w-5 h-5 text-indigo-300" />
+                </div>
+                <div>
+                  <span className="text-xs font-semibold text-white block">
+                    Last opp bilde av deg selv for å starte
+                  </span>
+                  <span className="text-[11px] text-zinc-400 block mt-0.5">
+                    Originalen vises hele tiden side-ved-side mens du jobber med portrettet!
+                  </span>
+                </div>
+              </button>
+            )}
           </div>
 
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            onChange={handleUploadSelfie}
-            className="hidden"
-          />
+          {/* 2. Dine Instrukser & Hurtigvalg (1. PRIORITET!) */}
+          <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-white flex items-center gap-1.5">
+                <Wand2 className="w-4 h-4 text-indigo-400" />
+                2. Din beskjed til bildet (1. prioritet)
+              </span>
+              {headshotHistory.length > 0 && uploadedSelfie && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setEditSourceMode((m) =>
+                      m === 'original' ? 'current' : 'original'
+                    )
+                  }
+                  className="text-[10px] font-mono px-2 py-0.5 rounded bg-indigo-500/15 border border-indigo-400/30 text-indigo-200"
+                  title="Velg om neste AI-generering skal starte fra Originalen eller bygge videre på aktivt utkast"
+                >
+                  Kilde: {editSourceMode === 'current' ? 'Aktivt utkast' : 'Original'}
+                </button>
+              )}
+            </div>
 
-          {uploadedSelfie ? (
-            <div className="flex items-center gap-3 p-2.5 rounded-xl bg-indigo-500/10 border border-indigo-400/35">
-              <img
-                src={uploadedSelfie}
-                alt="Din opplastede selfie"
-                className="w-16 h-16 rounded-xl object-cover border border-white/15 shrink-0"
-              />
-              <div className="min-w-0 flex-1 space-y-1">
-                <p className="text-xs font-semibold text-white">
-                  Eget foto er aktivt!
-                </p>
-                <p className="text-[11px] text-indigo-200/85 leading-snug">
-                  Ansiktet ditt beholdes mens lys, bakgrunn og stil tilpasses valgt bransje.
-                </p>
-                <div className="flex items-center gap-2 pt-0.5">
+            <textarea
+              rows={2}
+              value={extraNote}
+              onChange={(e) => setExtraNote(e.target.value)}
+              placeholder="Skriv på vanlig norsk – f.eks. «gjør bildet optimalt for linkedin», «kan du fjerne en større del av rynkene», «uten slips»..."
+              className="w-full bg-[#090B11] border border-white/[0.08] focus:border-indigo-400/60 focus:outline-none rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 resize-none"
+            />
+
+            <div className="flex flex-wrap gap-1.5">
+              {MICRO_RETOUCHES.map((m) => {
+                const active = Boolean(activeMicroIds[m.id]);
+                return (
                   <button
-                    onClick={() => fileRef.current?.click()}
-                    className="text-[11px] text-indigo-300 hover:text-white underline"
+                    key={m.id}
+                    type="button"
+                    onClick={() => toggleMicro(m.id)}
+                    className={`text-[11px] px-2.5 py-1 rounded-lg border transition flex items-center gap-1 ${
+                      active
+                        ? 'bg-indigo-500/25 border-indigo-400 text-white'
+                        : 'bg-[#090B11] border-white/[0.07] text-zinc-400 hover:text-zinc-200'
+                    }`}
                   >
-                    Bytt foto
+                    <span>{active ? '✓' : '+'}</span>
+                    <span>{m.label}</span>
                   </button>
-                  <span className="text-zinc-600">·</span>
+                );
+              })}
+            </div>
+
+            {/* Sanntids bekreftelse som viser NØYAKTIG hvordan appen forstår beskjeden din! */}
+            {(extraNote.trim().length > 0 ||
+              Object.values(activeMicroIds).some(Boolean)) && (
+              <div className="rounded-xl bg-indigo-500/[0.08] border border-indigo-400/25 px-3 py-2 space-y-1.5">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-semibold text-indigo-200">
+                    Slik tolker AI beskjeden din:
+                  </span>
+                  {(liveIntentPreview.retouchDirectives.keepOriginalClothes ||
+                    liveIntentPreview.retouchDirectives.customClothesNo) && (
+                    <span className="text-[10px] text-emerald-300 font-mono">
+                      Beholder/bruker dine klær
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {liveIntentPreview.detectedActionsNo.map((act) => (
+                    <span
+                      key={act}
+                      className="text-[10px] px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/30 text-emerald-200"
+                    >
+                      ✓ {act}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => runHeadshotGeneration()}
+              disabled={isGenerating}
+              className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-400 hover:to-violet-500 disabled:opacity-50 text-white text-xs font-semibold flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/25 transition"
+            >
+              {isGenerating ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>{progressMessage || 'Oppgraderer portrettet ditt...'}</span>
+                </>
+              ) : (
+                <>
+                  <Sparkles className="w-4 h-4" />
+                  <span>
+                    {uploadedSelfie
+                      ? headshotHistory.length > 0
+                        ? `Lag nytt utkast (#${headshotHistory.length + 1}) med denne beskjeden`
+                        : 'Utfør på mitt bilde'
+                      : 'Generer LinkedIn-portrett'}
+                  </span>
+                </>
+              )}
+            </button>
+          </div>
+
+          {/* 3. Valgfri Bransje- & Klespakke */}
+          <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-4 space-y-2.5">
+            <span className="text-xs font-semibold text-white flex items-center gap-1.5">
+              <Briefcase className="w-4 h-4 text-indigo-400" />
+              3. Bransjestil & Antrekk (valgfritt)
+            </span>
+            <div className="space-y-1.5 max-h-[300px] overflow-y-auto pr-1">
+              {INDUSTRY_PACKS.map((p) => {
+                const active = p.id === selectedPackId;
+                return (
                   <button
-                    onClick={() => {
-                      setUploadedSelfie(null);
-                      setGeneratedHeadshot(null);
-                    }}
-                    className="text-[11px] text-zinc-400 hover:text-white"
+                    key={p.id}
+                    type="button"
+                    onClick={() => setSelectedPackId(p.id)}
+                    className={`w-full p-2.5 rounded-xl text-left border transition ${
+                      active
+                        ? 'bg-indigo-500/20 border-indigo-400 text-white'
+                        : 'bg-[#090B11] border-white/[0.06] text-zinc-300 hover:border-white/15'
+                    }`}
                   >
-                    Fjern (lag fiktivt portrett)
+                    <div className="flex items-center justify-between text-xs font-semibold">
+                      <span>{p.label}</span>
+                      {active && <Check className="w-3.5 h-3.5 text-indigo-300" />}
+                    </div>
+                    <p className="text-[11px] text-zinc-400 mt-0.5 leading-snug">
+                      {p.subtitle}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* HØYRE KOLONNE: Side-ved-Side Arbeidsbenk (Original ↔ Arbeidsbilde) + Sanntids Retusj + LinkedIn-kort */}
+        <div className="space-y-4">
+          {/* Feilmelding */}
+          {generationError && (
+            <div className="rounded-xl bg-rose-950/85 border border-rose-500/45 px-4 py-3 flex items-start justify-between gap-3 text-xs text-rose-200">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-semibold text-white block">
+                    Kunne ikke fullføre genereringen:
+                  </span>
+                  <span>{generationError}</span>
+                </div>
+              </div>
+              {onClearError && (
+                <button
+                  type="button"
+                  onClick={onClearError}
+                  className="text-rose-300 hover:text-white p-1"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Statuskort etter generering */}
+          {generatedHeadshot && !isGenerating && (
+            <div className="rounded-xl bg-emerald-500/15 border border-emerald-400/35 px-4 py-2.5 text-xs text-emerald-200 space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 font-medium">
+                  <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>
+                    Utkast #{activeHistoryIdx + 1} er klar! (
+                    {lastEngineNotice || generatedHeadshot.providerUsed})
+                  </span>
+                </span>
+                <div className="flex items-center gap-2">
+                  {!hasPaidKey && (
+                    <button
+                      type="button"
+                      onClick={() => setKeyGuideOpen(true)}
+                      className="px-2.5 py-1 rounded-lg bg-indigo-500/25 hover:bg-indigo-500/35 text-indigo-100 text-[11px] font-semibold flex items-center gap-1"
+                    >
+                      <KeyRound className="w-3 h-3" />
+                      <span>Få Pro-kvalitet (~42 øre)</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setFullPreviewOpen(true)}
+                    className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-white text-[11px] font-semibold flex items-center gap-1"
+                  >
+                    <Maximize2 className="w-3 h-3" />
+                    <span>Fullskjerm</span>
                   </button>
                 </div>
               </div>
-            </div>
-          ) : (
-            <button
-              onClick={() => fileRef.current?.click()}
-              className="w-full p-4 rounded-xl border border-dashed border-indigo-400/45 bg-indigo-500/10 hover:bg-indigo-500/15 text-left flex items-center gap-3 transition"
-            >
-              <div className="w-10 h-10 rounded-xl bg-indigo-500/20 flex items-center justify-center shrink-0">
-                <Upload className="w-5 h-5 text-indigo-300" />
-              </div>
-              <div>
-                <span className="text-xs font-semibold text-white block">
-                  Last opp selfie / portrettfoto av deg selv
-                </span>
-                <span className="text-[11px] text-zinc-400 block mt-0.5">
-                  Tips: Vanlig dagslys ved et vindu uten solbriller gir aller best resultat!
-                </span>
-              </div>
-            </button>
-          )}
-        </div>
-
-        {/* 2. Bransjepakke */}
-        <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-4 space-y-3">
-          <span className="text-xs font-semibold text-white flex items-center gap-1.5">
-            <Briefcase className="w-4 h-4 text-indigo-400" />
-            2. Velg Bransje & Uttrykk
-          </span>
-
-          <div className="grid grid-cols-1 gap-2">
-            {INDUSTRY_PACKS.map((pack) => {
-              const active = pack.id === selectedPackId;
-              return (
-                <button
-                  key={pack.id}
-                  onClick={() => setSelectedPackId(pack.id)}
-                  className={`p-2.5 rounded-xl border text-left transition ${
-                    active
-                      ? 'bg-indigo-500/20 border-indigo-400/50 text-white'
-                      : 'bg-[#090B11] border-white/[0.06] text-zinc-300 hover:border-white/15'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold">{pack.label}</span>
-                    {active && <Check className="w-3.5 h-3.5 text-indigo-300" />}
-                  </div>
-                  <p className="text-[11px] text-zinc-400 mt-0.5">
-                    {pack.subtitle}
-                  </p>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* 3. Mikro-justeringer */}
-        <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-4 space-y-3">
-          <span className="text-xs font-semibold text-white flex items-center gap-1.5">
-            <Wand2 className="w-4 h-4 text-indigo-400" />
-            3. Finjusteringer (valgfritt)
-          </span>
-
-          <div className="flex flex-wrap gap-1.5">
-            {MICRO_RETOUCHES.map((m) => {
-              const active = Boolean(activeMicroIds[m.id]);
-              return (
-                <button
-                  key={m.id}
-                  onClick={() => toggleMicro(m.id)}
-                  className={`text-[11px] px-2.5 py-1 rounded-lg border transition flex items-center gap-1 ${
-                    active
-                      ? 'bg-indigo-500/25 border-indigo-400 text-white'
-                      : 'bg-[#090B11] border-white/[0.07] text-zinc-400 hover:text-zinc-200'
-                  }`}
-                >
-                  <span>{active ? '✓' : '+'}</span>
-                  <span>{m.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <textarea
-            rows={2}
-            value={extraNote}
-            onChange={(e) => setExtraNote(e.target.value)}
-            placeholder="Skriv akkurat hva du ønsker på vanlig norsk – f.eks. «kan du fjerne en større del av rynkene», «behold klærne mine», «uten slips» eller «lysne under øynene»..."
-            className="w-full bg-[#090B11] border border-white/[0.08] focus:border-indigo-400/60 focus:outline-none rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 resize-none"
-          />
-
-          {/* Sanntids bekreftelse som viser NØYAKTIG hvordan appen forstår beskjeden din! */}
-          {(extraNote.trim().length > 0 ||
-            Object.values(activeMicroIds).some(Boolean)) && (
-            <div className="rounded-xl bg-indigo-500/[0.08] border border-indigo-400/25 px-3 py-2 space-y-1.5">
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="font-semibold text-indigo-200">
-                  Slik tolker AI beskjeden din (1. prioritet):
-                </span>
-                {(liveIntentPreview.retouchDirectives.keepOriginalClothes ||
-                  liveIntentPreview.retouchDirectives.customClothesNo) && (
-                  <span className="text-[10px] text-emerald-300 font-mono">
-                    Overstyrer stilpakkens klær
+              {generatedHeadshot.graphTrace?.parsedIntent && (
+                <div className="text-[11px] text-emerald-100/90 bg-black/20 rounded-lg px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    <strong>Utført instruks:</strong>{' '}
+                    {
+                      generatedHeadshot.graphTrace.parsedIntent
+                        .understoodSummaryNo
+                    }
                   </span>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {liveIntentPreview.detectedActionsNo.map((act) => (
-                  <span
-                    key={act}
-                    className="text-[10px] px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/30 text-emerald-200"
-                  >
-                    ✓ {act}
+                  <span className="text-[10px] font-mono text-emerald-300/80">
+                    {generatedHeadshot.graphTrace.parsedIntent.interpreterEngine}
                   </span>
-                ))}
-              </div>
+                </div>
+              )}
             </div>
           )}
 
-          <button
-            onClick={handleGenerateHeadshot}
-            disabled={isGenerating}
-            className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-400 hover:to-violet-500 disabled:opacity-50 text-white text-xs font-semibold flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/25 transition"
-          >
-            {isGenerating ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>{progressMessage || 'Skaper LinkedIn-portrett...'}</span>
-              </>
-            ) : (
-              <>
-                <Sparkles className="w-4 h-4" />
-                <span>
-                  {uploadedSelfie
-                    ? generatedHeadshot
-                      ? 'Generer ny LinkedIn-variant av mitt foto'
-                      : 'Lag LinkedIn-portrett av mitt foto'
-                    : 'Generer LinkedIn-portrett'}
-                </span>
-              </>
-            )}
-          </button>
-        </div>
-      </div>
-
-      {/* HØYRE: Statusmeldinger + Live LinkedIn-Profilsimulator + Sirkel-utsnitt + Toppbanner */}
-      <div className="space-y-4">
-        {/* Tydelig feilmelding hvis noe gikk galt */}
-        {generationError && (
-          <div className="rounded-xl bg-rose-950/85 border border-rose-500/45 px-4 py-3 flex items-start justify-between gap-3 text-xs text-rose-200">
-            <div className="flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-              <div>
-                <span className="font-semibold text-white block">
-                  Kunne ikke fullføre genereringen:
-                </span>
-                <span>{generationError}</span>
-              </div>
-            </div>
-            {onClearError && (
-              <button
-                onClick={onClearError}
-                className="text-rose-300 hover:text-white p-1"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
-          </div>
-        )}
-
-        {/* Tydelig statusindikator for om sirkelen viser ubehandlet råfoto eller ferdig AI-portrett */}
-        {uploadedSelfie && !generatedHeadshot && !isGenerating && (
-          <div className="rounded-xl bg-amber-500/10 border border-amber-400/30 px-4 py-2.5 text-xs text-amber-200 flex items-center justify-between gap-3">
-            <span>
-              <strong>Forhåndsvisning av ditt opplastede råfoto:</strong> Velg bransjestil til venstre og trykk den lilla knappen <strong>«Lag LinkedIn-portrett av mitt foto»</strong> for å oppgradere lys, bakgrunn og antrekk!
-            </span>
-          </div>
-        )}
-
-        {generatedHeadshot && !isGenerating && (
-          <div className="rounded-xl bg-emerald-500/15 border border-emerald-400/35 px-4 py-2.5 text-xs text-emerald-200 space-y-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 font-medium">
-                <Check className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>
-                  Nytt LinkedIn-portrett er ferdig! (
-                  {lastEngineNotice || generatedHeadshot.providerUsed})
-                </span>
-              </span>
-              <button
-                onClick={() => setFullPreviewOpen(true)}
-                className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-white text-[11px] font-semibold flex items-center gap-1"
-              >
-                <Maximize2 className="w-3 h-3" />
-                <span>Se Før / Etter i full størrelse</span>
-              </button>
-            </div>
-            {generatedHeadshot.graphTrace?.parsedIntent && (
-              <div className="text-[11px] text-emerald-100/90 bg-black/20 rounded-lg px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2">
-                <span>
-                  <strong>Utført instruks:</strong>{' '}
-                  {generatedHeadshot.graphTrace.parsedIntent.understoodSummaryNo}
-                </span>
-                <span className="text-[10px] font-mono text-emerald-300/80">
-                  {generatedHeadshot.graphTrace.parsedIntent.interpreterEngine}
-                </span>
-              </div>
-            )}
-            {(generatedHeadshot.providerUsed.includes('BiRefNet') ||
-              (lastEngineNotice && lastEngineNotice.includes('BiRefNet'))) && (
-              <p className="text-[11px] text-emerald-100/80 leading-relaxed">
-                Tips: Gratis GPU-kø for ansiktsredigering var opptatt, så vi brukte <strong>BiRefNet + automatisk hudretusj</strong> (bevarer ditt ekte foto 100 %). Dra gjerne ekstra i <strong>«Sanntids Hud-retusj & Rynkedemping»</strong> under kortet – eller legg inn <code className="text-white">HF_TOKEN</code> (gratis) / <code className="text-white">FAL_KEY</code> (~42 øre) under Økonomi for full AI-endring av smil og antrekk.
-              </p>
-            )}
-          </div>
-        )}
-
-        {/* Ekte LinkedIn-kort forhåndsvisning */}
-        <div className="relative rounded-2xl overflow-hidden bg-[#0E111A] border border-white/[0.09] shadow-2xl">
-          {/* Live fremdriftsoverlay rett oppå LinkedIn-kortet mens AI jobber */}
-          {isGenerating && (
-            <div className="absolute inset-0 z-30 bg-[#070910]/80 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
-              <div className="w-12 h-12 rounded-2xl bg-indigo-500/20 border border-indigo-400/40 flex items-center justify-center mb-3">
-                <Loader2 className="w-6 h-6 text-indigo-400 animate-spin" />
-              </div>
-              <p className="text-sm font-semibold text-white">
-                {progressMessage || 'Oppgraderer portrettet ditt...'}
-              </p>
-              <p className="text-xs text-zinc-400 mt-1 max-w-md">
-                Beholder ansiktet ditt og tilpasser portrettlys og studiobakgrunn (tar vanligvis 6–20 sekunder).
-              </p>
-            </div>
-          )}
-
-          {/* Toppbanner (4:1 forhold, 1584x396) */}
-          <div className="relative aspect-[4/1] w-full bg-gradient-to-r from-[#0F172A] via-[#1E293B] to-[#312E81] overflow-hidden">
-            {effectiveBannerImage && (
-              <img
-                src={effectiveBannerImage}
-                alt="LinkedIn Toppbanner"
-                className="w-full h-full object-cover"
-              />
-            )}
-            <div className="absolute top-2.5 right-3 flex items-center gap-1.5">
-              <span className="px-2 py-0.5 rounded bg-black/60 backdrop-blur text-[10px] font-mono text-zinc-200 border border-white/10">
-                LinkedIn Live-sjekk (1584×396 + Sirkel)
-              </span>
-            </div>
-          </div>
-
-          {/* Profilhode med overlappende sirkel */}
-          <div className="px-6 pb-6 relative">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-14 sm:-mt-16 mb-3">
-              {/* Den runde LinkedIn-rammen */}
-              <div
-                onClick={() => setFullPreviewOpen(true)}
-                title="Klikk for å se hele portrettet i stor visning"
-                className="relative w-32 h-32 sm:w-36 sm:h-36 rounded-full border-4 border-[#0E111A] bg-[#141824] overflow-hidden shadow-xl shrink-0 cursor-pointer group"
-              >
-                <img
-                  src={displayAvatarUrl}
-                  alt="Profilbilde i sirkel"
-                  style={{
-                    transform: `translate(${panX}%, ${panY}%) scale(${zoom})`,
-                    transformOrigin: 'center center',
-                  }}
-                  className="w-full h-full object-cover"
-                />
-
-                {/* Valgfri øyehøyde-guide */}
-                {showEyeGuide && (
-                  <div className="absolute inset-0 pointer-events-none">
-                    <div
-                      className="absolute left-0 right-0 border-t border-dashed border-emerald-400/75"
-                      style={{ top: '38%' }}
-                    />
-                    <span
-                      className="absolute right-2 text-[8px] font-mono bg-black/70 text-emerald-300 px-1 rounded"
-                      style={{ top: '28%' }}
+          {/* === SIDE-VED-SIDE ARBEIDSBENK: ORIGINAL (ALLTID SYNLIG) ↔ AKTIVT BILDE === */}
+          {(layoutMode === 'both' || layoutMode === 'side_by_side') && (
+            <div className="rounded-2xl bg-[#0D101A] border border-white/[0.09] p-4 space-y-4 shadow-2xl">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* VENSTRE KORT: ORIGINAL (Låst referanse – endres ALDRI) */}
+                <div className="rounded-xl bg-[#080A11] border border-white/[0.08] overflow-hidden flex flex-col">
+                  <div className="px-3.5 py-2.5 border-b border-white/[0.07] flex items-center justify-between text-xs">
+                    <span className="font-semibold text-zinc-200 flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-zinc-400" />
+                      Original (Urørt referanse)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => fileRef.current?.click()}
+                      className="text-[11px] text-indigo-300 hover:text-white"
                     >
-                      Øyelinje
+                      {uploadedSelfie ? 'Bytt original' : 'Last opp foto'}
+                    </button>
+                  </div>
+                  <div
+                    className={`relative w-full bg-[#06080E] flex items-center justify-center p-2 ${
+                      layoutMode === 'side_by_side'
+                        ? 'h-[470px]'
+                        : 'h-[350px]'
+                    }`}
+                  >
+                    <img
+                      src={originalReferenceUrl}
+                      alt="Originalbilde"
+                      className="max-h-full max-w-full object-contain rounded-lg"
+                    />
+                  </div>
+                </div>
+
+                {/* HØYRE KORT: DITT ARBEIDSBILDE (Oppdateres live med AI & retusjspaker!) */}
+                <div className="rounded-xl bg-[#080A11] border border-indigo-400/35 overflow-hidden flex flex-col">
+                  <div className="px-3.5 py-2.5 border-b border-white/[0.07] flex items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-white flex items-center gap-1.5 truncate">
+                      <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                      {generatedHeadshot
+                        ? `Arbeidsbilde · Utkast #${activeHistoryIdx + 1}`
+                        : hasLiveSliderAdjustment
+                          ? 'Arbeidsbilde (Sanntids retusj)'
+                          : 'Arbeidsbilde (Klar for endring)'}
+                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setFullPreviewOpen(true)}
+                        className="p-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-zinc-300 hover:text-white"
+                        title="Forstørr sammenligning"
+                      >
+                        <Maximize2 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleDownloadFullPortrait}
+                        className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-semibold flex items-center gap-1"
+                        title="Last ned portrettet i full oppløsning"
+                      >
+                        <Download className="w-3 h-3" />
+                        <span>Last ned</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div
+                    className={`relative w-full bg-[#06080E] flex items-center justify-center p-2 ${
+                      layoutMode === 'side_by_side'
+                        ? 'h-[470px]'
+                        : 'h-[350px]'
+                    }`}
+                  >
+                    {isGenerating && (
+                      <div className="absolute inset-0 z-20 bg-[#070910]/80 backdrop-blur-sm flex flex-col items-center justify-center p-5 text-center">
+                        <Loader2 className="w-7 h-7 text-indigo-400 animate-spin mb-2.5" />
+                        <p className="text-xs font-semibold text-white">
+                          {progressMessage || 'Jobber med portrettet ditt...'}
+                        </p>
+                        <p className="text-[11px] text-zinc-400 mt-1">
+                          Originalbildet til venstre forblir helt urørt så du enkelt kan sammenligne!
+                        </p>
+                      </div>
+                    )}
+                    <img
+                      src={workingPortraitUrl}
+                      alt="Aktivt arbeidsbilde"
+                      className="max-h-full max-w-full object-contain rounded-lg"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Versjons-velger hvis brukeren har generert ett eller flere utkast */}
+              {headshotHistory.length > 0 && (
+                <div className="pt-2 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] text-zinc-400 flex items-center gap-1 mr-1">
+                      <Layers className="w-3.5 h-3.5 text-indigo-400" />
+                      Dine utkast:
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setActiveHistoryIdx(-1)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] border transition ${
+                        activeHistoryIdx === -1
+                          ? 'bg-zinc-700 border-zinc-400 text-white'
+                          : 'bg-[#080A11] border-white/10 text-zinc-400 hover:text-white'
+                      }`}
+                    >
+                      Kun Original + Spaker
+                    </button>
+                    {headshotHistory.map((h, idx) => (
+                      <button
+                        key={h.id}
+                        type="button"
+                        onClick={() => setActiveHistoryIdx(idx)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] border transition ${
+                          activeHistoryIdx === idx
+                            ? 'bg-indigo-600 border-indigo-400 text-white font-semibold'
+                            : 'bg-[#080A11] border-white/10 text-zinc-300 hover:text-white'
+                        }`}
+                      >
+                        Utkast #{idx + 1}
+                      </button>
+                    ))}
+                  </div>
+                  <span className="text-[10px] text-zinc-500">
+                    Klikk mellom utkastene dine – originalen til venstre blir alltid stående!
+                  </span>
+                </div>
+              )}
+
+              {/* 4 Sanntids Studio-Retusjspaker rett under Side-ved-Side-bildene */}
+              <div className="p-3.5 rounded-xl bg-indigo-500/[0.06] border border-indigo-400/20 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-white flex items-center gap-1.5">
+                    <Wand2 className="w-3.5 h-3.5 text-indigo-300" />
+                    Sanntids Finjustering av Hud & Blikk (ser effekten direkte mot originalen!)
+                  </span>
+                  <div className="flex items-center gap-2 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSkinRetouchPct(58);
+                        setUnderEyePct(50);
+                        setSkinGlowWarmth(18);
+                        setEyeClarityPct(50);
+                      }}
+                      className="text-emerald-300 hover:underline"
+                    >
+                      Naturlig LinkedIn-glød
+                    </button>
+                    <span className="text-zinc-600">·</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSkinRetouchPct(85);
+                        setUnderEyePct(75);
+                        setSkinGlowWarmth(16);
+                        setEyeClarityPct(60);
+                      }}
+                      className="text-indigo-300 hover:underline"
+                    >
+                      Sterk rynkedemping
+                    </button>
+                    {hasLiveSliderAdjustment && (
+                      <>
+                        <span className="text-zinc-600">·</span>
+                        <button
+                          type="button"
+                          onClick={resetLiveSliders}
+                          className="text-zinc-400 hover:text-white flex items-center gap-1"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          <span>Nullstill</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                  <div>
+                    <div className="flex justify-between mb-1 text-[11px] text-zinc-300">
+                      <span>Rynkedemping</span>
+                      <span className="font-mono text-indigo-200">
+                        {skinRetouchPct}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={2}
+                      value={skinRetouchPct}
+                      onChange={(e) => setSkinRetouchPct(Number(e.target.value))}
+                      className="w-full studio-slider"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between mb-1 text-[11px] text-zinc-300">
+                      <span>Lysne under øyne</span>
+                      <span className="font-mono text-indigo-200">
+                        {underEyePct}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={2}
+                      value={underEyePct}
+                      onChange={(e) => setUnderEyePct(Number(e.target.value))}
+                      className="w-full studio-slider"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between mb-1 text-[11px] text-zinc-300">
+                      <span>Hudglød / Rødhet</span>
+                      <span className="font-mono text-indigo-200">
+                        {skinGlowWarmth > 0
+                          ? `+${skinGlowWarmth}`
+                          : skinGlowWarmth}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={-35}
+                      max={45}
+                      step={2}
+                      value={skinGlowWarmth}
+                      onChange={(e) => setSkinGlowWarmth(Number(e.target.value))}
+                      className="w-full studio-slider"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between mb-1 text-[11px] text-zinc-300">
+                      <span>Øyeskarphet</span>
+                      <span className="font-mono text-indigo-200">
+                        {eyeClarityPct}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={2}
+                      value={eyeClarityPct}
+                      onChange={(e) => setEyeClarityPct(Number(e.target.value))}
+                      className="w-full studio-slider"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* === LINKEDIN PROFILKORT & SIRKEL-UTSNITT === */}
+          {(layoutMode === 'both' || layoutMode === 'linkedin_card') && (
+            <>
+              <div className="relative rounded-2xl overflow-hidden bg-[#0E111A] border border-white/[0.09] shadow-2xl">
+                {isGenerating && layoutMode === 'linkedin_card' && (
+                  <div className="absolute inset-0 z-30 bg-[#070910]/80 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+                    <Loader2 className="w-7 h-7 text-indigo-400 animate-spin mb-2" />
+                    <p className="text-sm font-semibold text-white">
+                      {progressMessage || 'Oppgraderer portrettet ditt...'}
+                    </p>
+                  </div>
+                )}
+
+                {/* Toppbanner (4:1 forhold, 1584x396) */}
+                <div className="relative aspect-[4/1] w-full bg-gradient-to-r from-[#0F172A] via-[#1E293B] to-[#312E81] overflow-hidden">
+                  {effectiveBannerImage && (
+                    <img
+                      src={effectiveBannerImage}
+                      alt="LinkedIn Toppbanner"
+                      className="w-full h-full object-cover"
+                    />
+                  )}
+                  <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+                    <span className="px-2 py-0.5 rounded bg-black/60 backdrop-blur text-[10px] font-mono text-zinc-300">
+                      LinkedIn-simulering · 800×800 sirkel
                     </span>
                   </div>
-                )}
+                </div>
 
-                {holdingBefore && (
-                  <span className="absolute bottom-2 inset-x-0 mx-auto w-fit px-2 py-0.5 rounded bg-black/80 text-[9px] font-mono text-amber-300">
-                    FØR
+                {/* Profilhode + Sirkelavatar */}
+                <div className="px-6 pb-6">
+                  <div className="relative flex flex-wrap items-end justify-between gap-4 -mt-14 sm:-mt-16 mb-3">
+                    <div className="relative w-28 h-28 sm:w-36 sm:h-36 rounded-full border-4 border-[#0E111A] bg-[#141826] overflow-hidden shadow-xl">
+                      <img
+                        src={displayAvatarUrl}
+                        alt="LinkedIn Profilbilde"
+                        style={{
+                          transform: `translate(${panX}%, ${panY}%) scale(${zoom})`,
+                          transformOrigin: 'center center',
+                        }}
+                        className="w-full h-full object-cover select-none pointer-events-none"
+                      />
+                      {showEyeGuide && (
+                        <div
+                          style={{ top: '38%' }}
+                          className="absolute inset-x-0 border-t border-dashed border-emerald-400/75 pointer-events-none"
+                        />
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onMouseDown={() => setHoldingBefore(true)}
+                        onMouseUp={() => setHoldingBefore(false)}
+                        onMouseLeave={() => setHoldingBefore(false)}
+                        onTouchStart={() => setHoldingBefore(true)}
+                        onTouchEnd={() => setHoldingBefore(false)}
+                        className="px-3 py-1.5 rounded-lg bg-[#161A28] hover:bg-white/10 border border-white/10 text-xs text-zinc-200 flex items-center gap-1.5 select-none"
+                      >
+                        <Columns2 className="w-3.5 h-3.5 text-amber-300" />
+                        <span>Hold for Original</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setShowEyeGuide((v) => !v)}
+                        className={`px-2.5 py-1.5 rounded-lg text-xs border flex items-center gap-1.5 ${
+                          showEyeGuide
+                            ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200'
+                            : 'bg-[#161A28] border-white/10 text-zinc-400'
+                        }`}
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>Øyelinje</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleExportSquareAvatar}
+                        className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Last ned Sirkel-utsnitt (800×800)</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <input
+                      type="text"
+                      value={previewName}
+                      onChange={(e) => setPreviewName(e.target.value)}
+                      className="bg-transparent text-lg font-bold text-white focus:outline-none focus:border-b border-indigo-400 w-full max-w-md"
+                    />
+                    <input
+                      type="text"
+                      value={previewHeadline}
+                      onChange={(e) => setPreviewHeadline(e.target.value)}
+                      className="bg-transparent text-xs text-zinc-300 focus:outline-none focus:border-b border-indigo-400 w-full"
+                    />
+                    <p className="text-[11px] text-zinc-500">
+                      Norge · 500+ forbindelser · Klikk på navn/tittel over for å teste mot din egen profiltekst
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Sirkel-utsnitt & Zoom-kontroller */}
+              <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-white flex items-center gap-1.5">
+                    <Camera className="w-4 h-4 text-indigo-400" />
+                    Finjuster utsnitt i LinkedIn-sirkelen
                   </span>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                {uploadedSelfie && generatedHeadshot && (
                   <button
-                    onMouseDown={() => setHoldingBefore(true)}
-                    onMouseUp={() => setHoldingBefore(false)}
-                    onMouseLeave={() => setHoldingBefore(false)}
-                    onTouchStart={() => setHoldingBefore(true)}
-                    onTouchEnd={() => setHoldingBefore(false)}
-                    className="px-3 py-1.5 rounded-lg text-xs border bg-white/[0.06] hover:bg-white/[0.12] border-white/15 text-zinc-200 flex items-center gap-1.5 select-none"
+                    type="button"
+                    onClick={() => {
+                      setZoom(1.08);
+                      setPanX(0);
+                      setPanY(0);
+                    }}
+                    className="text-[11px] text-zinc-400 hover:text-white"
                   >
-                    <Columns2 className="w-3.5 h-3.5 text-indigo-300" />
-                    <span>Hold for Før-foto</span>
+                    Nullstill utsnitt
                   </button>
-                )}
+                </div>
 
-                <button
-                  onClick={() => setShowEyeGuide((v) => !v)}
-                  className={`px-3 py-1.5 rounded-lg text-xs border flex items-center gap-1.5 transition ${
-                    showEyeGuide
-                      ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200'
-                      : 'bg-white/[0.05] border-white/10 text-zinc-300'
-                  }`}
-                >
-                  <Eye className="w-3.5 h-3.5" />
-                  <span>Øyehøyde-guide</span>
-                </button>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                  <div>
+                    <div className="flex justify-between mb-1 text-[11px] text-zinc-400">
+                      <span>Zoom (Nærhet)</span>
+                      <span className="font-mono text-zinc-200">
+                        {zoom.toFixed(2)}x
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={1}
+                      max={2.2}
+                      step={0.02}
+                      value={zoom}
+                      onChange={(e) => setZoom(Number(e.target.value))}
+                      className="w-full studio-slider"
+                    />
+                  </div>
 
-                <button
-                  onClick={handleExportSquareAvatar}
-                  className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Last ned Profilbilde (800×800)</span>
-                </button>
+                  <div>
+                    <div className="flex justify-between mb-1 text-[11px] text-zinc-400">
+                      <span>Sideveis (X)</span>
+                      <span className="font-mono text-zinc-200">{panX}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={-35}
+                      max={35}
+                      step={1}
+                      value={panX}
+                      onChange={(e) => setPanX(Number(e.target.value))}
+                      className="w-full studio-slider"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between mb-1 text-[11px] text-zinc-400">
+                      <span>Høyde (Y)</span>
+                      <span className="font-mono text-zinc-200">{panY}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={-35}
+                      max={35}
+                      step={1}
+                      value={panY}
+                      onChange={(e) => setPanY(Number(e.target.value))}
+                      className="w-full studio-slider"
+                    />
+                  </div>
+                </div>
               </div>
-            </div>
 
-            {/* Redigerbar LinkedIn-tekst for realistisk forhåndsvisning */}
-            <div className="space-y-1">
-              <input
-                type="text"
-                value={previewName}
-                onChange={(e) => setPreviewName(e.target.value)}
-                className="bg-transparent text-lg font-bold text-white focus:outline-none focus:border-b border-indigo-400 w-full max-w-md"
-              />
-              <input
-                type="text"
-                value={previewHeadline}
-                onChange={(e) => setPreviewHeadline(e.target.value)}
-                className="bg-transparent text-xs text-zinc-300 focus:outline-none focus:border-b border-indigo-400 w-full"
-              />
-              <p className="text-[11px] text-zinc-500">
-                Norge · 500+ forbindelser · Klikk på navn/tittel over for å teste mot din egen profiltekst
-              </p>
-            </div>
-          </div>
-        </div>
+              {/* Matchende LinkedIn-toppbanner (1584 x 396) */}
+              <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <span className="text-xs font-semibold text-white flex items-center gap-1.5">
+                      <ImagePlus className="w-4 h-4 text-indigo-400" />
+                      Lag matchende LinkedIn-toppbanner (1584×396 px)
+                    </span>
+                    <p className="text-[11px] text-zinc-400">
+                      Komponert med rolig venstreside slik at profilsirkelen din aldri krasjer med motivet.
+                    </p>
+                  </div>
+                  {effectiveBannerImage && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleExportExactBanner(effectiveBannerImage)
+                      }
+                      className="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 text-xs font-medium flex items-center gap-1.5 shrink-0"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Last ned 1584×396</span>
+                    </button>
+                  )}
+                </div>
 
-        {/* Sirkel-utsnitt, Zoom & Sanntids Rynkedemping */}
-        <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-4 space-y-4">
-          {/* Sanntids Hud- & Rynkeretusj (virker umiddelbart på ethvert portrett!) */}
-          <div className="p-3 rounded-xl bg-indigo-500/[0.08] border border-indigo-400/25 space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-white flex items-center gap-1.5">
-                <Wand2 className="w-3.5 h-3.5 text-indigo-300" />
-                Sanntids Hud-retusj & Rynkedemping (bevarer øyne & skarphet 100 %)
-              </span>
-              <span className="font-mono text-indigo-200 font-semibold">
-                {skinRetouchPct === 0 ? 'Av (0%)' : `${skinRetouchPct}%`}
-              </span>
-            </div>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              step={2}
-              value={skinRetouchPct}
-              onChange={(e) => setSkinRetouchPct(Number(e.target.value))}
-              className="w-full studio-slider"
-            />
-            <div className="flex items-center justify-between text-[10px] text-zinc-400">
-              <span>0% = Helt uendret hud</span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSkinRetouchPct(55)}
-                  className="text-indigo-300 hover:underline"
-                >
-                  Naturlig (55%)
-                </button>
-                <span>·</span>
-                <button
-                  type="button"
-                  onClick={() => setSkinRetouchPct(82)}
-                  className="text-indigo-300 hover:underline"
-                >
-                  Sterk rynkedemping (82%)
-                </button>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {BANNER_PRESETS.map((bp) => (
+                    <button
+                      key={bp.id}
+                      type="button"
+                      disabled={isGenerating || generatingBanner}
+                      onClick={() => handleGenerateBanner(bp.promptNo)}
+                      className="p-2.5 rounded-xl bg-[#090B11] hover:bg-indigo-500/15 border border-white/[0.07] hover:border-indigo-400/40 text-left transition disabled:opacity-50"
+                    >
+                      <span className="text-xs font-medium text-white block">
+                        {bp.label}
+                      </span>
+                      <span className="text-[10px] text-indigo-300 mt-1 block">
+                        Klikk for å generere banner →
+                      </span>
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-white flex items-center gap-1.5">
-              <Camera className="w-4 h-4 text-indigo-400" />
-              Finjuster utsnitt i LinkedIn-sirkelen
-            </span>
-            <button
-              onClick={() => {
-                setZoom(1.08);
-                setPanX(0);
-                setPanY(0);
-              }}
-              className="text-[11px] text-zinc-400 hover:text-white"
-            >
-              Nullstill utsnitt
-            </button>
-          </div>
-          <p className="text-[11px] text-zinc-400">
-            Proff-regel for LinkedIn: Øynene bør ligge rett på den stiplede grønne linjen (~38 % fra toppen), og hodet bør fylle ca. 60 % av sirkelen.
-          </p>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-            <div>
-              <div className="flex justify-between mb-1 text-[11px] text-zinc-400">
-                <span>Zoom (Nærhet)</span>
-                <span className="font-mono text-zinc-200">{zoom.toFixed(2)}x</span>
-              </div>
-              <input
-                type="range"
-                min={1}
-                max={2.2}
-                step={0.02}
-                value={zoom}
-                onChange={(e) => setZoom(Number(e.target.value))}
-                className="w-full studio-slider"
-              />
-            </div>
-
-            <div>
-              <div className="flex justify-between mb-1 text-[11px] text-zinc-400">
-                <span>Sideveis (X)</span>
-                <span className="font-mono text-zinc-200">{panX}%</span>
-              </div>
-              <input
-                type="range"
-                min={-35}
-                max={35}
-                step={1}
-                value={panX}
-                onChange={(e) => setPanX(Number(e.target.value))}
-                className="w-full studio-slider"
-              />
-            </div>
-
-            <div>
-              <div className="flex justify-between mb-1 text-[11px] text-zinc-400">
-                <span>Høyde (Y)</span>
-                <span className="font-mono text-zinc-200">{panY}%</span>
-              </div>
-              <input
-                type="range"
-                min={-35}
-                max={35}
-                step={1}
-                value={panY}
-                onChange={(e) => setPanY(Number(e.target.value))}
-                className="w-full studio-slider"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Matchende LinkedIn-toppbanner (1584 x 396) */}
-        <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-4 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <span className="text-xs font-semibold text-white flex items-center gap-1.5">
-                <ImagePlus className="w-4 h-4 text-indigo-400" />
-                Lag matchende LinkedIn-toppbanner (1584×396 px)
-              </span>
-              <p className="text-[11px] text-zinc-400">
-                Komponert med rolig venstreside slik at profilsirkelen din aldri krasjer med motivet.
-              </p>
-            </div>
-            {effectiveBannerImage && (
-              <button
-                onClick={() => handleExportExactBanner(effectiveBannerImage)}
-                className="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 text-xs font-medium flex items-center gap-1.5 shrink-0"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Last ned 1584×396</span>
-              </button>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            {BANNER_PRESETS.map((bp) => (
-              <button
-                key={bp.id}
-                disabled={isGenerating || generatingBanner}
-                onClick={() => handleGenerateBanner(bp.promptNo)}
-                className="p-2.5 rounded-xl bg-[#090B11] hover:bg-indigo-500/15 border border-white/[0.07] hover:border-indigo-400/40 text-left transition disabled:opacity-50"
-              >
-                <span className="text-xs font-medium text-white block">
-                  {bp.label}
-                </span>
-                <span className="text-[10px] text-indigo-300 mt-1 block">
-                  Klikk for å generere banner →
-                </span>
-              </button>
-            ))}
-          </div>
+            </>
+          )}
         </div>
       </div>
 
-      {/* Stor portrettvisning (Før vs Etter side-ved-side) */}
+      {/* Stor fullskjerms Før / Etter inspeksjon */}
       {fullPreviewOpen && (
         <div
           onClick={() => setFullPreviewOpen(false)}
@@ -1036,13 +1439,14 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="max-w-4xl w-full bg-[#0D101A] border border-white/15 rounded-2xl p-5 space-y-4"
+            className="max-w-5xl w-full bg-[#0D101A] border border-white/15 rounded-2xl p-5 space-y-4"
           >
             <div className="flex items-center justify-between">
               <span className="text-sm font-semibold text-white">
-                Portrett-inspeksjon i full størrelse
+                Side-ved-Side Inspeksjon i Full Størrelse (Original vs. Ditt Portrett)
               </span>
               <button
+                type="button"
                 onClick={() => setFullPreviewOpen(false)}
                 className="px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs text-white flex items-center gap-1"
               >
@@ -1051,40 +1455,39 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
               </button>
             </div>
 
-            <div
-              className={`grid gap-4 ${
-                uploadedSelfie && generatedHeadshot
-                  ? 'grid-cols-1 sm:grid-cols-2'
-                  : 'grid-cols-1'
-              }`}
-            >
-              {uploadedSelfie && generatedHeadshot && (
-                <div className="space-y-1.5 text-center">
-                  <span className="text-xs font-mono text-zinc-400">
-                    FØR: Opplastet foto
-                  </span>
-                  <img
-                    src={uploadedSelfie}
-                    alt="Før"
-                    className="max-h-[62vh] mx-auto rounded-xl object-contain border border-white/10"
-                  />
-                </div>
-              )}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5 text-center">
-                <span className="text-xs font-mono text-emerald-300">
-                  {generatedHeadshot
-                    ? 'ETTER: Ferdig LinkedIn-portrett'
-                    : 'Aktivt bilde'}
+                <span className="text-xs font-mono text-zinc-400">
+                  ORIGINAL (Urørt referanse)
                 </span>
                 <img
-                  src={displayAvatarUrl}
+                  src={originalReferenceUrl}
+                  alt="Original"
+                  className="max-h-[68vh] mx-auto rounded-xl object-contain border border-white/10"
+                />
+              </div>
+              <div className="space-y-1.5 text-center">
+                <span className="text-xs font-mono text-emerald-300">
+                  AKTIVT PORTRETT
+                </span>
+                <img
+                  src={workingPortraitUrl}
                   alt="Etter"
-                  className="max-h-[62vh] mx-auto rounded-xl object-contain border border-indigo-400/35"
+                  className="max-h-[68vh] mx-auto rounded-xl object-contain border border-indigo-400/35"
                 />
               </div>
             </div>
           </div>
         </div>
+      )}
+
+      {/* Komplett Nøkkel-Guide & Hurtiginnlegging som modal (mister ikke opplastet bilde!) */}
+      {keyGuideOpen && (
+        <ApiKeySetupGuide
+          apiKeys={apiKeys}
+          onSaveApiKeys={onSaveApiKeys}
+          onCloseModal={() => setKeyGuideOpen(false)}
+        />
       )}
     </div>
   );
