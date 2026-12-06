@@ -97,7 +97,7 @@ interface StudioViewProps {
     presetAdjustments?: DarkroomAdjustments
   ) => void;
   onNavigateTab: (tab: MainTabId) => void;
-  onGenerate: (req: StudioGenerationRequest) => Promise<void>;
+  onGenerate: (req: StudioGenerationRequest) => Promise<unknown>;
   isGenerating: boolean;
   progressEvent: SynthesisProgressEvent | null;
   generationError?: string | null;

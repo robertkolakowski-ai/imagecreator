@@ -176,7 +176,9 @@ export const App: React.FC = () => {
   const [generationError, setGenerationError] = useState<string | null>(null);
   const [lastEngineNotice, setLastEngineNotice] = useState<string | null>(null);
 
-  const handleGenerate = async (request: StudioGenerationRequest) => {
+  const handleGenerate = async (
+    request: StudioGenerationRequest
+  ): Promise<StudioImageItem | null> => {
     setIsGenerating(true);
     setGenerationError(null);
     setLastEngineNotice(null);
@@ -246,12 +248,14 @@ export const App: React.FC = () => {
           setTotalSpentNok((prev) => Number((prev + addedNok).toFixed(2)));
         }
       }
+      return latestCreated;
     } catch (err) {
       setGenerationError(
         err instanceof Error
           ? err.message
           : 'Ukjent feil under bildegenerering. Prøv igjen.'
       );
+      return null;
     } finally {
       setIsGenerating(false);
       setProgressEvent(null);
@@ -413,9 +417,13 @@ export const App: React.FC = () => {
         {activeTab === 'linkedin' && (
           <LinkedInStudioView
             selectedItem={selectedItem}
+            apiKeys={apiKeys}
             onGeneratePortrait={handleGenerate}
             isGenerating={isGenerating}
             progressMessage={progressEvent?.message}
+            generationError={generationError}
+            onClearError={() => setGenerationError(null)}
+            lastEngineNotice={lastEngineNotice}
           />
         )}
 
