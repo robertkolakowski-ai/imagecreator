@@ -9,6 +9,7 @@ import {
 } from '@agents/types';
 
 export type MainTabId =
+  | 'overview'
   | 'studio'
   | 'linkedin'
   | 'video'

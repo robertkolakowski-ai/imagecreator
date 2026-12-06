@@ -7,6 +7,7 @@ import {
   Compass,
   Film,
   GitBranch,
+  Layers,
   Lock,
   SlidersHorizontal,
   Sparkles,
@@ -48,13 +49,14 @@ export const TopNav: React.FC<TopNavProps> = ({
     icon: React.FC<{ className?: string }>;
   }> = [
     { id: 'studio', label: 'Skaperstudio', icon: Sparkles },
-    { id: 'linkedin', label: 'LinkedIn Studio', badge: 'NY', icon: Briefcase },
+    { id: 'overview', label: 'Slik fungerer alt', badge: 'Guide', icon: Layers },
+    { id: 'linkedin', label: 'LinkedIn', badge: 'NY', icon: Briefcase },
     { id: 'video', label: 'Video', badge: 'NY', icon: Film },
     { id: 'darkroom', label: 'Mørkerom & Pensel', icon: SlidersHorizontal },
     { id: 'gallery', label: 'Galleri', badge: String(generatedCount), icon: Compass },
-    { id: 'guide', label: 'Modellguide', icon: BookOpen },
+    { id: 'guide', label: 'Modeller', icon: BookOpen },
     { id: 'graph', label: 'Agenter', icon: GitBranch },
-    { id: 'economy', label: 'Økonomi & Nøkler', icon: Coins },
+    { id: 'economy', label: 'Økonomi', icon: Coins },
   ];
 
   return (

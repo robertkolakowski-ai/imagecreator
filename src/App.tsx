@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { StudioGenerationRequest } from '@agents/types';
 import { AgentGraphView } from './components/AgentGraphView';
+import { AppOverviewView } from './components/AppOverviewView';
 import { DarkroomToolTab, DarkroomView } from './components/DarkroomView';
 import { EconomySettingsView } from './components/EconomySettingsView';
 import { GalleryView } from './components/GalleryView';
@@ -376,6 +377,16 @@ export const App: React.FC = () => {
       />
 
       <div className="flex-1">
+        {activeTab === 'overview' && (
+          <AppOverviewView
+            onNavigateTab={setActiveTab}
+            onOpenDarkroomTool={(tool) => {
+              setDarkroomTool(tool);
+              setActiveTab('darkroom');
+            }}
+          />
+        )}
+
         {activeTab === 'studio' && (
           <StudioView
             items={allItems}
