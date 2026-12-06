@@ -1,5 +1,13 @@
 // Auto-bundled ESM Serverless Function for Vercel (zero relative .ts imports)
 
+// server/auth.ts
+function isRequestPinAuthorized(providedPin) {
+  const required = process.env.STUDIO_ACCESS_CODE?.trim();
+  if (!required) return true;
+  if (!providedPin) return false;
+  return providedPin.trim() === required;
+}
+
 // server/providers.ts
 function detectImageMimeFromBuffer(buf, headerContentType) {
   if (buf.byteLength < 1024) return null;
@@ -599,15 +607,16 @@ async function isServerOutboundSandboxed() {
 async function executeServerImageSynthesis(input) {
   const attempts = [];
   const rawKeys = input.apiKeys || {};
+  const pinOk = isRequestPinAuthorized(input.accessPin);
   const keys = {
-    falKey: rawKeys.falKey?.trim() || process.env.FAL_KEY?.trim() || "",
+    falKey: rawKeys.falKey?.trim() || (pinOk ? process.env.FAL_KEY?.trim() : "") || "",
     hfToken: rawKeys.hfToken?.trim() || process.env.HF_TOKEN?.trim() || "",
-    togetherKey: rawKeys.togetherKey?.trim() || process.env.TOGETHER_API_KEY?.trim() || "",
-    openaiKey: rawKeys.openaiKey?.trim() || process.env.OPENAI_API_KEY?.trim() || "",
-    geminiKey: rawKeys.geminiKey?.trim() || process.env.GEMINI_API_KEY?.trim() || ""
+    togetherKey: rawKeys.togetherKey?.trim() || (pinOk ? process.env.TOGETHER_API_KEY?.trim() : "") || "",
+    openaiKey: rawKeys.openaiKey?.trim() || (pinOk ? process.env.OPENAI_API_KEY?.trim() : "") || "",
+    geminiKey: rawKeys.geminiKey?.trim() || (pinOk ? process.env.GEMINI_API_KEY?.trim() : "") || ""
   };
   const wantsPaid = input.qualityTier !== "free" || Boolean(
-    process.env.FAL_KEY || process.env.TOGETHER_API_KEY || process.env.OPENAI_API_KEY || process.env.GEMINI_API_KEY
+    pinOk && (process.env.FAL_KEY || process.env.TOGETHER_API_KEY || process.env.OPENAI_API_KEY || process.env.GEMINI_API_KEY)
   );
   if (await isServerOutboundSandboxed()) {
     return {
@@ -818,6 +827,7 @@ async function handler(req, res) {
       selectedModelId: body.selectedModelId,
       referenceImageDataUrl: body.referenceImageDataUrl || null,
       activeProvider: body.activeProvider,
+      accessPin: body.accessPin,
       apiKeys: body.apiKeys || {}
     });
     sendJson(res, 200, output);

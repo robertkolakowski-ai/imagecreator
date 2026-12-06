@@ -23,6 +23,7 @@ export default async function handler(req: NodeReq, res: NodeRes) {
       selectedModelId: body.selectedModelId,
       referenceImageDataUrl: body.referenceImageDataUrl || null,
       activeProvider: body.activeProvider,
+      accessPin: body.accessPin,
       apiKeys: body.apiKeys || {},
     });
 

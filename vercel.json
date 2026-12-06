@@ -7,6 +7,15 @@
     "api/generate.js": {
       "maxDuration": 60
     },
+    "api/video.js": {
+      "maxDuration": 60
+    },
+    "api/remove-bg.js": {
+      "maxDuration": 60
+    },
+    "api/critic.js": {
+      "maxDuration": 30
+    },
     "api/agent-graph/plan.js": {
       "maxDuration": 15
     }

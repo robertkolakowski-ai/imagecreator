@@ -2,12 +2,15 @@ import React from 'react';
 import {
   Aperture,
   BookOpen,
+  Briefcase,
   Coins,
   Compass,
+  Film,
   GitBranch,
+  Lock,
   SlidersHorizontal,
   Sparkles,
-  ShieldCheck,
+  Unlock,
 } from 'lucide-react';
 import { MainTabId, ProviderApiKeys } from '../types/studio';
 
@@ -17,6 +20,8 @@ interface TopNavProps {
   totalSpentNok: number;
   generatedCount: number;
   apiKeys: ProviderApiKeys;
+  serverPinProtected?: boolean;
+  serverPinUnlocked?: boolean;
 }
 
 export const TopNav: React.FC<TopNavProps> = ({
@@ -25,12 +30,15 @@ export const TopNav: React.FC<TopNavProps> = ({
   totalSpentNok,
   generatedCount,
   apiKeys,
+  serverPinProtected = false,
+  serverPinUnlocked = true,
 }) => {
   const hasProKey = Boolean(
     apiKeys.falKey.trim() ||
       apiKeys.togetherKey.trim() ||
       apiKeys.openaiKey.trim() ||
-      apiKeys.geminiKey.trim()
+      apiKeys.geminiKey.trim() ||
+      (serverPinProtected && serverPinUnlocked)
   );
 
   const navItems: Array<{
@@ -40,42 +48,41 @@ export const TopNav: React.FC<TopNavProps> = ({
     icon: React.FC<{ className?: string }>;
   }> = [
     { id: 'studio', label: 'Skaperstudio', icon: Sparkles },
-    { id: 'guide', label: 'Prompt- & Modellguide', badge: 'NY', icon: BookOpen },
-    { id: 'graph', label: 'Agent Graph', badge: '6×2 Noder', icon: GitBranch },
-    { id: 'darkroom', label: 'Mørkerom & 4K', icon: SlidersHorizontal },
-    { id: 'gallery', label: 'Galleri & Malverk', badge: String(generatedCount), icon: Compass },
-    { id: 'economy', label: 'Økonomi & Motorer', icon: Coins },
+    { id: 'linkedin', label: 'LinkedIn Studio', badge: 'NY', icon: Briefcase },
+    { id: 'video', label: 'Video', badge: 'NY', icon: Film },
+    { id: 'darkroom', label: 'Mørkerom & Pensel', icon: SlidersHorizontal },
+    { id: 'gallery', label: 'Galleri', badge: String(generatedCount), icon: Compass },
+    { id: 'guide', label: 'Modellguide', icon: BookOpen },
+    { id: 'graph', label: 'Agenter', icon: GitBranch },
+    { id: 'economy', label: 'Økonomi & Nøkler', icon: Coins },
   ];
 
   return (
-    <header className="sticky top-0 z-40 h-14 border-b border-white/[0.07] bg-[#090B11]/90 backdrop-blur-xl px-4 lg:px-6 flex items-center justify-between gap-3">
+    <header className="sticky top-0 z-40 h-14 border-b border-white/[0.07] bg-[#090B11]/90 backdrop-blur-xl px-3 lg:px-5 flex items-center justify-between gap-2">
       {/* Merkevare */}
-      <div className="flex items-center gap-3 min-w-0">
+      <div className="flex items-center gap-2.5 shrink-0">
         <button
           onClick={() => onSelectTab('studio')}
-          className="flex items-center gap-2.5 group text-left focus:outline-none"
+          className="flex items-center gap-2 group text-left focus:outline-none"
         >
           <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 via-indigo-600 to-violet-600 flex items-center justify-center shadow-lg shadow-indigo-500/20 ring-1 ring-white/15">
             <Aperture className="w-4 h-4 text-white" />
           </div>
-          <div className="leading-tight">
-            <div className="flex items-center gap-2">
+          <div className="leading-tight hidden sm:block">
+            <div className="flex items-center gap-1.5">
               <span className="font-semibold text-sm tracking-tight text-zinc-100">
                 ImageCreator
               </span>
-              <span className="text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">
-                Pro Studio
+              <span className="text-[9px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">
+                Pro
               </span>
             </div>
-            <p className="text-[11px] text-zinc-500 hidden sm:block">
-              Multi-Agent Fotorealisme & Kreativ Motor
-            </p>
           </div>
         </button>
       </div>
 
       {/* Hovednavigasjon */}
-      <nav className="flex items-center gap-1 bg-[#0F121B] p-1 rounded-xl border border-white/[0.07] overflow-x-auto max-w-full">
+      <nav className="flex items-center gap-0.5 bg-[#0F121B] p-1 rounded-xl border border-white/[0.07] overflow-x-auto max-w-full">
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
@@ -83,7 +90,7 @@ export const TopNav: React.FC<TopNavProps> = ({
             <button
               key={item.id}
               onClick={() => onSelectTab(item.id)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all ${
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all ${
                 isActive
                   ? 'bg-indigo-500/20 text-white shadow-sm ring-1 ring-indigo-400/35'
                   : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]'
@@ -93,7 +100,7 @@ export const TopNav: React.FC<TopNavProps> = ({
               <span>{item.label}</span>
               {item.badge && (
                 <span
-                  className={`text-[10px] font-mono px-1.5 py-0.2 rounded ${
+                  className={`text-[9px] font-mono px-1.5 py-0.2 rounded ${
                     isActive
                       ? 'bg-indigo-500/30 text-indigo-200'
                       : 'bg-white/[0.05] text-zinc-500'
@@ -107,16 +114,30 @@ export const TopNav: React.FC<TopNavProps> = ({
         })}
       </nav>
 
-      {/* Sanntids Økonomi- & Motor-telemetri */}
-      <div className="hidden md:flex items-center gap-2.5">
-        <button
-          onClick={() => onSelectTab('graph')}
-          title="Verifisert av App-Bygger Kritiker-Agent"
-          className="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-[11px] font-mono hover:bg-emerald-500/15 transition"
-        >
-          <ShieldCheck className="w-3.5 h-3.5" />
-          <span>QA 9.7/10</span>
-        </button>
+      {/* Sanntids Økonomi- & Sikkerhets-telemetri */}
+      <div className="hidden xl:flex items-center gap-2 shrink-0">
+        {serverPinProtected && (
+          <button
+            onClick={() => onSelectTab('economy')}
+            title={
+              serverPinUnlocked
+                ? 'Server-API er låst opp med PIN'
+                : 'Server-API er beskyttet med PIN (Gratismodus er åpen)'
+            }
+            className={`flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-mono transition ${
+              serverPinUnlocked
+                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+            }`}
+          >
+            {serverPinUnlocked ? (
+              <Unlock className="w-3 h-3" />
+            ) : (
+              <Lock className="w-3 h-3" />
+            )}
+            <span>{serverPinUnlocked ? 'PIN OK' : 'PIN-lås'}</span>
+          </button>
+        )}
 
         <button
           onClick={() => onSelectTab('economy')}
@@ -127,11 +148,11 @@ export const TopNav: React.FC<TopNavProps> = ({
               hasProKey ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]' : 'bg-indigo-400'
             }`}
           />
-          <span className="text-zinc-400 hidden lg:inline">
-            {hasProKey ? 'Pro API Aktiv' : 'Gratis Motor'}
+          <span className="text-zinc-400">
+            {hasProKey ? 'Pro API' : 'Gratis Cloud'}
           </span>
-          <span className="text-zinc-600 hidden lg:inline">·</span>
-          <span className="font-mono tabular-nums text-zinc-200 font-medium">
+          <span className="text-zinc-700">|</span>
+          <span className="font-mono text-zinc-200">
             {totalSpentNok.toFixed(2).replace('.', ',')} kr
           </span>
         </button>

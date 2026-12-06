@@ -8,7 +8,15 @@ import {
   StudioGraphExecutionResult,
 } from '@agents/types';
 
-export type MainTabId = 'studio' | 'guide' | 'graph' | 'darkroom' | 'gallery' | 'economy';
+export type MainTabId =
+  | 'studio'
+  | 'linkedin'
+  | 'video'
+  | 'guide'
+  | 'graph'
+  | 'darkroom'
+  | 'gallery'
+  | 'economy';
 
 export interface DarkroomAdjustments {
   lutId: string;
@@ -46,6 +54,7 @@ export interface StudioImageItem {
   negativePrompt: string;
   imageUrl: string;
   compareBeforeUrl?: string;
+  videoUrl?: string;
   genre: GenreId;
   qualityTier: QualityTierId;
   aspectRatio: AspectRatioId;
@@ -73,6 +82,7 @@ export interface ProviderApiKeys {
   togetherKey: string;
   openaiKey: string;
   geminiKey: string;
+  accessPin?: string;
 }
 
 export interface LutPreset {

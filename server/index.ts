@@ -10,7 +10,16 @@ import {
 import { APP_BUILDER_BLUEPRINT } from '../agents/builder-graph/blueprint';
 import { runFilesystemBuilderVerification } from '../agents/builder-graph/runVerification';
 import { StudioGenerationRequest } from '../agents/types';
+import { isRequestPinAuthorized, isServerPinConfigured } from './auth';
 import { executeServerImageSynthesis, ServerGenerateInput } from './providers';
+import {
+  executeBackgroundRemoval,
+  executeImageToVideo,
+  executeVisionPhotoCritic,
+  RemoveBgInput,
+  VideoGenerateInput,
+  VisionCriticInput,
+} from './studioTools';
 import { translateNorwegianSubjectServer } from './translate';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -25,12 +34,26 @@ async function startServer() {
 
   app.use(express.json({ limit: '25mb' }));
 
-  app.get('/api/health', (_req, res) => {
+  app.get('/api/health', (req, res) => {
+    const pinHeader =
+      req.headers['x-studio-pin'] || req.headers['x-studio-access-code'];
+    const pinStr = Array.isArray(pinHeader) ? pinHeader[0] : pinHeader;
+    const authorized = isRequestPinAuthorized(pinStr);
     res.json({
       status: 'ok',
       service: 'ImageCreator Pro Studio',
       studioGraphVersion: STUDIO_RUNTIME_BLUEPRINT.version,
       builderGraphVersion: APP_BUILDER_BLUEPRINT.version,
+      pinProtected: isServerPinConfigured(),
+      pinAuthorized: authorized,
+      pinValid: authorized,
+      serverKeysConfigured: {
+        fal: Boolean(process.env.FAL_KEY),
+        hf: Boolean(process.env.HF_TOKEN),
+        together: Boolean(process.env.TOGETHER_API_KEY),
+        openai: Boolean(process.env.OPENAI_API_KEY),
+        gemini: Boolean(process.env.GEMINI_API_KEY),
+      },
       timestamp: new Date().toISOString(),
     });
   });
@@ -89,16 +112,57 @@ async function startServer() {
         selectedModelId: body.selectedModelId,
         referenceImageDataUrl: body.referenceImageDataUrl || null,
         activeProvider: body.activeProvider,
+        accessPin: body.accessPin,
         apiKeys: body.apiKeys || {},
       });
       res.json(output);
     } catch (error) {
-      res.status(500).json({
+      res.status(200).json({
         ok: false,
+        allowBrowserFallback: true,
         attempts: [],
         errorMessage:
           error instanceof Error ? error.message : 'Uventet serverfeil under bildegenerering',
       });
+    }
+  });
+
+  app.post('/api/remove-bg', async (req, res) => {
+    try {
+      const body = req.body as RemoveBgInput;
+      const out = await executeBackgroundRemoval(body);
+      res.json(out);
+    } catch (error) {
+      res.json({
+        ok: false,
+        allowBrowserFallback: true,
+        errorMessage: error instanceof Error ? error.message : 'Feil ved bakgrunnsfjerning',
+      });
+    }
+  });
+
+  app.post('/api/video', async (req, res) => {
+    try {
+      const body = req.body as VideoGenerateInput;
+      const out = await executeImageToVideo(body);
+      res.json(out);
+    } catch (error) {
+      res.json({
+        ok: false,
+        allowBrowserFallback: true,
+        translatedMotionPrompt: 'subtle cinematic camera motion',
+        errorMessage: error instanceof Error ? error.message : 'Feil ved videogenerering',
+      });
+    }
+  });
+
+  app.post('/api/critic', async (req, res) => {
+    try {
+      const body = req.body as VisionCriticInput;
+      const out = await executeVisionPhotoCritic(body);
+      res.json(out);
+    } catch {
+      res.json({ ok: false, usedVisionLlm: false });
     }
   });
 

@@ -1,37 +1,69 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  Brush,
   Check,
   Download,
+  Eraser,
   Eye,
   Loader2,
   RotateCcw,
   Save,
+  Scissors,
+  Sliders,
   Sparkles,
   Type,
+  Wand2,
 } from 'lucide-react';
+import {
+  compositeSubjectOnBackdrop,
+  removeBackgroundSmart,
+  runFeatheredBrushInpaint,
+  STUDIO_BACKDROPS,
+  StudioBackdropId,
+} from '../services/editEngine';
 import { renderDarkroomImageToDataUrl } from '../services/imageEngine';
+import { analyzeImageWithDirector } from '../services/photoCritic';
 import {
   DarkroomAdjustments,
   DEFAULT_DARKROOM,
   LUT_PRESETS,
+  ProviderApiKeys,
   StudioImageItem,
 } from '../types/studio';
 
+export type DarkroomToolTab = 'grade' | 'inpaint' | 'cutout';
+
 interface DarkroomViewProps {
   item: StudioImageItem;
+  apiKeys: ProviderApiKeys;
+  initialTool?: DarkroomToolTab;
   onSaveEditedCopy: (
     baseItem: StudioImageItem,
     renderedDataUrl: string,
     width: number,
     height: number,
-    adjustments: DarkroomAdjustments
+    adjustments: DarkroomAdjustments,
+    customTitleSuffix?: string
   ) => void;
+  onRecordCostNok?: (nok: number) => void;
 }
+
+const INPAINT_SUGGESTIONS = [
+  'Fjern dette objektet helt naturlig og fyll inn bakgrunnen sømløst',
+  'Bytt klær i det malte området til en mørk marineblå dressjakke',
+  'Fjern lysrefleks i brilleglassene',
+  'Legg til stilrene solbriller',
+  'Gjør bakgrunnen her mer rolig og uskarp',
+];
 
 export const DarkroomView: React.FC<DarkroomViewProps> = ({
   item,
+  apiKeys,
+  initialTool = 'grade',
   onSaveEditedCopy,
+  onRecordCostNok,
 }) => {
+  const [toolTab, setToolTab] = useState<DarkroomToolTab>(initialTool);
   const [adj, setAdj] = useState<DarkroomAdjustments>(
     item.darkroom || {
       ...DEFAULT_DARKROOM,
@@ -43,7 +75,31 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
   >('image/png');
   const [holdingOriginal, setHoldingOriginal] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
-  const [savedNotice, setSavedNotice] = useState(false);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [autoCalibrating, setAutoCalibrating] = useState(false);
+
+  // --- PENSEL / INPAINT TILSTAND ---
+  const maskCanvasRef = useRef<HTMLCanvasElement>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
+  const [isPainting, setIsPainting] = useState(false);
+  const [brushSize, setBrushSize] = useState(44);
+  const [eraserMode, setEraserMode] = useState(false);
+  const [hasMaskStrokes, setHasMaskStrokes] = useState(false);
+  const [inpaintPromptNo, setInpaintPromptNo] = useState('');
+  const [inpaintRunning, setInpaintRunning] = useState(false);
+  const [inpaintStatus, setInpaintStatus] = useState('');
+  const [toolError, setToolError] = useState<string | null>(null);
+
+  // --- BAKGRUNNSFJERNER TILSTAND ---
+  const [cutoutRawPng, setCutoutRawPng] = useState<string | null>(null);
+  const [cutoutPreviewUrl, setCutoutPreviewUrl] = useState<string | null>(null);
+  const [backdropId, setBackdropId] = useState<StudioBackdropId>('transparent');
+  const [cutoutRunning, setCutoutRunning] = useState(false);
+  const [cutoutProvider, setCutoutProvider] = useState('');
+
+  useEffect(() => {
+    setToolTab(initialTool);
+  }, [initialTool]);
 
   useEffect(() => {
     setAdj(
@@ -52,7 +108,165 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
         lutId: item.graphTrace.recommendedLut || 'neutral',
       }
     );
+    setCutoutRawPng(null);
+    setCutoutPreviewUrl(null);
+    setToolError(null);
+    clearMaskCanvas();
   }, [item.id]);
+
+  // Synkroniser maske-canvas med bildets piksler
+  const syncMaskCanvasSize = () => {
+    const c = maskCanvasRef.current;
+    const img = imgRef.current;
+    if (!c || !img || !img.naturalWidth) return;
+    if (c.width !== img.naturalWidth || c.height !== img.naturalHeight) {
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+    }
+  };
+
+  const clearMaskCanvas = () => {
+    const c = maskCanvasRef.current;
+    if (c) {
+      const ctx = c.getContext('2d');
+      ctx?.clearRect(0, 0, c.width, c.height);
+    }
+    setHasMaskStrokes(false);
+  };
+
+  const paintAtClientCoords = (clientX: number, clientY: number) => {
+    const c = maskCanvasRef.current;
+    if (!c) return;
+    const rect = c.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+
+    const scaleX = c.width / rect.width;
+    const scaleY = c.height / rect.height;
+    const x = (clientX - rect.left) * scaleX;
+    const y = (clientY - rect.top) * scaleY;
+    const radius = (brushSize / 2) * scaleX;
+
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
+
+    ctx.save();
+    if (eraserMode) {
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.fillStyle = 'rgba(0,0,0,1)';
+    } else {
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = 'rgba(139, 92, 246, 0.72)';
+    }
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    setHasMaskStrokes(true);
+  };
+
+  const handleRunBrushInpaint = async () => {
+    if (!maskCanvasRef.current || inpaintRunning) return;
+    if (!inpaintPromptNo.trim()) {
+      setToolError('Skriv hva du vil endre i det malte området først.');
+      return;
+    }
+    setToolError(null);
+    setInpaintRunning(true);
+    try {
+      const res = await runFeatheredBrushInpaint(
+        item.imageUrl,
+        maskCanvasRef.current,
+        inpaintPromptNo,
+        item.genre,
+        apiKeys,
+        (msg) => setInpaintStatus(msg)
+      );
+      if (res.costNok > 0) onRecordCostNok?.(res.costNok);
+
+      onSaveEditedCopy(
+        item,
+        res.compositedDataUrl,
+        res.width,
+        res.height,
+        DEFAULT_DARKROOM,
+        'Pensel-Redigert'
+      );
+      clearMaskCanvas();
+      setInpaintPromptNo('');
+      setSavedNotice('Pensel-endring lagret som nytt bilde!');
+      setTimeout(() => setSavedNotice(null), 3000);
+    } catch (err) {
+      setToolError(
+        err instanceof Error ? err.message : 'Pensel-redigering feilet.'
+      );
+    } finally {
+      setInpaintRunning(false);
+      setInpaintStatus('');
+    }
+  };
+
+  const handleRunCutout = async () => {
+    if (cutoutRunning) return;
+    setCutoutRunning(true);
+    setToolError(null);
+    try {
+      const res = await removeBackgroundSmart(item.imageUrl, apiKeys);
+      setCutoutRawPng(res.transparentPngDataUrl);
+      setCutoutProvider(res.providerUsed);
+      if (res.costOre > 0) onRecordCostNok?.(res.costOre / 100);
+      const composited = await compositeSubjectOnBackdrop(
+        res.transparentPngDataUrl,
+        backdropId
+      );
+      setCutoutPreviewUrl(composited);
+    } catch (err) {
+      setToolError(
+        err instanceof Error
+          ? err.message
+          : 'Kunne ikke fjerne bakgrunn akkurat nå.'
+      );
+    } finally {
+      setCutoutRunning(false);
+    }
+  };
+
+  const handleSelectBackdrop = async (nextId: StudioBackdropId) => {
+    setBackdropId(nextId);
+    if (cutoutRawPng) {
+      const comp = await compositeSubjectOnBackdrop(cutoutRawPng, nextId);
+      setCutoutPreviewUrl(comp);
+    }
+  };
+
+  const handleSaveCutoutToStudio = () => {
+    if (!cutoutPreviewUrl) return;
+    const img = new Image();
+    img.onload = () => {
+      onSaveEditedCopy(
+        item,
+        cutoutPreviewUrl,
+        img.naturalWidth,
+        img.naturalHeight,
+        DEFAULT_DARKROOM,
+        backdropId === 'transparent' ? 'Utklippet PNG' : 'Ny Bakgrunn'
+      );
+      setSavedNotice('Utklippet bilde lagret i Studio!');
+      setTimeout(() => setSavedNotice(null), 2600);
+    };
+    img.src = cutoutPreviewUrl;
+  };
+
+  const handleAutoCalibrateGrade = async () => {
+    setAutoCalibrating(true);
+    try {
+      const report = await analyzeImageWithDirector(item, apiKeys);
+      setAdj(report.recommendedDarkroom);
+      setSavedNotice(`Auto-kalibrert: ${report.darkroomSummaryNo}`);
+      setTimeout(() => setSavedNotice(null), 3200);
+    } finally {
+      setAutoCalibrating(false);
+    }
+  };
 
   const activeLut =
     LUT_PRESETS.find((l) => l.id === adj.lutId) ?? LUT_PRESETS[0];
@@ -63,18 +277,19 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
   const sepia = adj.warmth > 0 ? adj.warmth / 180 : 0;
   const hueRotate = adj.warmth < 0 ? adj.warmth * 0.35 : 0;
 
-  const liveCssFilter = holdingOriginal
-    ? 'none'
-    : [
-        activeLut.cssFilter !== 'none' ? activeLut.cssFilter : '',
-        `brightness(${brightness.toFixed(3)})`,
-        `contrast(${contrast.toFixed(3)})`,
-        `saturate(${saturate.toFixed(3)})`,
-        sepia > 0 ? `sepia(${sepia.toFixed(3)})` : '',
-        hueRotate !== 0 ? `hue-rotate(${hueRotate.toFixed(1)}deg)` : '',
-      ]
-        .filter(Boolean)
-        .join(' ');
+  const liveCssFilter =
+    holdingOriginal || toolTab !== 'grade'
+      ? 'none'
+      : [
+          activeLut.cssFilter !== 'none' ? activeLut.cssFilter : '',
+          `brightness(${brightness.toFixed(3)})`,
+          `contrast(${contrast.toFixed(3)})`,
+          `saturate(${saturate.toFixed(3)})`,
+          sepia > 0 ? `sepia(${sepia.toFixed(3)})` : '',
+          hueRotate !== 0 ? `hue-rotate(${hueRotate.toFixed(1)}deg)` : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
 
   const handleReset = () => {
     setAdj({ ...DEFAULT_DARKROOM });
@@ -120,8 +335,8 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
         rendered.height,
         adj
       );
-      setSavedNotice(true);
-      setTimeout(() => setSavedNotice(false), 2200);
+      setSavedNotice('Master-kopi lagret i Studio!');
+      setTimeout(() => setSavedNotice(null), 2400);
     } finally {
       setIsExporting(false);
     }
@@ -131,57 +346,149 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
   const estOutH = Math.min(3840, item.height * adj.upscaleFactor);
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_380px] min-h-[calc(100vh-3.5rem)]">
-      {/* Venstre/Senter: Mørkerom Lerret */}
+    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_395px] min-h-[calc(100vh-3.5rem)]">
+      {/* Venstre/Senter: Mørkerom, Pensel-Lerret eller Utklipps-Forhåndsvisning */}
       <div className="studio-dot-grid p-4 lg:p-8 flex flex-col justify-between items-center">
-        <div className="w-full max-w-4xl flex items-center justify-between gap-2 mb-4">
-          <div>
-            <h1 className="text-sm font-semibold text-white">
-              Pro Mørkerom & 4K Master-eksport
-            </h1>
-            <p className="text-xs text-zinc-400">
-              Ikke-destruktiv fargegradering, filmkorn, skarphet og høyoppløselig eksport
-            </p>
+        {/* Verktøy-faner øverst */}
+        <div className="w-full max-w-4xl flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div className="flex items-center gap-1 p-1 rounded-xl bg-[#0D101A] border border-white/10">
+            {[
+              { id: 'grade' as DarkroomToolTab, label: 'Lys, Farge & 4K', icon: Sliders },
+              { id: 'inpaint' as DarkroomToolTab, label: 'Pensel-Redigering', icon: Brush },
+              { id: 'cutout' as DarkroomToolTab, label: 'Fjern Bakgrunn', icon: Scissors },
+            ].map((tb) => {
+              const Icon = tb.icon;
+              const active = toolTab === tb.id;
+              return (
+                <button
+                  key={tb.id}
+                  onClick={() => setToolTab(tb.id)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition ${
+                    active
+                      ? 'bg-indigo-600 text-white shadow'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{tb.label}</span>
+                </button>
+              );
+            })}
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              onMouseDown={() => setHoldingOriginal(true)}
-              onMouseUp={() => setHoldingOriginal(false)}
-              onMouseLeave={() => setHoldingOriginal(false)}
-              onTouchStart={() => setHoldingOriginal(true)}
-              onTouchEnd={() => setHoldingOriginal(false)}
-              className="px-3 py-1.5 rounded-lg bg-[#10131D] border border-white/10 text-xs text-zinc-300 hover:text-white flex items-center gap-1.5 select-none"
-            >
-              <Eye className="w-3.5 h-3.5 text-indigo-400" />
-              <span>Hold for Original</span>
-            </button>
-            <button
-              onClick={handleReset}
-              className="px-3 py-1.5 rounded-lg bg-[#10131D] border border-white/10 text-xs text-zinc-400 hover:text-white flex items-center gap-1.5"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Nullstill</span>
-            </button>
-          </div>
+
+          {toolTab === 'grade' && (
+            <div className="flex items-center gap-2">
+              <button
+                onMouseDown={() => setHoldingOriginal(true)}
+                onMouseUp={() => setHoldingOriginal(false)}
+                onMouseLeave={() => setHoldingOriginal(false)}
+                onTouchStart={() => setHoldingOriginal(true)}
+                onTouchEnd={() => setHoldingOriginal(false)}
+                className="px-3 py-1.5 rounded-lg bg-[#10131D] border border-white/10 text-xs text-zinc-300 hover:text-white flex items-center gap-1.5 select-none"
+              >
+                <Eye className="w-3.5 h-3.5 text-indigo-400" />
+                <span>Hold for Original</span>
+              </button>
+              <button
+                onClick={handleReset}
+                className="px-3 py-1.5 rounded-lg bg-[#10131D] border border-white/10 text-xs text-zinc-400 hover:text-white flex items-center gap-1.5"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Nullstill</span>
+              </button>
+            </div>
+          )}
         </div>
 
-        {/* Forhåndsvisningsramme */}
-        <div className="relative rounded-2xl overflow-hidden border border-white/10 shadow-[0_28px_70px_-15px_rgba(0,0,0,0.9)] bg-[#07080C] max-w-4xl">
+        {savedNotice && (
+          <div className="mb-3 px-4 py-2 rounded-xl bg-emerald-950/85 border border-emerald-400/40 text-xs text-emerald-200 flex items-center gap-2">
+            <Check className="w-4 h-4 text-emerald-400" />
+            <span>{savedNotice}</span>
+          </div>
+        )}
+
+        {toolError && (
+          <div className="mb-3 px-4 py-2 rounded-xl bg-rose-950/85 border border-rose-500/40 text-xs text-rose-200">
+            {toolError}
+          </div>
+        )}
+
+        {/* Hovedramme */}
+        <div
+          className="relative rounded-2xl overflow-hidden border border-white/10 shadow-[0_28px_70px_-15px_rgba(0,0,0,0.9)] max-w-4xl select-none"
+          style={{
+            background:
+              toolTab === 'cutout' && cutoutPreviewUrl && backdropId === 'transparent'
+                ? 'repeating-conic-gradient(#1f2433 0% 25%, #10131d 0% 50%) 50% / 20px 20px'
+                : '#07080C',
+          }}
+        >
           <img
-            src={item.imageUrl}
+            ref={imgRef}
+            onLoad={syncMaskCanvasSize}
+            src={
+              toolTab === 'cutout' && cutoutPreviewUrl
+                ? cutoutPreviewUrl
+                : item.imageUrl
+            }
             alt={item.title}
             style={{ filter: liveCssFilter }}
             className="max-h-[64vh] w-auto object-contain block transition-all duration-75"
+            draggable={false}
           />
 
-          {!holdingOriginal && activeLut.tintOverlay !== 'transparent' && (
-            <div
-              className="absolute inset-0 pointer-events-none"
-              style={{ backgroundColor: activeLut.tintOverlay }}
+          {/* Interaktivt Pensel-lerret oppå bildet i Inpaint-modus */}
+          {toolTab === 'inpaint' && (
+            <canvas
+              ref={maskCanvasRef}
+              onMouseDown={(e) => {
+                syncMaskCanvasSize();
+                setIsPainting(true);
+                paintAtClientCoords(e.clientX, e.clientY);
+              }}
+              onMouseMove={(e) => {
+                if (isPainting) paintAtClientCoords(e.clientX, e.clientY);
+              }}
+              onMouseUp={() => setIsPainting(false)}
+              onMouseLeave={() => setIsPainting(false)}
+              onTouchStart={(e) => {
+                syncMaskCanvasSize();
+                setIsPainting(true);
+                const t = e.touches[0];
+                if (t) paintAtClientCoords(t.clientX, t.clientY);
+              }}
+              onTouchMove={(e) => {
+                if (!isPainting) return;
+                const t = e.touches[0];
+                if (t) paintAtClientCoords(t.clientX, t.clientY);
+              }}
+              onTouchEnd={() => setIsPainting(false)}
+              className="absolute inset-0 w-full h-full cursor-crosshair touch-none"
             />
           )}
 
-          {!holdingOriginal && adj.vignette > 0 && (
+          {/* Lasteskjerm ved AI Inpaint eller Bakgrunnsfjerning */}
+          {(inpaintRunning || cutoutRunning) && (
+            <div className="absolute inset-0 bg-black/75 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
+              <Loader2 className="w-8 h-8 text-indigo-400 animate-spin mb-3" />
+              <p className="text-sm font-medium text-white">
+                {inpaintRunning
+                  ? inpaintStatus || 'Redigerer det malte området...'
+                  : 'Klipper ut motiv og hårstrå med BiRefNet AI...'}
+              </p>
+            </div>
+          )}
+
+          {toolTab === 'grade' &&
+            !holdingOriginal &&
+            activeLut.tintOverlay !== 'transparent' && (
+              <div
+                className="absolute inset-0 pointer-events-none"
+                style={{ backgroundColor: activeLut.tintOverlay }}
+              />
+            )}
+
+          {toolTab === 'grade' && !holdingOriginal && adj.vignette > 0 && (
             <div
               className="absolute inset-0 pointer-events-none"
               style={{
@@ -192,274 +499,407 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
             />
           )}
 
-          {!holdingOriginal && adj.overlayText.trim() && (
+          {toolTab === 'grade' && !holdingOriginal && adj.overlayText.trim() && (
             <div
               className={`absolute inset-0 p-6 pointer-events-none flex ${
                 adj.overlayPosition === 'center'
                   ? 'items-center justify-center text-center'
                   : adj.overlayPosition === 'bottom-center'
                     ? 'items-end justify-center text-center'
-                    : adj.overlayPosition === 'top-left'
-                      ? 'items-start justify-start'
-                      : 'items-end justify-start'
+                    : 'items-end justify-start text-left'
               }`}
             >
-              <span className="text-white font-semibold text-xl md:text-2xl drop-shadow-[0_3px_12px_rgba(0,0,0,0.85)] tracking-tight">
+              <span className="text-white font-bold text-xl lg:text-2xl tracking-tight drop-shadow-[0_4px_16px_rgba(0,0,0,0.95)]">
                 {adj.overlayText}
               </span>
             </div>
           )}
-
-          {holdingOriginal && (
-            <span className="absolute top-3 left-3 px-2.5 py-1 rounded bg-black/80 text-[11px] font-mono text-white border border-white/15">
-              ORIGINAL UBEHANDLET
-            </span>
-          )}
         </div>
 
-        <div className="mt-4 text-xs font-mono text-zinc-400 flex flex-wrap items-center gap-3">
-          <span>LUT: {activeLut.label}</span>
+        {/* Bunn-info */}
+        <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-zinc-400 font-mono">
+          <span>Original: {item.width}×{item.height}px</span>
           <span>·</span>
-          <span>
-            Ut-oppløsning: <strong className="text-zinc-200">{estOutW} × {estOutH} px</strong>
-          </span>
-          <span>·</span>
-          <span className="text-emerald-400">
-            {adj.upscaleFactor === 1
-              ? '0 øre ekstra'
-              : adj.upscaleFactor === 2
-                ? '2x Super-Res'
-                : '4K Ultra Master'}
+          <span className="text-indigo-300">
+            {toolTab === 'inpaint'
+              ? 'Piksel-lås aktiv: Alt utenfor penselen forblir 100 % urørt'
+              : toolTab === 'cutout'
+                ? cutoutProvider || 'BiRefNet Presisjons-utklipp'
+                : `Eksport-mål: ${estOutW}×${estOutH}px (${adj.upscaleFactor}x)`}
           </span>
         </div>
       </div>
 
-      {/* Høyre Kontrollpanel */}
-      <aside className="border-t lg:border-t-0 lg:border-l border-white/[0.07] bg-[#0A0C13] p-5 space-y-5 overflow-y-auto lg:max-h-[calc(100vh-3.5rem)]">
-        {/* 1. Kino & Film LUTs */}
-        <section>
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 block mb-2.5">
-            1. Fargeprofiler (Studio LUT)
-          </span>
-          <div className="grid grid-cols-2 gap-1.5">
-            {LUT_PRESETS.map((lut) => {
-              const active = adj.lutId === lut.id;
-              return (
-                <button
-                  key={lut.id}
-                  onClick={() => setAdj((p) => ({ ...p, lutId: lut.id }))}
-                  className={`p-2.5 rounded-xl border text-left transition ${
-                    active
-                      ? 'bg-indigo-500/20 border-indigo-400/50 text-white'
-                      : 'bg-[#10131D] border-white/[0.06] text-zinc-300 hover:border-white/15'
-                  }`}
-                >
-                  <div className="text-xs font-medium truncate">{lut.label}</div>
-                  <div className="text-[10px] text-zinc-500 truncate mt-0.5">
-                    {lut.subtitle}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </section>
+      {/* HØYRE SIDEFELT – skifter etter aktivt verktøy */}
+      <aside className="border-t lg:border-t-0 lg:border-l border-white/[0.07] bg-[#0B0D14] p-4 lg:p-5 space-y-5 overflow-y-auto max-h-[calc(100vh-3.5rem)]">
+        {/* === MODUS 2: PENSEL-REDIGERING (INPAINTING) === */}
+        {toolTab === 'inpaint' && (
+          <div className="space-y-4">
+            <div className="p-3.5 rounded-2xl bg-indigo-500/10 border border-indigo-400/30 space-y-1.5">
+              <div className="text-xs font-semibold text-white flex items-center gap-1.5">
+                <Brush className="w-4 h-4 text-indigo-400" />
+                <span>Smart Pensel-Redigering (Inpainting)</span>
+              </div>
+              <p className="text-[11px] text-zinc-300 leading-relaxed">
+                1. Mal med lilla pensel direkte over området i bildet du vil endre.
+                <br />
+                2. Beskriv endringen på norsk under. Kun det malte området byttes ut – resten av bildet låses 100 %!
+              </p>
+            </div>
 
-        {/* 2. Lys, Farge & Optisk Tekstur */}
-        <section className="space-y-3">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 block">
-            2. Finjustering av Lys & Optikk
-          </span>
-
-          {[
-            {
-              key: 'exposure' as const,
-              label: 'Eksponering (Lys)',
-              min: -40,
-              max: 40,
-            },
-            {
-              key: 'contrast' as const,
-              label: 'Kontrast & Dybde',
-              min: -40,
-              max: 40,
-            },
-            {
-              key: 'saturation' as const,
-              label: 'Fargemetning',
-              min: -50,
-              max: 50,
-            },
-            {
-              key: 'warmth' as const,
-              label: 'Fargetemperatur (Kald/Varm)',
-              min: -40,
-              max: 40,
-            },
-            {
-              key: 'sharpness' as const,
-              label: 'Mikro-skarphet',
-              min: 0,
-              max: 100,
-            },
-            {
-              key: 'vignette' as const,
-              label: 'Optisk Linsevignett',
-              min: 0,
-              max: 80,
-            },
-            {
-              key: 'grain' as const,
-              label: 'Analogt 35mm Filmkorn',
-              min: 0,
-              max: 70,
-            },
-          ].map((ctrl) => (
-            <div key={ctrl.key}>
-              <div className="flex justify-between text-[11px] mb-1">
-                <span className="text-zinc-400">{ctrl.label}</span>
-                <span className="font-mono text-zinc-200">
-                  {adj[ctrl.key] > 0 && ctrl.min < 0
-                    ? `+${adj[ctrl.key]}`
-                    : adj[ctrl.key]}
-                </span>
+            {/* Penselstørrelse & Viskelær */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-zinc-300 font-medium">Penselstørrelse</span>
+                <span className="font-mono text-zinc-400">{brushSize} px</span>
               </div>
               <input
                 type="range"
-                min={ctrl.min}
-                max={ctrl.max}
-                value={adj[ctrl.key]}
-                onChange={(e) =>
-                  setAdj((p) => ({
-                    ...p,
-                    [ctrl.key]: Number(e.target.value),
-                  }))
-                }
+                min={14}
+                max={120}
+                value={brushSize}
+                onChange={(e) => setBrushSize(Number(e.target.value))}
                 className="w-full studio-slider"
               />
-            </div>
-          ))}
-        </section>
 
-        {/* 3. Tekst- / Plakatlag */}
-        <section className="space-y-2 pt-2 border-t border-white/[0.06]">
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-            <Type className="w-3.5 h-3.5 text-indigo-400" />
-            <span>3. Tekst- / Kampanje-overlegg</span>
-          </div>
-          <input
-            type="text"
-            placeholder="Skriv overskrift eller vannmerke..."
-            value={adj.overlayText}
-            onChange={(e) =>
-              setAdj((p) => ({ ...p, overlayText: e.target.value }))
-            }
-            className="w-full bg-[#10131D] border border-white/[0.08] rounded-lg px-3 py-2 text-xs text-zinc-100"
-          />
-          {adj.overlayText.trim() && (
-            <div className="grid grid-cols-4 gap-1">
-              {(
-                [
-                  ['bottom-left', 'Nede V'],
-                  ['bottom-center', 'Nede Midt'],
-                  ['center', 'Senter'],
-                  ['top-left', 'Oppe V'],
-                ] as const
-              ).map(([pos, lbl]) => (
+              <div className="grid grid-cols-2 gap-2 pt-1">
                 <button
-                  key={pos}
-                  onClick={() => setAdj((p) => ({ ...p, overlayPosition: pos }))}
-                  className={`py-1 rounded text-[10px] border ${
-                    adj.overlayPosition === pos
-                      ? 'bg-indigo-500/25 border-indigo-400 text-white'
-                      : 'bg-[#10131D] border-white/[0.06] text-zinc-400'
+                  onClick={() => setEraserMode((v) => !v)}
+                  className={`py-2 px-3 rounded-xl text-xs border flex items-center justify-center gap-1.5 transition ${
+                    eraserMode
+                      ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                      : 'bg-[#111420] border-white/10 text-zinc-300'
                   }`}
                 >
-                  {lbl}
+                  <Eraser className="w-3.5 h-3.5" />
+                  <span>{eraserMode ? 'Viskelær PÅ' : 'Viskelær'}</span>
                 </button>
-              ))}
+                <button
+                  onClick={clearMaskCanvas}
+                  className="py-2 px-3 rounded-xl bg-[#111420] hover:bg-white/10 border border-white/10 text-xs text-zinc-300 flex items-center justify-center gap-1.5"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Tøm pensel</span>
+                </button>
+              </div>
             </div>
-          )}
-        </section>
 
-        {/* 4. Oppskalering & Tapsfri Eksport */}
-        <section className="space-y-3 pt-2 border-t border-white/[0.06]">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 block">
-            4. Oppskaler & Eksporter
-          </span>
+            {/* Hva skal endres */}
+            <div className="space-y-2 pt-2 border-t border-white/[0.06]">
+              <label className="block text-xs font-semibold text-zinc-200">
+                Hva vil du endre i det malte feltet?
+              </label>
+              <textarea
+                rows={3}
+                value={inpaintPromptNo}
+                onChange={(e) => setInpaintPromptNo(e.target.value)}
+                placeholder="F.eks. «Fjern dette objektet naturlig» eller «Bytt skjorten til en mørk dressjakke»..."
+                className="w-full bg-[#111420] border border-white/10 rounded-xl p-2.5 text-xs text-zinc-100 placeholder:text-zinc-500 resize-none"
+              />
 
-          <div className="grid grid-cols-3 gap-1.5">
-            {([1, 2, 4] as const).map((factor) => (
-              <button
-                key={factor}
-                onClick={() => setAdj((p) => ({ ...p, upscaleFactor: factor }))}
-                className={`py-2 rounded-lg border text-xs font-mono transition ${
-                  adj.upscaleFactor === factor
-                    ? 'bg-indigo-500/25 border-indigo-400 text-white'
-                    : 'bg-[#10131D] border-white/[0.06] text-zinc-400'
-                }`}
-              >
-                {factor === 1 ? '1x Standard' : factor === 2 ? '2x HD' : '4K Master'}
-              </button>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-3 gap-1.5">
-            {(
-              [
-                ['image/png', 'PNG (Tapsfri)'],
-                ['image/jpeg', 'JPG (Foto)'],
-                ['image/webp', 'WebP (Web)'],
-              ] as const
-            ).map(([fmt, label]) => (
-              <button
-                key={fmt}
-                onClick={() => setExportFormat(fmt)}
-                className={`py-1.5 rounded-lg border text-[11px] transition ${
-                  exportFormat === fmt
-                    ? 'bg-white/10 border-white/30 text-white'
-                    : 'bg-[#10131D] border-white/[0.06] text-zinc-400'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex flex-col gap-2 pt-1">
-            <button
-              disabled={isExporting}
-              onClick={handleExportDownload}
-              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-400 hover:to-violet-500 text-white text-xs font-semibold flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/25 transition"
-            >
-              {isExporting ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Download className="w-4 h-4" />
-              )}
-              <span>
-                Last ned ({estOutW}×{estOutH}px)
-              </span>
-            </button>
+              <div className="space-y-1">
+                <span className="text-[10px] text-zinc-500 block">
+                  Hurtigvalg:
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {INPAINT_SUGGESTIONS.map((s) => (
+                    <button
+                      key={s}
+                      onClick={() => setInpaintPromptNo(s)}
+                      className="text-[10px] px-2 py-1 rounded-lg bg-[#111420] hover:bg-indigo-500/20 border border-white/[0.07] text-zinc-300 text-left"
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
 
             <button
-              disabled={isExporting}
-              onClick={handleSaveCopyToStudio}
-              className="w-full py-2 rounded-xl bg-[#121624] hover:bg-[#191F32] border border-white/10 text-zinc-200 text-xs font-medium flex items-center justify-center gap-2 transition"
+              onClick={handleRunBrushInpaint}
+              disabled={inpaintRunning || !hasMaskStrokes}
+              className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-400 hover:to-violet-500 disabled:opacity-45 text-white text-xs font-semibold flex items-center justify-center gap-2 shadow-lg"
             >
-              {savedNotice ? (
+              {inpaintRunning ? (
                 <>
-                  <Check className="w-4 h-4 text-emerald-400" />
-                  <span className="text-emerald-300">Lagret i Studio-galleriet!</span>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Utfører pensel-redigering...</span>
                 </>
               ) : (
                 <>
-                  <Save className="w-3.5 h-3.5 text-indigo-400" />
-                  <span>Lagre som nytt bilde i Galleriet</span>
+                  <Sparkles className="w-4 h-4" />
+                  <span>Utfør Pensel-Endring nå</span>
                 </>
               )}
             </button>
           </div>
-        </section>
+        )}
+
+        {/* === MODUS 3: 1-KLIKKS BAKGRUNNSFJERNER === */}
+        {toolTab === 'cutout' && (
+          <div className="space-y-4">
+            <div className="p-3.5 rounded-2xl bg-indigo-500/10 border border-indigo-400/30 space-y-1.5">
+              <div className="text-xs font-semibold text-white flex items-center gap-1.5">
+                <Scissors className="w-4 h-4 text-indigo-400" />
+                <span>1-Klikks Bakgrunnsfjerner (BiRefNet AI)</span>
+              </div>
+              <p className="text-[11px] text-zinc-300 leading-relaxed">
+                Klipper ut personer, hårstrå og produkter med krystallklar kant på få sekunder – helt gratis via ZeroGPU eller lynraskt via fal.ai (~2 øre).
+              </p>
+            </div>
+
+            <button
+              onClick={handleRunCutout}
+              disabled={cutoutRunning}
+              className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-400 hover:to-violet-500 disabled:opacity-50 text-white text-xs font-semibold flex items-center justify-center gap-2 shadow-lg"
+            >
+              {cutoutRunning ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Klipper ut motiv...</span>
+                </>
+              ) : (
+                <>
+                  <Scissors className="w-4 h-4" />
+                  <span>
+                    {cutoutRawPng ? 'Klipp ut på nytt' : 'Fjern bakgrunn med 1 klikk'}
+                  </span>
+                </>
+              )}
+            </button>
+
+            {cutoutRawPng && (
+              <div className="space-y-3 pt-2 border-t border-white/[0.07]">
+                <span className="text-xs font-semibold text-zinc-200 block">
+                  Velg ny bakgrunn:
+                </span>
+                <div className="grid grid-cols-1 gap-2">
+                  {STUDIO_BACKDROPS.map((bg) => (
+                    <button
+                      key={bg.id}
+                      onClick={() => handleSelectBackdrop(bg.id)}
+                      className={`p-2 rounded-xl border flex items-center gap-3 text-left transition ${
+                        backdropId === bg.id
+                          ? 'bg-indigo-500/20 border-indigo-400 text-white'
+                          : 'bg-[#111420] border-white/10 text-zinc-300'
+                      }`}
+                    >
+                      <span
+                        className="w-7 h-7 rounded-lg border border-white/20 shrink-0"
+                        style={{ background: bg.previewCss }}
+                      />
+                      <span className="text-xs font-medium">{bg.label}</span>
+                    </button>
+                  ))}
+                </div>
+
+                <div className="space-y-2 pt-2">
+                  <a
+                    href={cutoutPreviewUrl || cutoutRawPng}
+                    download={`utklippet-${item.seed}.png`}
+                    className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-2"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Last ned ferdig PNG</span>
+                  </a>
+
+                  <button
+                    onClick={handleSaveCutoutToStudio}
+                    className="w-full py-2 px-4 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs text-zinc-200 flex items-center justify-center gap-2"
+                  >
+                    <Save className="w-3.5 h-3.5 text-indigo-400" />
+                    <span>Lagre kopi i Studio-filmrullen</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* === MODUS 1: FARGEGRADING & 4K EKSPORT === */}
+        {toolTab === 'grade' && (
+          <>
+            {/* 1-Klikks AI Auto-Kalibrering */}
+            <button
+              onClick={handleAutoCalibrateGrade}
+              disabled={autoCalibrating}
+              className="w-full py-2.5 px-3.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/35 text-indigo-100 text-xs font-semibold flex items-center justify-center gap-2 transition"
+            >
+              {autoCalibrating ? (
+                <Loader2 className="w-4 h-4 animate-spin text-indigo-300" />
+              ) : (
+                <Wand2 className="w-4 h-4 text-indigo-300" />
+              )}
+              <span>AI Auto-Kalibrer Lys, Farge & Skarphet (0 kr)</span>
+            </button>
+
+            {/* 1. Film Stock LUTs */}
+            <div>
+              <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-2">
+                Filmprofil / Farge-LUT
+              </label>
+              <div className="grid grid-cols-2 gap-1.5">
+                {LUT_PRESETS.map((lut) => {
+                  const active = adj.lutId === lut.id;
+                  return (
+                    <button
+                      key={lut.id}
+                      onClick={() => setAdj((p) => ({ ...p, lutId: lut.id }))}
+                      className={`p-2 rounded-xl border text-left transition-all ${
+                        active
+                          ? 'bg-indigo-500/20 border-indigo-400/50 text-white'
+                          : 'bg-[#10131D] border-white/[0.06] text-zinc-400 hover:text-zinc-200'
+                      }`}
+                    >
+                      <div className="text-xs font-medium truncate">
+                        {lut.label}
+                      </div>
+                      <div className="text-[10px] text-zinc-500 truncate">
+                        {lut.subtitle}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 2. Eksponering, Kontrast, Fargevarme & Skarphet */}
+            <div className="space-y-3 pt-2 border-t border-white/[0.06]">
+              <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                Tone, Skarphet & Filmtekstur
+              </label>
+
+              {[
+                { key: 'exposure', label: 'Eksponering', min: -40, max: 40 },
+                { key: 'contrast', label: 'Kontrast', min: -40, max: 50 },
+                { key: 'saturation', label: 'Fargemetning', min: -60, max: 60 },
+                { key: 'warmth', label: 'Temperatur (Kjølig/Varm)', min: -40, max: 40 },
+                { key: 'sharpness', label: 'Optisk Skarphet (Detaljer)', min: 0, max: 100 },
+                { key: 'vignette', label: 'Optisk Vignett', min: 0, max: 80 },
+                { key: 'grain', label: 'Analogt Filmkorn (35mm)', min: 0, max: 70 },
+              ].map((slider) => {
+                const val = adj[slider.key as keyof DarkroomAdjustments] as number;
+                return (
+                  <div key={slider.key}>
+                    <div className="flex justify-between text-xs mb-1">
+                      <span className="text-zinc-300">{slider.label}</span>
+                      <span className="font-mono text-zinc-400">
+                        {val > 0 ? `+${val}` : val}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={slider.min}
+                      max={slider.max}
+                      value={val}
+                      onChange={(e) =>
+                        setAdj((p) => ({
+                          ...p,
+                          [slider.key]: Number(e.target.value),
+                        }))
+                      }
+                      className="w-full studio-slider"
+                    />
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* 3. Plakat-tekst / Typografi */}
+            <div className="space-y-2 pt-2 border-t border-white/[0.06]">
+              <label className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                <Type className="w-3.5 h-3.5 text-indigo-400" />
+                <span>Valgfri Plakat-tekst / Kampanjetittel</span>
+              </label>
+              <input
+                type="text"
+                value={adj.overlayText}
+                onChange={(e) =>
+                  setAdj((p) => ({ ...p, overlayText: e.target.value }))
+                }
+                placeholder="Skriv tekst som brennes inn ved eksport..."
+                className="w-full bg-[#10131D] border border-white/[0.08] rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-indigo-500/60"
+              />
+            </div>
+
+            {/* 4. Super-Resolution Oppskalering & Format */}
+            <div className="space-y-3 pt-2 border-t border-white/[0.06]">
+              <label className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
+                <span>Oppskalering & Filformat</span>
+              </label>
+
+              <div className="grid grid-cols-3 gap-1.5">
+                {[
+                  { factor: 1 as const, label: '1x Original' },
+                  { factor: 2 as const, label: '2x Studio HD' },
+                  { factor: 4 as const, label: '4K Ultra Print' },
+                ].map((opt) => (
+                  <button
+                    key={opt.factor}
+                    onClick={() =>
+                      setAdj((p) => ({ ...p, upscaleFactor: opt.factor }))
+                    }
+                    className={`py-2 px-2 rounded-lg text-xs font-medium border transition-all ${
+                      adj.upscaleFactor === opt.factor
+                        ? 'bg-indigo-500/20 border-indigo-400/50 text-indigo-200'
+                        : 'bg-[#10131D] border-white/[0.06] text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-3 gap-1.5">
+                {[
+                  { mime: 'image/png' as const, label: 'PNG (Tapsfri)' },
+                  { mime: 'image/jpeg' as const, label: 'JPG (94%)' },
+                  { mime: 'image/webp' as const, label: 'WebP (Web)' },
+                ].map((f) => (
+                  <button
+                    key={f.mime}
+                    onClick={() => setExportFormat(f.mime)}
+                    className={`py-1.5 px-2 rounded-lg text-[11px] font-mono border transition-all ${
+                      exportFormat === f.mime
+                        ? 'bg-white/10 border-white/30 text-white'
+                        : 'bg-[#10131D] border-white/[0.06] text-zinc-400'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Eksport-knapper */}
+            <div className="space-y-2 pt-2">
+              <button
+                onClick={handleExportDownload}
+                disabled={isExporting}
+                className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-400 hover:to-violet-500 text-white text-xs font-semibold flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/25 transition-all"
+              >
+                {isExporting ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Download className="w-4 h-4" />
+                )}
+                <span>
+                  Last ned Master ({estOutW}×{estOutH})
+                </span>
+              </button>
+
+              <button
+                onClick={handleSaveCopyToStudio}
+                disabled={isExporting}
+                className="w-full py-2.5 px-4 rounded-xl bg-[#121623] hover:bg-[#181D2E] border border-white/10 text-xs font-medium text-zinc-200 flex items-center justify-center gap-2 transition-all"
+              >
+                <Save className="w-3.5 h-3.5 text-indigo-400" />
+                <span>Lagre redigert versjon i Studio</span>
+              </button>
+            </div>
+          </>
+        )}
       </aside>
     </div>
   );
