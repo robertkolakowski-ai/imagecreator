@@ -381,6 +381,44 @@ export const App: React.FC = () => {
       />
 
       <div className="flex-1">
+        {(activeTab === 'overview' ||
+          activeTab === 'guide' ||
+          activeTab === 'graph') && (
+          <div className="border-b border-white/[0.07] bg-[#0B0D14]">
+            <div className="max-w-6xl mx-auto px-4 lg:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { id: 'overview', label: '1. Slik fungerer alt (Brukerveiledning)' },
+                    { id: 'guide', label: '2. AI-Modeller & Tips' },
+                    { id: 'graph', label: '3. AI-Agentene under panseret' },
+                  ] as Array<{ id: MainTabId; label: string }>
+                ).map((sub) => (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    onClick={() => setActiveTab(sub.id)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition ${
+                      activeTab === sub.id
+                        ? 'bg-indigo-600 border-indigo-400 text-white'
+                        : 'bg-[#111420] border-white/[0.07] text-zinc-300 hover:text-white'
+                    }`}
+                  >
+                    {sub.label}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('studio')}
+                className="text-xs text-indigo-300 hover:text-white"
+              >
+                ← Tilbake til Skaperstudio
+              </button>
+            </div>
+          </div>
+        )}
+
         {activeTab === 'overview' && (
           <AppOverviewView
             onNavigateTab={setActiveTab}

@@ -4,6 +4,7 @@ import {
   Check,
   KeyRound,
   Lock,
+  Settings,
   ShieldCheck,
   TrendingDown,
   Zap,
@@ -59,6 +60,27 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
 
   return (
     <div className="max-w-6xl mx-auto p-4 lg:p-6 space-y-6">
+      {/* Sidehode: Tydelig samlet Innstillinger-, API-nøkkel- og Økonomiside */}
+      <header className="studio-surface rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-center">
+            <Settings className="w-5 h-5 text-indigo-300" />
+          </div>
+          <div>
+            <h1 className="text-lg font-bold text-white leading-tight">
+              Innstillinger, API-nøkler & Økonomi
+            </h1>
+            <p className="text-xs text-zinc-400">
+              Legg inn tjeneste-nøkler, lås appen med PIN, og følg ditt NOK-forbruk — atskilt fra selve bildeskapingen.
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 text-[11px] font-mono text-zinc-400">
+          <ShieldCheck className="w-4 h-4 text-emerald-400" />
+          <span>Kryptert lagring · Kun på denne enheten</span>
+        </div>
+      </header>
+
       {/* Økonomioversikt */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="studio-surface rounded-2xl p-5">
