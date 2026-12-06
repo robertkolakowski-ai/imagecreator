@@ -1,5 +1,6 @@
 import {
   AgentGraphBlueprint,
+  ParsedStudioIntent,
   ProviderId,
   StudioGenerationRequest,
   StudioGraphExecutionResult,
@@ -15,8 +16,8 @@ import {
 import {
   detectPromptLanguage,
   extractQuotedText,
-  translateNorwegianConceptToStudioEnglish,
 } from './dictionary';
+import { parseSemanticStudioIntent } from './intentParser';
 
 export const STUDIO_RUNTIME_BLUEPRINT: AgentGraphBlueprint = {
   id: 'studio-runtime-graph',
@@ -128,9 +129,11 @@ export const STUDIO_RUNTIME_BLUEPRINT: AgentGraphBlueprint = {
 
 export function executeStudioGraph(
   req: StudioGenerationRequest,
-  preTranslatedSubject?: string
+  preTranslatedSubject?: string,
+  preParsedIntent?: ParsedStudioIntent
 ): StudioGraphExecutionResult {
   const cleanPrompt = req.prompt.trim() || 'Dramatisk norsk fjordlandskap i gyllen kveldssol';
+  const priorityNote = (req.userPriorityInstruction || '').trim();
   const genreSpec = GENRES[req.genre] ?? GENRES.photorealism;
   const aspectSpec = ASPECT_RATIOS[req.aspectRatio] ?? ASPECT_RATIOS['16:9'];
   const tierSpec = QUALITY_TIERS[req.qualityTier] ?? QUALITY_TIERS.free;
@@ -145,9 +148,13 @@ export function executeStudioGraph(
       ? Math.floor(req.seed)
       : Math.floor(100000 + Math.random() * 899999);
 
-  // --- AGENT 1: Intensjons- & Sjanger-analytiker ---
-  const lang = detectPromptLanguage(cleanPrompt);
-  const quotedText = extractQuotedText(cleanPrompt);
+  // --- AGENT 1: Semantisk Intensjons- & Sjanger-analytiker ---
+  const lang = detectPromptLanguage(`${priorityNote} ${cleanPrompt}`.trim());
+  const quotedText = extractQuotedText(`${priorityNote} ${cleanPrompt}`.trim());
+  const resolvedIntent: ParsedStudioIntent =
+    preParsedIntent ??
+    parseSemanticStudioIntent(cleanPrompt, priorityNote, preTranslatedSubject);
+
   const mentionsPerson =
     /(?<![\p{L}\p{N}])(kvinne|dame|mann|person|ansikt|portrett|jente|gutt|barn|fisker|modell|woman|lady|man|girl|boy|portrait|person)(?![\p{L}\p{N}])/iu.test(
       cleanPrompt
@@ -156,47 +163,48 @@ export function executeStudioGraph(
   const node1: StudioGraphTraceNode = {
     nodeId: 'intent_analyst',
     name: 'Intensjons- & Sjanger-analytiker',
-    role: 'Motiv- & språkanalyse',
+    role: 'Semantisk språk- & instruksanalyse',
     status: 'completed',
-    durationMs: 18,
-    summary: `Språk: ${lang === 'no' ? 'Norsk' : lang === 'mixed' ? 'Norsk/Engelsk' : 'Engelsk'} · Sjanger: ${genreSpec.shortLabel}${quotedText ? ` · Tekst: "${quotedText}"` : ''}`,
+    durationMs: 24,
+    summary: resolvedIntent.understoodSummaryNo,
     highlights: [
-      `Detektert språk: ${lang.toUpperCase()}`,
-      `Fotomodus: ${genreSpec.isPhotographic ? 'Fysisk kameraoptikk aktiv' : 'Kunstnerisk/grafisk medium aktiv'}`,
-      mentionsPerson ? 'Anatomi- & hudteksturbeskyttelse aktivert' : 'Miljø- & materialfokus aktivert',
-      ...(quotedText ? [`Eksakt typografi låst: "${quotedText}"`] : []),
+      `Tolk: ${resolvedIntent.interpreterEngine}`,
+      ...resolvedIntent.detectedActionsNo.slice(0, 4).map((a) => `✓ ${a}`),
+      ...(resolvedIntent.extractedNegativesEn.length > 0
+        ? [`Ekskludert fra bilde: ${resolvedIntent.extractedNegativesEn.join(', ')}`]
+        : []),
     ],
     payload: {
       detectedLanguage: lang,
       genre: req.genre,
       mentionsPerson,
       quotedText,
+      parsedIntent: resolvedIntent,
     },
   };
 
   // --- AGENT 2: Magisk Prompt-regissør ---
-  const translatedSubject =
-    preTranslatedSubject && preTranslatedSubject.trim().length > 0
-      ? preTranslatedSubject.trim()
-      : translateNorwegianConceptToStudioEnglish(cleanPrompt);
-
+  const translatedSubject = resolvedIntent.englishVisualDirective;
   const directedCore = translatedSubject;
 
   const node2: StudioGraphTraceNode = {
     nodeId: 'prompt_director',
     name: 'Magisk Prompt-regissør',
-    role: 'Norsk → Studio Engelsk regi',
+    role: 'Norsk → Presis Visuell Regi',
     status: 'completed',
-    durationMs: 34,
+    durationMs: 36,
     summary: req.magicPrompt
-      ? 'Utvidet norsk idé til strukturert engelsk studio-beskrivelse'
-      : 'Rå-prompt beholdt uendret (Magisk Prompt avslått)',
+      ? 'Konvertert norsk beskjed til konfliktfri engelsk bilde-instruks (brukerønske først)'
+      : 'Rå-prompt oversatt uten ekstra stilforsterkning',
     highlights: [
-      req.magicPrompt ? 'Norsk visuelt leksikon brukt med bevarte stedsnavn' : 'Direkte prompt-modus',
+      priorityNote
+        ? `1. prioritet gitt til: «${priorityNote.slice(0, 56)}»`
+        : 'Norsk visuelt leksikon & semantisk negasjonsrens aktiv',
       `Komposisjonsanker lagt til for ${genreSpec.shortLabel}`,
     ],
     payload: {
       originalPrompt: cleanPrompt,
+      userPriorityInstruction: priorityNote || null,
       translatedSubject,
       magicPromptEnabled: req.magicPrompt,
     },
@@ -262,6 +270,7 @@ export function executeStudioGraph(
 
   const negativeList = [
     ...(req.negativePrompt ? [req.negativePrompt.trim()] : []),
+    ...resolvedIntent.extractedNegativesEn,
     ...genreSpec.negativeTokens,
     'blurry, low quality, jpeg artifacts, watermark, signature, cropped',
   ];
@@ -449,6 +458,7 @@ export function executeStudioGraph(
     estimatedCostOre: totalCostOre,
     recommendedLut: genreSpec.recommendedLut,
     qualityScoreEstimate,
+    parsedIntent: resolvedIntent,
     nodes: [node1, node2, node3, node4, node5, node6],
   };
 }

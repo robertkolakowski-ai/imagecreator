@@ -252,8 +252,12 @@ var NORWEGIAN_VISUAL_LEXICON = [
   [nw("oppover"), "upward"],
   [nw("horisontal"), "horizontal"],
   [nw("vannspeiling(er)?"), "water reflections"],
-  [nw("behold"), "keep"],
+  [nw("behold(e)?"), "keep"],
   [nw("uendret"), "completely unchanged"],
+  [nw("ullk\xE5pe|k\xE5pe"), "tailored wool coat"],
+  [nw("\xE5pen\\s+skjortekrage"), "open shirt collar"],
+  [nw("ren\\s+flate"), "clean unbranded surface"],
+  [nw("lysne\\s+poser"), "brighten bags"],
   [
     nw("profesjonelt\\s+skandinavisk\\s+linkedin-portrett\\s+av\\s+denne\\s+personen"),
     "professional Scandinavian executive LinkedIn headshot of this person"

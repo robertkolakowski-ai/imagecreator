@@ -4,6 +4,7 @@ import {
   enrichNorwegianLandmarks,
 } from '@agents/studio-graph/dictionary';
 import { executeStudioGraph } from '@agents/studio-graph/executeStudioGraph';
+import { parseSemanticStudioIntent } from '@agents/studio-graph/intentParser';
 import {
   StudioGenerationRequest,
   StudioGraphExecutionResult,
@@ -75,8 +76,9 @@ async function translateBrowserFallback(rawPrompt: string): Promise<string | und
   return undefined;
 }
 
-async function planWithAgentGraph(
-  request: StudioGenerationRequest
+export async function planWithAgentGraph(
+  request: StudioGenerationRequest,
+  apiKeys?: ProviderApiKeys
 ): Promise<StudioGraphExecutionResult> {
   const lightReq: StudioGenerationRequest = {
     ...request,
@@ -87,17 +89,43 @@ async function planWithAgentGraph(
     const res = await fetch('/api/agent-graph/plan', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(lightReq),
+      body: JSON.stringify({
+        ...lightReq,
+        accessPin: apiKeys?.accessPin,
+        apiKeys: apiKeys
+          ? {
+              openaiKey: apiKeys.openaiKey,
+              geminiKey: apiKeys.geminiKey,
+              togetherKey: apiKeys.togetherKey,
+              hfToken: apiKeys.hfToken,
+            }
+          : undefined,
+      }),
     });
     if (res.ok) {
       const text = await res.text();
       return JSON.parse(text) as StudioGraphExecutionResult;
     }
   } catch {
-    // Fallback til lokal graf-motor + nettleser-oversettelse
+    // Fallback til lokal semantisk tolk + nettleser-oversettelse
   }
-  const browserTranslated = await translateBrowserFallback(lightReq.prompt);
-  return executeStudioGraph(lightReq, browserTranslated);
+  const combinedNo = [
+    lightReq.userPriorityInstruction || '',
+    lightReq.prompt,
+  ]
+    .filter(Boolean)
+    .join(', ');
+  const browserTranslated = await translateBrowserFallback(combinedNo);
+  const localIntent = parseSemanticStudioIntent(
+    lightReq.prompt,
+    lightReq.userPriorityInstruction || '',
+    browserTranslated
+  );
+  return executeStudioGraph(
+    lightReq,
+    localIntent.englishVisualDirective,
+    localIntent
+  );
 }
 
 async function extractGradioFirstImageDataUrl(resultData: unknown): Promise<string> {
@@ -344,14 +372,28 @@ async function browserStudioPortraitBackdropComposite(
       ? (hfToken.trim() as `hf_${string}`)
       : undefined;
 
-  // Hvis brukeren ba om rynkedemping / glattere hud, kjør ekte kantbevarende hudretusj først!
-  const wantsSkinRetouch =
+  const rd = trace.parsedIntent?.retouchDirectives;
+  const fallbackWrinkle =
     /wrinkle|rynke|rejuvenated|smooth.*skin|crow.?s\s+feet|forehead\s+lines|under-eye/i.test(
       trace.masterPrompt
-    );
-  const preparedPortraitUrl = wantsSkinRetouch
-    ? await applyPortraitSkinRetouch(referenceImageDataUrl, 78)
-    : referenceImageDataUrl;
+    )
+      ? 78
+      : 0;
+
+  const preparedPortraitUrl = await applyPortraitSkinRetouch(
+    referenceImageDataUrl,
+    {
+      wrinkleSmoothPct: Math.max(rd?.wrinkleSmoothPct || 0, fallbackWrinkle),
+      underEyeBrightenPct: rd?.underEyeBrightenPct || 0,
+      skinGlowWarmth: rd?.skinGlowWarmth || 0,
+      eyeClarityPct: rd?.eyeClarityPct || 0,
+    }
+  );
+
+  // Hvis brukeren eksplisitt ba om å BEHOLDE original bakgrunn, rør aldri bakgrunnen!
+  if (rd?.keepOriginalBackground) {
+    return preparedPortraitUrl;
+  }
 
   const origImg = await loadImgElement(preparedPortraitUrl);
   const w = origImg.naturalWidth || 896;
@@ -679,15 +721,17 @@ export async function runStudioImageSynthesis(
   onProgress?.({
     stepIndex: 0,
     nodeId: 'intent_analyst',
-    message: 'Analyserer norsk beskrivelse, sjanger og typografi...',
+    message: 'Tolker beskjeden din med norsk AI-språkanalyse...',
   });
-  const trace = await planWithAgentGraph(request);
+  const trace = await planWithAgentGraph(request, apiKeys);
 
   await delay(120);
   onProgress?.({
     stepIndex: 1,
     nodeId: 'prompt_director',
-    message: 'Oversetter norsk motiv til strukturert engelsk studio-regi...',
+    message:
+      trace.parsedIntent?.understoodSummaryNo ||
+      'Oversetter norsk motiv til strukturert engelsk studio-regi...',
   });
 
   await delay(120);
@@ -887,6 +931,28 @@ export async function runStudioImageSynthesis(
         ? `${serverData.errorMessage}${details ? ` (${details})` : ''}`
         : `Kunne ikke generere bilde akkurat nå. ${details}`
     );
+  }
+
+  // Hvis portrettredigering ble kjørt via AI-modell (ikke BiRefNet, som allerede har retusjert)
+  // og brukeren eksplisitt ba om rynke-/under-øyne-retusj, legg på kalibrert etter-polering!
+  const rdFinal = trace.parsedIntent?.retouchDirectives;
+  if (
+    request.referenceImageDataUrl &&
+    imageUrl &&
+    !providerUsed.includes('BiRefNet') &&
+    rdFinal &&
+    (rdFinal.wrinkleSmoothPct >= 60 || rdFinal.underEyeBrightenPct >= 50)
+  ) {
+    try {
+      imageUrl = await applyPortraitSkinRetouch(imageUrl, {
+        wrinkleSmoothPct: Math.round(rdFinal.wrinkleSmoothPct * 0.52),
+        underEyeBrightenPct: Math.round(rdFinal.underEyeBrightenPct * 0.55),
+        skinGlowWarmth: Math.round(rdFinal.skinGlowWarmth * 0.5),
+        eyeClarityPct: Math.round(rdFinal.eyeClarityPct * 0.5),
+      });
+    } catch {
+      // Behold AI-resultatet uendret ved CORS-feil
+    }
   }
 
   onProgress?.({

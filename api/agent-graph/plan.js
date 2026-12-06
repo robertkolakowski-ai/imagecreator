@@ -577,8 +577,12 @@ var NORWEGIAN_VISUAL_LEXICON = [
   [nw("oppover"), "upward"],
   [nw("horisontal"), "horizontal"],
   [nw("vannspeiling(er)?"), "water reflections"],
-  [nw("behold"), "keep"],
+  [nw("behold(e)?"), "keep"],
   [nw("uendret"), "completely unchanged"],
+  [nw("ullk\xE5pe|k\xE5pe"), "tailored wool coat"],
+  [nw("\xE5pen\\s+skjortekrage"), "open shirt collar"],
+  [nw("ren\\s+flate"), "clean unbranded surface"],
+  [nw("lysne\\s+poser"), "brighten bags"],
   [
     nw("profesjonelt\\s+skandinavisk\\s+linkedin-portrett\\s+av\\s+denne\\s+personen"),
     "professional Scandinavian executive LinkedIn headshot of this person"
@@ -805,9 +809,197 @@ function translateNorwegianConceptToStudioEnglish(rawPrompt) {
   return working.replace(/\s+/g, " ").trim();
 }
 
+// agents/studio-graph/intentParser.ts
+var CONVERSATIONAL_PREFIX_RE = /^(?:hei[,!\s]+)?(?:kan\s+du\s+|kunne\s+du\s+|vil\s+du\s+|vær\s+så\s+snill\s+(?:og|å)\s+|jeg\s+(?:vil|ønsker|skulle\s+ønske)\s+(?:gjerne\s+)?(?:at\s+du\s+|å\s+)?|prøv\s+å\s+|sørg\s+for\s+(?:å|at)\s+|gjør\s+sånn\s+at\s+|hadde\s+vært\s+(?:fint|supert|flott)\s+(?:om\s+du\s+|å\s+)?)+/giu;
+function stripConversationalWrappers(text) {
+  return text.trim().replace(CONVERSATIONAL_PREFIX_RE, "").replace(/\bkan\s+du\s+(fjerne|dempe|glatte|redusere|legge\s+til|bytte|endre|gjøre|lage|ta\s+bort|fikse|lysne)\b/giu, "$1").replace(/\?+$/g, "").trim();
+}
+function parseSemanticStudioIntent(rawPrompt, userPriorityNote = "", preTranslatedEnglish) {
+  const trimmedNote = userPriorityNote.trim();
+  const trimmedRaw = rawPrompt.trim();
+  const combinedNo = trimmedNote && trimmedRaw.toLowerCase().includes(trimmedNote.toLowerCase()) ? trimmedRaw : [trimmedNote, trimmedRaw].filter(Boolean).join(". ");
+  const focusText = (trimmedNote || trimmedRaw).toLowerCase();
+  const fullLower = combinedNo.toLowerCase();
+  const actionsNo = [];
+  const extractedNegativesEn = [];
+  const extraEnglishDirectives = [];
+  const retouch = {
+    wrinkleSmoothPct: 0,
+    underEyeBrightenPct: 0,
+    skinGlowWarmth: 0,
+    eyeClarityPct: 0,
+    keepOriginalClothes: false,
+    keepOriginalBackground: false
+  };
+  const mentionsWrinklesOrAging = /rynke|furer|linjer\s+i\s+(?:ansikt|panne|hud)|smilerynker|kråketær|glatt(?:ere|e)?\s+(?:ut\s+)?hud|yngre|foryng|wrinkle|forehead\s+lines|crow'?s\s+feet|smoother\s+skin/iu.test(
+    fullLower
+  );
+  if (mentionsWrinklesOrAging) {
+    const isStrong = /større\s+del|store\s+deler|mesteparten|mye\s+mindre|kraftig|betydelig|ekstra|veldig|alle\s+rynke|helt\s+glatt|\b(?:8|10|12|15)\s*år\s+yngre|mye\s+yngre|major|most\s+of\s+the\s+wrinkles|significantly/iu.test(
+      fullLower
+    );
+    const isSubtle = /\blitt\s+(?:mindre\s+rynke|glattere)|svakt|forsiktig|diskret|ørlite/iu.test(
+      fullLower
+    ) && !isStrong;
+    if (isStrong) {
+      retouch.wrinkleSmoothPct = 86;
+      actionsNo.push("Sterk rynkedemping (86 %)");
+      extraEnglishDirectives.push(
+        "dramatically smooth and remove the majority of facial wrinkles, deep forehead creases, crow\u2019s feet, and nasolabial lines for a noticeably younger, well-rested natural skin appearance"
+      );
+    } else if (isSubtle) {
+      retouch.wrinkleSmoothPct = 52;
+      actionsNo.push("Naturlig lett rynkedemping (52 %)");
+      extraEnglishDirectives.push(
+        "gently soften fine facial lines and forehead creases while keeping natural character"
+      );
+    } else {
+      retouch.wrinkleSmoothPct = 74;
+      actionsNo.push("Tydelig rynke- & linjedemping (74 %)");
+      extraEnglishDirectives.push(
+        "visibly smooth facial wrinkles, forehead lines, and crow\u2019s feet for refreshed smooth skin"
+      );
+    }
+  }
+  if (/poser\s+under\s+øynene|mørke\s+ringer|trøtt(?:e)?\s+(?:ut|øyne|ansikt)|uthvilt|friskere\s+blikk|under[\s-]eye|dark\s+circles|eye\s+bags/iu.test(
+    fullLower
+  )) {
+    retouch.underEyeBrightenPct = 75;
+    if (retouch.wrinkleSmoothPct < 55) retouch.wrinkleSmoothPct = 58;
+    actionsNo.push("Lysner m\xF8rke ringer/poser under \xF8ynene");
+    extraEnglishDirectives.push(
+      "remove dark under-eye circles and eye bags for a bright, well-rested look"
+    );
+  }
+  if (/glød|solglød|litt\s+brun|solbrun|mindre\s+blek|varmere\s+hud|friskere\s+(?:hud|farge)|healthy\s+glow|warmer\s+skin/iu.test(
+    fullLower
+  )) {
+    retouch.skinGlowWarmth = 34;
+    actionsNo.push("Varmere, friskere hudgl\xF8d");
+    extraEnglishDirectives.push("healthy warm Scandinavian skin glow and even complexion");
+  } else if (/mindre\s+rød|demp(?:e)?\s+rødhet|rødflammet|redness/iu.test(fullLower)) {
+    retouch.skinGlowWarmth = -25;
+    actionsNo.push("Demper r\xF8dhet i huden");
+    extraEnglishDirectives.push("even neutral skin tone without facial redness");
+  }
+  if (/klarere\s+blikk|øyeglans|lysglimt\s+i\s+blikket|skarpere\s+øyne|liv\s+i\s+øynene|catchlight/iu.test(
+    fullLower
+  )) {
+    retouch.eyeClarityPct = 65;
+    actionsNo.push("Klarere blikk & \xF8yeglans");
+    extraEnglishDirectives.push("tack-sharp iris detail with natural studio catchlights in the eyes");
+  }
+  if (/stort\s+smil|bredt\s+smil|vis(?:e)?\s+tenner|smil\s+mye/iu.test(fullLower)) {
+    actionsNo.push("\xC5pent, bredt smil");
+    extraEnglishDirectives.push("a warm, confident open smile showing natural teeth");
+  } else if (/varmere\s+smil|vennlig(?:ere)?\s+smil|litt\s+mer\s+smil|smil(?:ende)?/iu.test(fullLower)) {
+    actionsNo.push("Varmt, vennlig smil");
+    extraEnglishDirectives.push("a warm, approachable natural smile");
+  } else if (/seriøs|alvorlig|uten\s+smil|nøytralt\s+ansikt/iu.test(fullLower)) {
+    actionsNo.push("Rolig, seri\xF8st uttrykk");
+    extraEnglishDirectives.push("a calm, composed executive expression");
+  }
+  if (/\b(?:uten|ikke(?:\s+ha)?|dropp|fjern|ta\s+(?:av|bort|vekk))\s+slips(?:et)?\b/iu.test(fullLower)) {
+    actionsNo.push("Uten slips (\xE5pen skjortekrage)");
+    extraEnglishDirectives.push("open shirt collar with a bare neck");
+    extractedNegativesEn.push("necktie, tie, bow tie");
+  } else if (/\b(?:med|behold|legg\s+til|ha\s+på)\s+slips(?:et)?\b/iu.test(fullLower)) {
+    actionsNo.push("Med slips");
+    extraEnglishDirectives.push("wearing a classic silk necktie");
+  }
+  if (/\b(?:uten|ikke(?:\s+ha)?|dropp|fjern|ta\s+(?:av|bort|vekk))\s+briller|brillene\b/iu.test(fullLower)) {
+    actionsNo.push("Uten briller");
+    extraEnglishDirectives.push("clear bare face with unobstructed eyes and no eyewear");
+    extractedNegativesEn.push("eyeglasses, spectacles, glasses, sunglasses, frames");
+  } else if (/gjenskinn\s+i\s+brille|lysrefleks(?:er)?\s+i\s+(?:eventuelle\s+)?brille/iu.test(fullLower)) {
+    actionsNo.push("Fjerner brillegjenskinn");
+    extraEnglishDirectives.push("crystal-clear anti-reflective eyeglass lenses with zero glare");
+    extractedNegativesEn.push("lens glare, green reflection on glasses");
+  }
+  if (/\b(?:uten|ikke(?:\s+ha)?|fjern|ta\s+bort|barber\s+bort)\s+(?:skjegg(?:et)?|bart(?:en)?)|glattbarbert/iu.test(fullLower)) {
+    actionsNo.push("Glattbarbert (uten skjegg)");
+    extraEnglishDirectives.push("clean-shaven smooth jawline");
+    extractedNegativesEn.push("beard, mustache, heavy stubble, facial hair");
+  }
+  if (/\b(?:uten|ingen|ikke(?:\s+noe)?)\s+(?:tekst|skrift|bokstaver|logo|vannmerke)\b/iu.test(fullLower)) {
+    actionsNo.push("Helt uten tekst/logo");
+    extractedNegativesEn.push("text, letters, words, typography, signage, logo, watermark");
+  }
+  const focusWithoutTieNegation = focusText.replace(
+    /\b(?:uten|ikke(?:\s+ha)?|dropp|fjern|ta\s+(?:av|bort|vekk))\s+slips(?:et)?\b/giu,
+    ""
+  );
+  if (/\b(?:behold|ikke\s+(?:bytt|skift|endre)|samme)\s+(?:klær(?:ne)?|antrekk(?:et)?|genser(?:en)?|skjort(?:a|en)|jakk(?:a|en))\b/iu.test(
+    focusText
+  )) {
+    retouch.keepOriginalClothes = true;
+    actionsNo.push("Beholder eksisterende kl\xE6r fra bildet");
+    extraEnglishDirectives.push("keep the exact original clothing from the input photo unchanged");
+  } else if (trimmedNote && /\b(?:blazer|dressjakke|dress|skjorte|genser|pologenser|merinogenser|hettegenser|t-skjorte|kjole|bluse|frakk|jakke|cardigan|bunad)\b/iu.test(
+    focusWithoutTieNegation
+  )) {
+    retouch.customClothesNo = trimmedNote;
+    actionsNo.push(`Eget klesvalg: \xAB${trimmedNote.slice(0, 42)}\xBB`);
+  }
+  if (/\b(?:behold|ikke\s+(?:bytt|skift|endre)|samme)\s+(?:[\p{L}\s]{0,28}\s+og\s+)?bakgrunn(?:en)?\b/iu.test(
+    focusText
+  )) {
+    retouch.keepOriginalBackground = true;
+    actionsNo.push("Beholder original bakgrunn");
+    extraEnglishDirectives.push("keep the original background environment intact");
+  } else if (trimmedNote && /\b(?:bakgrunn(?:en)?|foran\s+(?:en|et)|i\s+et\s+(?:bibliotek|studio|kontor)|utendørs|ved\s+sjøen|på\s+fjellet|i\s+skogen|hvit\s+bakgrunn|mørk\s+bakgrunn)\b/iu.test(
+    focusText
+  )) {
+    retouch.customBackgroundNo = trimmedNote;
+    actionsNo.push("Tilpasset bakgrunn fra din beskjed");
+  }
+  if (/flisete\s+hårstrå|rydd\s+opp\s+hår|velstelt\s+(?:og\s+naturlig\s+)?hår/iu.test(fullLower)) {
+    actionsNo.push("Rydder flisete h\xE5rstr\xE5");
+    extraEnglishDirectives.push("neatly groomed natural hair without stray flyaway hairs");
+  } else if (/kortere\s+hår|lengre\s+hår|mer\s+volum\s+i\s+håret/iu.test(focusText)) {
+    actionsNo.push("Tilpasser frisyre etter instruks");
+  }
+  const exactTextToRender = extractQuotedText(combinedNo);
+  if (exactTextToRender) {
+    actionsNo.push(`Eksakt tekst: "${exactTextToRender}"`);
+  }
+  const cleanedForTranslation = stripConversationalWrappers(combinedNo).replace(/\b(?:uten|ikke(?:\s+ha)?|dropp)\s+slips(?:et)?\b/giu, "med \xE5pen skjortekrage").replace(/\b(?:uten|ikke(?:\s+ha)?|dropp|fjern|ta\s+av)\s+briller|brillene\b/giu, "med klart ansikt").replace(/\b(?:uten|ingen)\s+(?:tekst|skrift|logo)\b/giu, "med ren flate");
+  const baseTranslated = preTranslatedEnglish && preTranslatedEnglish.trim().length > 0 ? stripConversationalWrappers(preTranslatedEnglish).replace(/^can\s+you\s+(?:please\s+)?/i, "").replace(/^please\s+/i, "") : enrichNorwegianLandmarks(
+    translateNorwegianConceptToStudioEnglish(cleanedForTranslation),
+    combinedNo
+  );
+  const englishParts = [
+    ...extraEnglishDirectives,
+    baseTranslated
+  ].filter(Boolean);
+  const seen = /* @__PURE__ */ new Set();
+  const dedupedEnglish = englishParts.filter((part) => {
+    const key = part.toLowerCase().trim();
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  if (actionsNo.length === 0 && combinedNo.trim()) {
+    actionsNo.push(
+      `Motiv & stil: \xAB${stripConversationalWrappers(userPriorityNote || rawPrompt).slice(0, 58)}\xBB`
+    );
+  }
+  const understoodSummaryNo = actionsNo.length > 0 ? `Forst\xE5tt: ${actionsNo.slice(0, 4).join(" \xB7 ")}` : "Klar til \xE5 tolke instruksen din";
+  return {
+    understoodSummaryNo,
+    detectedActionsNo: actionsNo,
+    englishVisualDirective: dedupedEnglish.join(", "),
+    extractedNegativesEn: Array.from(new Set(extractedNegativesEn)),
+    exactTextToRender,
+    retouchDirectives: retouch,
+    interpreterEngine: "Norsk Semantisk Instruksjonsmotor"
+  };
+}
+
 // agents/studio-graph/executeStudioGraph.ts
-function executeStudioGraph(req, preTranslatedSubject) {
+function executeStudioGraph(req, preTranslatedSubject, preParsedIntent) {
   const cleanPrompt = req.prompt.trim() || "Dramatisk norsk fjordlandskap i gyllen kveldssol";
+  const priorityNote = (req.userPriorityInstruction || "").trim();
   const genreSpec = GENRES[req.genre] ?? GENRES.photorealism;
   const aspectSpec = ASPECT_RATIOS[req.aspectRatio] ?? ASPECT_RATIOS["16:9"];
   const tierSpec = QUALITY_TIERS[req.qualityTier] ?? QUALITY_TIERS.free;
@@ -816,46 +1008,48 @@ function executeStudioGraph(req, preTranslatedSubject) {
   const lensSpec = LENSES[effectiveLensId] ?? LENSES.auto;
   const lightingSpec = LIGHTING_PRESETS[effectiveLightingId] ?? LIGHTING_PRESETS.auto;
   const resolvedSeed = typeof req.seed === "number" && req.seed > 0 ? Math.floor(req.seed) : Math.floor(1e5 + Math.random() * 899999);
-  const lang = detectPromptLanguage(cleanPrompt);
-  const quotedText = extractQuotedText(cleanPrompt);
+  const lang = detectPromptLanguage(`${priorityNote} ${cleanPrompt}`.trim());
+  const quotedText = extractQuotedText(`${priorityNote} ${cleanPrompt}`.trim());
+  const resolvedIntent = preParsedIntent ?? parseSemanticStudioIntent(cleanPrompt, priorityNote, preTranslatedSubject);
   const mentionsPerson = /(?<![\p{L}\p{N}])(kvinne|dame|mann|person|ansikt|portrett|jente|gutt|barn|fisker|modell|woman|lady|man|girl|boy|portrait|person)(?![\p{L}\p{N}])/iu.test(
     cleanPrompt
   ) || req.genre === "portrait";
   const node1 = {
     nodeId: "intent_analyst",
     name: "Intensjons- & Sjanger-analytiker",
-    role: "Motiv- & spr\xE5kanalyse",
+    role: "Semantisk spr\xE5k- & instruksanalyse",
     status: "completed",
-    durationMs: 18,
-    summary: `Spr\xE5k: ${lang === "no" ? "Norsk" : lang === "mixed" ? "Norsk/Engelsk" : "Engelsk"} \xB7 Sjanger: ${genreSpec.shortLabel}${quotedText ? ` \xB7 Tekst: "${quotedText}"` : ""}`,
+    durationMs: 24,
+    summary: resolvedIntent.understoodSummaryNo,
     highlights: [
-      `Detektert spr\xE5k: ${lang.toUpperCase()}`,
-      `Fotomodus: ${genreSpec.isPhotographic ? "Fysisk kameraoptikk aktiv" : "Kunstnerisk/grafisk medium aktiv"}`,
-      mentionsPerson ? "Anatomi- & hudteksturbeskyttelse aktivert" : "Milj\xF8- & materialfokus aktivert",
-      ...quotedText ? [`Eksakt typografi l\xE5st: "${quotedText}"`] : []
+      `Tolk: ${resolvedIntent.interpreterEngine}`,
+      ...resolvedIntent.detectedActionsNo.slice(0, 4).map((a) => `\u2713 ${a}`),
+      ...resolvedIntent.extractedNegativesEn.length > 0 ? [`Ekskludert fra bilde: ${resolvedIntent.extractedNegativesEn.join(", ")}`] : []
     ],
     payload: {
       detectedLanguage: lang,
       genre: req.genre,
       mentionsPerson,
-      quotedText
+      quotedText,
+      parsedIntent: resolvedIntent
     }
   };
-  const translatedSubject = preTranslatedSubject && preTranslatedSubject.trim().length > 0 ? preTranslatedSubject.trim() : translateNorwegianConceptToStudioEnglish(cleanPrompt);
+  const translatedSubject = resolvedIntent.englishVisualDirective;
   const directedCore = translatedSubject;
   const node2 = {
     nodeId: "prompt_director",
     name: "Magisk Prompt-regiss\xF8r",
-    role: "Norsk \u2192 Studio Engelsk regi",
+    role: "Norsk \u2192 Presis Visuell Regi",
     status: "completed",
-    durationMs: 34,
-    summary: req.magicPrompt ? "Utvidet norsk id\xE9 til strukturert engelsk studio-beskrivelse" : "R\xE5-prompt beholdt uendret (Magisk Prompt avsl\xE5tt)",
+    durationMs: 36,
+    summary: req.magicPrompt ? "Konvertert norsk beskjed til konfliktfri engelsk bilde-instruks (bruker\xF8nske f\xF8rst)" : "R\xE5-prompt oversatt uten ekstra stilforsterkning",
     highlights: [
-      req.magicPrompt ? "Norsk visuelt leksikon brukt med bevarte stedsnavn" : "Direkte prompt-modus",
+      priorityNote ? `1. prioritet gitt til: \xAB${priorityNote.slice(0, 56)}\xBB` : "Norsk visuelt leksikon & semantisk negasjonsrens aktiv",
       `Komposisjonsanker lagt til for ${genreSpec.shortLabel}`
     ],
     payload: {
       originalPrompt: cleanPrompt,
+      userPriorityInstruction: priorityNote || null,
       translatedSubject,
       magicPromptEnabled: req.magicPrompt
     }
@@ -906,6 +1100,7 @@ function executeStudioGraph(req, preTranslatedSubject) {
   const masterPrompt = positiveParts.join(", ");
   const negativeList = [
     ...req.negativePrompt ? [req.negativePrompt.trim()] : [],
+    ...resolvedIntent.extractedNegativesEn,
     ...genreSpec.negativeTokens,
     "blurry, low quality, jpeg artifacts, watermark, signature, cropped"
   ];
@@ -1043,8 +1238,17 @@ function executeStudioGraph(req, preTranslatedSubject) {
     estimatedCostOre: totalCostOre,
     recommendedLut: genreSpec.recommendedLut,
     qualityScoreEstimate,
+    parsedIntent: resolvedIntent,
     nodes: [node1, node2, node3, node4, node5, node6]
   };
+}
+
+// server/auth.ts
+function isRequestPinAuthorized(providedPin) {
+  const required = process.env.STUDIO_ACCESS_CODE?.trim();
+  if (!required) return true;
+  if (!providedPin) return false;
+  return providedPin.trim() === required;
 }
 
 // server/translate.ts
@@ -1114,6 +1318,238 @@ async function translateNorwegianSubjectServer(rawPrompt) {
   return finalize(translateNorwegianConceptToStudioEnglish(masked));
 }
 
+// server/intentInterpreter.ts
+var SYSTEM_PROMPT = `You are the Lead Norwegian-to-English Visual Instruction Interpreter for a professional AI Photography & Image Editing Studio (FLUX.1 Kontext, Qwen-Image-Edit, FLUX.1 Pro).
+
+Your job is to TRULY UNDERSTAND every detail, nuance, degree, and negation in the user's Norwegian (or English) message and return ONLY valid JSON matching this schema:
+{
+  "understoodSummaryNo": "Kort norsk bekreftelse (1 setning) som viser n\xF8yaktig hva som ble forst\xE5tt",
+  "detectedActionsNo": ["Kort norsk punkt 1", "Kort norsk punkt 2", "Kort norsk punkt 3"],
+  "englishVisualDirective": "Precise, imperative English visual prompt/edit instruction. Put the user's explicit priority request FIRST. NEVER phrase as a question ('Can you...'). NEVER put negated objects ('no tie', 'without glasses') here \u2014 describe the positive visual state instead ('open shirt collar with bare neck', 'clear bare face with unobstructed eyes'). Preserve quoted text verbatim.",
+  "extractedNegativesEn": ["items explicitly excluded by the user, e.g. necktie, eyeglasses, text"],
+  "wrinkleSmoothPct": 0,
+  "underEyeBrightenPct": 0,
+  "skinGlowWarmth": 0,
+  "eyeClarityPct": 0,
+  "keepOriginalClothes": false,
+  "keepOriginalBackground": false
+}
+
+Calibration rules for portrait retouch numbers:
+- wrinkleSmoothPct (0..100): 0 unless user asks to reduce wrinkles/lines/look younger. Subtle ("litt mindre rynker") = 50. Normal ("fjern/demp rynker") = 74. Strong ("fjerne en st\xF8rre del av rynkene", "mye mindre rynker", "10 \xE5r yngre") = 86.
+- underEyeBrightenPct (0..100): 75 if user mentions bags/dark circles/tired eyes ("poser/m\xF8rke ringer under \xF8ynene", "ser tr\xF8tt ut").
+- skinGlowWarmth (-40..50): +34 for warmer/tanned/glowing skin ("mer gl\xF8d", "mindre blek"), -25 to reduce facial redness ("mindre r\xF8d i huden"), else 0.
+- eyeClarityPct (0..100): 65 if user asks for sharper eyes / eye catchlights ("klarere blikk", "\xF8yeglans").`;
+async function fetchJsonPost(url, headers, body, timeoutMs = 4200) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...headers },
+      body: JSON.stringify(body),
+      signal: controller.signal
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+function extractFirstJsonObject(raw) {
+  const trimmed = raw.trim();
+  const start = trimmed.indexOf("{");
+  const end = trimmed.lastIndexOf("}");
+  if (start === -1 || end === -1 || end <= start) return null;
+  try {
+    return JSON.parse(trimmed.slice(start, end + 1));
+  } catch {
+    return null;
+  }
+}
+function mergeLlmWithBaseline(llmObj, baseline, engineLabel) {
+  const eng = typeof llmObj.englishVisualDirective === "string" && llmObj.englishVisualDirective.trim().length > 4 ? llmObj.englishVisualDirective.trim() : baseline.englishVisualDirective;
+  const summaryNo = typeof llmObj.understoodSummaryNo === "string" && llmObj.understoodSummaryNo.trim().length > 4 ? llmObj.understoodSummaryNo.trim() : baseline.understoodSummaryNo;
+  const llmActions = Array.isArray(llmObj.detectedActionsNo) ? llmObj.detectedActionsNo.filter((x) => typeof x === "string" && x.trim().length > 0).map((x) => x.trim()) : [];
+  const mergedActions = llmActions.length > 0 ? Array.from(/* @__PURE__ */ new Set([...llmActions, ...baseline.detectedActionsNo])).slice(0, 6) : baseline.detectedActionsNo;
+  const llmNegs = Array.isArray(llmObj.extractedNegativesEn) ? llmObj.extractedNegativesEn.filter((x) => typeof x === "string" && x.trim().length > 0).map((x) => x.trim()) : [];
+  const clamp = (v, min, max, fallback) => {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.max(min, Math.min(max, Math.round(n)));
+  };
+  const llmWrinkle = clamp(llmObj.wrinkleSmoothPct, 0, 100, 0);
+  const llmUnderEye = clamp(llmObj.underEyeBrightenPct, 0, 100, 0);
+  const llmGlow = clamp(llmObj.skinGlowWarmth, -40, 50, 0);
+  const llmEye = clamp(llmObj.eyeClarityPct, 0, 100, 0);
+  return {
+    understoodSummaryNo: summaryNo,
+    detectedActionsNo: mergedActions,
+    englishVisualDirective: eng,
+    extractedNegativesEn: Array.from(
+      /* @__PURE__ */ new Set([...baseline.extractedNegativesEn, ...llmNegs])
+    ),
+    exactTextToRender: baseline.exactTextToRender,
+    retouchDirectives: {
+      wrinkleSmoothPct: Math.max(baseline.retouchDirectives.wrinkleSmoothPct, llmWrinkle),
+      underEyeBrightenPct: Math.max(
+        baseline.retouchDirectives.underEyeBrightenPct,
+        llmUnderEye
+      ),
+      skinGlowWarmth: baseline.retouchDirectives.skinGlowWarmth !== 0 ? baseline.retouchDirectives.skinGlowWarmth : llmGlow,
+      eyeClarityPct: Math.max(baseline.retouchDirectives.eyeClarityPct, llmEye),
+      keepOriginalClothes: baseline.retouchDirectives.keepOriginalClothes || Boolean(llmObj.keepOriginalClothes),
+      customClothesNo: baseline.retouchDirectives.customClothesNo,
+      keepOriginalBackground: baseline.retouchDirectives.keepOriginalBackground || Boolean(llmObj.keepOriginalBackground),
+      customBackgroundNo: baseline.retouchDirectives.customBackgroundNo
+    },
+    interpreterEngine: engineLabel
+  };
+}
+async function interpretStudioInstructionServer(input) {
+  const rawPrompt = input.rawPrompt.trim();
+  const priorityNote = (input.userPriorityInstruction || "").trim();
+  const baseline = parseSemanticStudioIntent(rawPrompt, priorityNote);
+  const pinOk = isRequestPinAuthorized(input.accessPin);
+  const geminiKey = input.apiKeys?.geminiKey?.trim() || (pinOk ? process.env.GEMINI_API_KEY?.trim() : "") || "";
+  const openaiKey = input.apiKeys?.openaiKey?.trim() || (pinOk ? process.env.OPENAI_API_KEY?.trim() : "") || "";
+  const togetherKey = input.apiKeys?.togetherKey?.trim() || (pinOk ? process.env.TOGETHER_API_KEY?.trim() : "") || "";
+  const hfToken = input.apiKeys?.hfToken?.trim() || process.env.HF_TOKEN?.trim() || "";
+  const userPayloadText = [
+    `Mode: ${input.isImageEdit ? "IMAGE_EDIT (preserve subject identity unless told otherwise)" : `NEW_IMAGE (${input.genre})`}`,
+    priorityNote ? `USER PRIORITY INSTRUCTION (MUST BE OBEYED #1): "${priorityNote}"` : "",
+    `FULL STUDIO PROMPT: "${rawPrompt}"`
+  ].filter(Boolean).join("\n");
+  if (geminiKey) {
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(
+        geminiKey
+      )}`;
+      const data = await fetchJsonPost(
+        url,
+        {},
+        {
+          systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+          contents: [{ role: "user", parts: [{ text: userPayloadText }] }],
+          generationConfig: {
+            temperature: 0.15,
+            responseMimeType: "application/json"
+          }
+        },
+        4e3
+      );
+      const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+      const parsed = extractFirstJsonObject(txt);
+      if (parsed) {
+        return mergeLlmWithBaseline(parsed, baseline, "Gemini 2.0 Flash NLU");
+      }
+    } catch {
+    }
+  }
+  if (openaiKey) {
+    try {
+      const data = await fetchJsonPost(
+        "https://api.openai.com/v1/chat/completions",
+        { Authorization: `Bearer ${openaiKey}` },
+        {
+          model: "gpt-4o-mini",
+          temperature: 0.15,
+          response_format: { type: "json_object" },
+          messages: [
+            { role: "system", content: SYSTEM_PROMPT },
+            { role: "user", content: userPayloadText }
+          ]
+        },
+        4200
+      );
+      const txt = data?.choices?.[0]?.message?.content || "";
+      const parsed = extractFirstJsonObject(txt);
+      if (parsed) {
+        return mergeLlmWithBaseline(parsed, baseline, "OpenAI GPT-4o-mini NLU");
+      }
+    } catch {
+    }
+  }
+  if (togetherKey) {
+    try {
+      const data = await fetchJsonPost(
+        "https://api.together.xyz/v1/chat/completions",
+        { Authorization: `Bearer ${togetherKey}` },
+        {
+          model: "meta-llama/Llama-3.3-70B-Instruct-Turbo",
+          temperature: 0.15,
+          messages: [
+            { role: "system", content: SYSTEM_PROMPT },
+            { role: "user", content: userPayloadText }
+          ]
+        },
+        4200
+      );
+      const txt = data?.choices?.[0]?.message?.content || "";
+      const parsed = extractFirstJsonObject(txt);
+      if (parsed) {
+        return mergeLlmWithBaseline(parsed, baseline, "Llama 3.3 70B NLU");
+      }
+    } catch {
+    }
+  }
+  if (hfToken && hfToken.startsWith("hf_")) {
+    try {
+      const data = await fetchJsonPost(
+        "https://router.huggingface.co/v1/chat/completions",
+        { Authorization: `Bearer ${hfToken}` },
+        {
+          model: "Qwen/Qwen2.5-72B-Instruct",
+          temperature: 0.15,
+          max_tokens: 450,
+          messages: [
+            { role: "system", content: SYSTEM_PROMPT },
+            { role: "user", content: userPayloadText }
+          ]
+        },
+        4200
+      );
+      const txt = data?.choices?.[0]?.message?.content || "";
+      const parsed = extractFirstJsonObject(txt);
+      if (parsed) {
+        return mergeLlmWithBaseline(parsed, baseline, "Qwen 2.5 72B NLU (HF)");
+      }
+    } catch {
+    }
+  }
+  try {
+    const data = await fetchJsonPost(
+      "https://text.pollinations.ai/openai",
+      {},
+      {
+        model: "openai",
+        temperature: 0.15,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          { role: "user", content: userPayloadText }
+        ]
+      },
+      3800
+    );
+    const txt = data?.choices?.[0]?.message?.content || "";
+    const parsed = extractFirstJsonObject(txt);
+    if (parsed) {
+      return mergeLlmWithBaseline(parsed, baseline, "Innebygd AI Spr\xE5ktolk (Gratis)");
+    }
+  } catch {
+  }
+  const cleanedNo = stripConversationalWrappers(
+    [priorityNote, rawPrompt].filter(Boolean).join(", ")
+  );
+  const translatedEn = await translateNorwegianSubjectServer(cleanedNo);
+  const enriched = parseSemanticStudioIntent(rawPrompt, priorityNote, translatedEn);
+  return {
+    ...enriched,
+    interpreterEngine: "Norsk Semantisk Spr\xE5kmotor + Oversetter"
+  };
+}
+
 // server/vercel/httpUtil.ts
 async function readJsonBody(req) {
   if (req.body && typeof req.body === "object") {
@@ -1147,10 +1583,22 @@ async function handler(req, res) {
   try {
     const payload = await readJsonBody(req);
     const rawPrompt = String(payload.prompt || "");
-    const translatedSubject = await translateNorwegianSubjectServer(rawPrompt);
+    const priorityNote = payload.userPriorityInstruction ? String(payload.userPriorityInstruction) : "";
+    const isImageEdit = Boolean(
+      payload.hasReferenceImage || payload.referenceImageDataUrl || payload.specialistModel === "flux_kontext_edit"
+    );
+    const parsedIntent = await interpretStudioInstructionServer({
+      rawPrompt,
+      userPriorityInstruction: priorityNote,
+      isImageEdit,
+      genre: payload.genre || "photorealism",
+      accessPin: payload.accessPin,
+      apiKeys: payload.apiKeys
+    });
     const result = executeStudioGraph(
       {
         prompt: rawPrompt,
+        userPriorityInstruction: priorityNote,
         negativePrompt: payload.negativePrompt ? String(payload.negativePrompt) : "",
         genre: payload.genre || "photorealism",
         qualityTier: payload.qualityTier || "free",
@@ -1163,9 +1611,10 @@ async function handler(req, res) {
         batchCount: Number(payload.batchCount || 1),
         preferredProvider: payload.preferredProvider || "builtin_free",
         specialistModel: payload.specialistModel || "auto",
-        hasReferenceImage: Boolean(payload.hasReferenceImage || payload.referenceImageDataUrl)
+        hasReferenceImage: isImageEdit
       },
-      translatedSubject
+      parsedIntent.englishVisualDirective,
+      parsedIntent
     );
     sendJson(res, 200, result);
   } catch (error) {

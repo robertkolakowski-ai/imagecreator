@@ -1,7 +1,17 @@
 import { executeStudioGraph } from '../../agents/studio-graph/executeStudioGraph';
 import { StudioGenerationRequest } from '../../agents/types';
-import { translateNorwegianSubjectServer } from '../translate';
+import { interpretStudioInstructionServer } from '../intentInterpreter';
 import { NodeReq, NodeRes, readJsonBody, sendJson } from './httpUtil';
+
+type PlanRequestPayload = StudioGenerationRequest & {
+  accessPin?: string;
+  apiKeys?: {
+    openaiKey?: string;
+    geminiKey?: string;
+    togetherKey?: string;
+    hfToken?: string;
+  };
+};
 
 export default async function handler(req: NodeReq, res: NodeRes) {
   if (req.method !== 'POST') {
@@ -10,13 +20,30 @@ export default async function handler(req: NodeReq, res: NodeRes) {
   }
 
   try {
-    const payload = await readJsonBody<StudioGenerationRequest>(req);
+    const payload = await readJsonBody<PlanRequestPayload>(req);
     const rawPrompt = String(payload.prompt || '');
-    const translatedSubject = await translateNorwegianSubjectServer(rawPrompt);
+    const priorityNote = payload.userPriorityInstruction
+      ? String(payload.userPriorityInstruction)
+      : '';
+    const isImageEdit = Boolean(
+      payload.hasReferenceImage ||
+        payload.referenceImageDataUrl ||
+        payload.specialistModel === 'flux_kontext_edit'
+    );
+
+    const parsedIntent = await interpretStudioInstructionServer({
+      rawPrompt,
+      userPriorityInstruction: priorityNote,
+      isImageEdit,
+      genre: payload.genre || 'photorealism',
+      accessPin: payload.accessPin,
+      apiKeys: payload.apiKeys,
+    });
 
     const result = executeStudioGraph(
       {
         prompt: rawPrompt,
+        userPriorityInstruction: priorityNote,
         negativePrompt: payload.negativePrompt ? String(payload.negativePrompt) : '',
         genre: payload.genre || 'photorealism',
         qualityTier: payload.qualityTier || 'free',
@@ -29,9 +56,10 @@ export default async function handler(req: NodeReq, res: NodeRes) {
         batchCount: Number(payload.batchCount || 1),
         preferredProvider: payload.preferredProvider || 'builtin_free',
         specialistModel: payload.specialistModel || 'auto',
-        hasReferenceImage: Boolean(payload.hasReferenceImage || payload.referenceImageDataUrl),
+        hasReferenceImage: isImageEdit,
       },
-      translatedSubject
+      parsedIntent.englishVisualDirective,
+      parsedIntent
     );
 
     sendJson(res, 200, result);

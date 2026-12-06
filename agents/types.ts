@@ -70,8 +70,31 @@ export interface AgentGraphBlueprint {
   edges: GraphEdgeSpec[];
 }
 
+export interface PortraitRetouchDirectives {
+  wrinkleSmoothPct: number; // 0..100
+  underEyeBrightenPct: number; // 0..100
+  skinGlowWarmth: number; // -40..+50
+  eyeClarityPct: number; // 0..100
+  keepOriginalClothes: boolean;
+  customClothesNo?: string;
+  keepOriginalBackground: boolean;
+  customBackgroundNo?: string;
+}
+
+export interface ParsedStudioIntent {
+  understoodSummaryNo: string;
+  detectedActionsNo: string[];
+  englishVisualDirective: string;
+  extractedNegativesEn: string[];
+  exactTextToRender?: string | null;
+  retouchDirectives: PortraitRetouchDirectives;
+  interpreterEngine: string;
+}
+
 export interface StudioGenerationRequest {
   prompt: string;
+  /** Brukerens eksplisitte fritekst-beskjed (får alltid 1. prioritet over maler) */
+  userPriorityInstruction?: string;
   negativePrompt?: string;
   genre: GenreId;
   qualityTier: QualityTierId;
@@ -117,6 +140,7 @@ export interface StudioGraphExecutionResult {
   estimatedCostOre: number;
   recommendedLut: string;
   qualityScoreEstimate: number;
+  parsedIntent?: ParsedStudioIntent;
   nodes: StudioGraphTraceNode[];
 }
 
