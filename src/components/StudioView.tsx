@@ -915,11 +915,11 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 <span>{showPromptInspector ? 'Skjul Prompt-regi' : 'Se Magisk Prompt'}</span>
               </button>
               <button
-                onClick={() => onNavigateTab('guide')}
-                className="text-[11px] px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/25 flex items-center gap-1 transition"
+                onClick={() => onNavigateTab('overview')}
+                className="text-[11px] px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border border-emerald-500/30 flex items-center gap-1 transition"
               >
                 <BookOpen className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Prompt- & Modellguide</span>
+                <span className="hidden sm:inline">Slik fungerer alt</span>
               </button>
               <button
                 onClick={() => onNavigateTab('graph')}
