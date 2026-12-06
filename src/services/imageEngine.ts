@@ -406,6 +406,7 @@ export async function runStudioImageSynthesis(
         selectedModelId: trace.selectedModelId,
         referenceImageDataUrl: request.referenceImageDataUrl || null,
         activeProvider: apiKeys.activeProvider,
+        accessPin: apiKeys.accessPin,
         apiKeys: {
           falKey: apiKeys.falKey,
           hfToken: apiKeys.hfToken,

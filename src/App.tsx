@@ -1,17 +1,25 @@
 import React, { useEffect, useState } from 'react';
 import { StudioGenerationRequest } from '@agents/types';
 import { AgentGraphView } from './components/AgentGraphView';
-import { DarkroomView } from './components/DarkroomView';
+import { DarkroomToolTab, DarkroomView } from './components/DarkroomView';
 import { EconomySettingsView } from './components/EconomySettingsView';
 import { GalleryView } from './components/GalleryView';
 import { GuideAndModelsView } from './components/GuideAndModelsView';
+import { LinkedInStudioView } from './components/LinkedInStudioView';
 import { StudioFormState, StudioView } from './components/StudioView';
 import { TopNav } from './components/TopNav';
+import { VideoStudioView } from './components/VideoStudioView';
 import { SHOWCASE_PRESETS } from './data/presets';
 import {
   runStudioImageSynthesis,
   SynthesisProgressEvent,
 } from './services/imageEngine';
+import {
+  exportStudioLibraryJson,
+  loadAllStoredUserItems,
+  parseImportedStudioLibraryJson,
+  saveAllStoredUserItems,
+} from './services/storageDb';
 import {
   DarkroomAdjustments,
   MainTabId,
@@ -30,10 +38,13 @@ const DEFAULT_API_KEYS: ProviderApiKeys = {
   togetherKey: '',
   openaiKey: '',
   geminiKey: '',
+  accessPin: '',
 };
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<MainTabId>('studio');
+  const [darkroomTool, setDarkroomTool] = useState<DarkroomToolTab>('grade');
+  const [dbHydrated, setDbHydrated] = useState(false);
 
   const [userItems, setUserItems] = useState<StudioImageItem[]>(() => {
     try {
@@ -61,6 +72,9 @@ export const App: React.FC = () => {
     }
   });
 
+  const [serverPinProtected, setServerPinProtected] = useState(false);
+  const [serverPinUnlocked, setServerPinUnlocked] = useState(true);
+
   const [totalSpentNok, setTotalSpentNok] = useState<number>(() => {
     try {
       return Number(localStorage.getItem(STORAGE_SPENT_KEY) || '0') || 0;
@@ -68,6 +82,58 @@ export const App: React.FC = () => {
       return 0;
     }
   });
+
+  // 1. Last høykapasitets-arkiv fra IndexedDB ved oppstart (og migrer eldre localStorage-bilder)
+  useEffect(() => {
+    let active = true;
+    loadAllStoredUserItems().then((stored) => {
+      if (!active) return;
+      if (stored.length > 0) {
+        setUserItems(stored);
+      }
+      setDbHydrated(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // 2. Lagre alle brukerbilder i IndexedDB hver gang listen oppdateres
+  useEffect(() => {
+    if (!dbHydrated) return;
+    saveAllStoredUserItems(userItems).catch(() => {});
+  }, [userItems, dbHydrated]);
+
+  // 3. Sjekk serverens PIN-status (/api/health) når nøkler/PIN endres
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS_KEY, JSON.stringify(apiKeys));
+    } catch {
+      // Ignorer
+    }
+
+    fetch('/api/health', {
+      headers: apiKeys.accessPin
+        ? { 'x-studio-pin': apiKeys.accessPin }
+        : undefined,
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { pinProtected?: boolean; pinAuthorized?: boolean } | null) => {
+        if (data) {
+          setServerPinProtected(Boolean(data.pinProtected));
+          setServerPinUnlocked(Boolean(data.pinAuthorized));
+        }
+      })
+      .catch(() => {});
+  }, [apiKeys]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_SPENT_KEY, String(totalSpentNok));
+    } catch {
+      // Ignorer
+    }
+  }, [totalSpentNok]);
 
   const allItems: StudioImageItem[] = [
     ...userItems.map((it) => ({
@@ -108,34 +174,6 @@ export const App: React.FC = () => {
     useState<SynthesisProgressEvent | null>(null);
   const [generationError, setGenerationError] = useState<string | null>(null);
   const [lastEngineNotice, setLastEngineNotice] = useState<string | null>(null);
-
-  // Lagre siste 6 brukerbilder i localStorage (alle bilder beholdes i minnet i sesjonen)
-  useEffect(() => {
-    try {
-      localStorage.setItem(
-        STORAGE_ITEMS_KEY,
-        JSON.stringify(userItems.slice(0, 6))
-      );
-    } catch {
-      // Ignorer hvis localStorage er full; beholdes i sesjonsminnet
-    }
-  }, [userItems]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS_KEY, JSON.stringify(apiKeys));
-    } catch {
-      // Ignorer
-    }
-  }, [apiKeys]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_SPENT_KEY, String(totalSpentNok));
-    } catch {
-      // Ignorer
-    }
-  }, [totalSpentNok]);
 
   const handleGenerate = async (request: StudioGenerationRequest) => {
     setIsGenerating(true);
@@ -235,6 +273,39 @@ export const App: React.FC = () => {
 
   const handleOpenInDarkroom = (item: StudioImageItem) => {
     setSelectedId(item.id);
+    setDarkroomTool('grade');
+    setActiveTab('darkroom');
+  };
+
+  const handleOpenDarkroomWithTool = (
+    item: StudioImageItem,
+    tool: DarkroomToolTab,
+    presetAdjustments?: DarkroomAdjustments
+  ) => {
+    if (presetAdjustments) {
+      setUserItems((prev) => {
+        const exists = prev.some((u) => u.id === item.id);
+        if (exists) {
+          return prev.map((u) =>
+            u.id === item.id ? { ...u, darkroom: presetAdjustments } : u
+          );
+        }
+        const cloned: StudioImageItem = {
+          ...item,
+          id: `cal-${Date.now()}`,
+          isShowcasePreset: false,
+          darkroom: presetAdjustments,
+        };
+        setSelectedId(cloned.id);
+        return [cloned, ...prev];
+      });
+      if (userItems.some((u) => u.id === item.id)) {
+        setSelectedId(item.id);
+      }
+    } else {
+      setSelectedId(item.id);
+    }
+    setDarkroomTool(tool);
     setActiveTab('darkroom');
   };
 
@@ -257,12 +328,13 @@ export const App: React.FC = () => {
     renderedDataUrl: string,
     width: number,
     height: number,
-    adjustments: DarkroomAdjustments
+    adjustments: DarkroomAdjustments,
+    customTitleSuffix = 'Mørkerom Master'
   ) => {
     const editedItem: StudioImageItem = {
       ...baseItem,
       id: `edit-${Date.now()}`,
-      title: `${baseItem.title} (Mørkerom Master)`,
+      title: `${baseItem.title} (${customTitleSuffix})`,
       imageUrl: renderedDataUrl,
       compareBeforeUrl: baseItem.imageUrl,
       width,
@@ -276,6 +348,21 @@ export const App: React.FC = () => {
     setSelectedId(editedItem.id);
   };
 
+  const handleImportJsonFile = async (file: File) => {
+    try {
+      const imported = await parseImportedStudioLibraryJson(file);
+      if (imported.length > 0) {
+        setUserItems((prev) => {
+          const existingIds = new Set(prev.map((p) => p.id));
+          const uniqueNew = imported.filter((x) => !existingIds.has(x.id));
+          return [...uniqueNew, ...prev];
+        });
+      }
+    } catch {
+      // Ignorer ugyldig fil
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#07080C] text-zinc-100 flex flex-col">
       <TopNav
@@ -284,6 +371,8 @@ export const App: React.FC = () => {
         totalSpentNok={totalSpentNok}
         generatedCount={allItems.length}
         apiKeys={apiKeys}
+        serverPinProtected={serverPinProtected}
+        serverPinUnlocked={serverPinUnlocked}
       />
 
       <div className="flex-1">
@@ -294,6 +383,7 @@ export const App: React.FC = () => {
             onSelectItem={(item) => setSelectedId(item.id)}
             onToggleFavorite={handleToggleFavorite}
             onOpenInDarkroom={handleOpenInDarkroom}
+            onOpenDarkroomWithTool={handleOpenDarkroomWithTool}
             onNavigateTab={setActiveTab}
             onGenerate={handleGenerate}
             isGenerating={isGenerating}
@@ -306,6 +396,27 @@ export const App: React.FC = () => {
             apiKeys={apiKeys}
             studioForm={studioForm}
             setStudioForm={setStudioForm}
+          />
+        )}
+
+        {activeTab === 'linkedin' && (
+          <LinkedInStudioView
+            selectedItem={selectedItem}
+            onGeneratePortrait={handleGenerate}
+            isGenerating={isGenerating}
+            progressMessage={progressEvent?.message}
+          />
+        )}
+
+        {activeTab === 'video' && (
+          <VideoStudioView
+            items={allItems}
+            selectedItem={selectedItem}
+            onSelectItem={(item) => setSelectedId(item.id)}
+            apiKeys={apiKeys}
+            onRecordCostNok={(nok) =>
+              setTotalSpentNok((prev) => Number((prev + nok).toFixed(2)))
+            }
           />
         )}
 
@@ -340,7 +451,12 @@ export const App: React.FC = () => {
         {activeTab === 'darkroom' && (
           <DarkroomView
             item={selectedItem}
+            apiKeys={apiKeys}
+            initialTool={darkroomTool}
             onSaveEditedCopy={handleSaveDarkroomCopy}
+            onRecordCostNok={(nok) =>
+              setTotalSpentNok((prev) => Number((prev + nok).toFixed(2)))
+            }
           />
         )}
 
@@ -351,6 +467,8 @@ export const App: React.FC = () => {
             onOpenInDarkroom={handleOpenInDarkroom}
             onToggleFavorite={handleToggleFavorite}
             onDeleteItem={handleDeleteUserItem}
+            onExportLibraryJson={() => exportStudioLibraryJson(userItems)}
+            onImportLibraryJson={handleImportJsonFile}
           />
         )}
 
@@ -361,6 +479,8 @@ export const App: React.FC = () => {
             totalSpentNok={totalSpentNok}
             sessionGenerations={userItems.length}
             onResetLedger={() => setTotalSpentNok(0)}
+            serverPinProtected={serverPinProtected}
+            serverPinUnlocked={serverPinUnlocked}
           />
         )}
       </div>

@@ -1,0 +1,501 @@
+// Auto-bundled ESM Serverless Function for Vercel (zero relative .ts imports)
+
+// server/auth.ts
+function isRequestPinAuthorized(providedPin) {
+  const required = process.env.STUDIO_ACCESS_CODE?.trim();
+  if (!required) return true;
+  if (!providedPin) return false;
+  return providedPin.trim() === required;
+}
+
+// agents/studio-graph/dictionary.ts
+function nw(pattern) {
+  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${pattern})(?![\\p{L}\\p{N}])`, "giu");
+}
+var NORWEGIAN_LANDMARK_RULES = [
+  {
+    triggerNo: nw("operaen(\\s+i\\s+oslo)?|oslo\\s+opera(hus)?"),
+    replaceEn: /\b(the\s+)?(oslo\s+opera\s+house|opera\s+house(\s+in\s+oslo)?|opera\s+in\s+oslo|operaen(\s+(i|in)\s+oslo)?|the\s+opera)(\s+(i|in)\s+oslo)?\b/i,
+    visualDescription: "the iconic Oslo Opera House in Bj\xF8rvika Oslo Norway, sleek angular white Carrara marble and glass modern architecture rising from the Oslo fjord waterfront"
+  },
+  {
+    triggerNo: nw("nidarosdomen"),
+    replaceEn: /\b(the\s+)?(nidaros\s+cathedral|nidarosdomen)(\s+in\s+trondheim)?\b/i,
+    visualDescription: "Nidaros Cathedral gothic stone cathedral with ornate west front facade in Trondheim Norway"
+  },
+  {
+    triggerNo: nw("bryggen(\\s+i\\s+bergen)?"),
+    replaceEn: /\b(the\s+)?(bryggen(\s+wharf)?(\s+in\s+bergen)?)\b/i,
+    visualDescription: "historic colorful wooden Hanseatic wharf buildings of Bryggen along the harbor in Bergen Norway"
+  },
+  {
+    triggerNo: nw("preikestolen"),
+    replaceEn: /\b(the\s+)?(pulpit\s+rock|preikestolen)\b/i,
+    visualDescription: "Pulpit Rock Preikestolen sheer flat-topped granite cliff towering 604 meters above Lysefjorden Norway"
+  },
+  {
+    triggerNo: nw("trolltunga"),
+    replaceEn: /\b(the\s+)?trolltunga\b/i,
+    visualDescription: "Trolltunga dramatic horizontal rock ledge jutting out high above glacial Lake Ringedalsvatnet Norway"
+  },
+  {
+    triggerNo: nw("holmenkollen"),
+    replaceEn: /\b(the\s+)?holmenkollen(\s+ski\s+jump)?\b/i,
+    visualDescription: "Holmenkollen iconic modern steel and concrete ski jump tower overlooking Oslo Norway"
+  },
+  {
+    triggerNo: nw("slottet\\s+i\\s+oslo|det\\s+kongelige\\s+slott"),
+    replaceEn: /\b(the\s+)?(royal\s+palace(\s+in\s+oslo)?|slottet\s+i\s+oslo)\b/i,
+    visualDescription: "The Royal Palace neoclassical yellow stucco landmark at the top of Karl Johans gate in Oslo Norway"
+  }
+];
+var NORWEGIAN_VISUAL_LEXICON = [
+  // Fjern kommando-prefikser ("lag et bilde av ...")
+  [
+    /^(kan\s+du\s+)?(vær\s+så\s+snill\s+og\s+)?(lage?|generere?|tegne?|vise?|skape?|male?|ta)(\s+meg)?(\s+(et|en|ei))?(\s+(flott|fint|kult|nydelig|realistisk|fotorealistisk|skarpt))?(\s+(bilde|foto|fotografi|illustrasjon|maleri|portrett|design))?\s+(av|med|fra|over)\s+/iu,
+    ""
+  ],
+  [/^(et|en|ei)\s+(bilde|foto|fotografi)\s+(av|fra|med)\s+/iu, ""],
+  // Sammensatte uttrykk først
+  [nw("(en|ei|et)?\\s*ung\\s+(kvinne|dame)"), "a young Scandinavian woman"],
+  [nw("(en|ei|et)?\\s*ung\\s+mann"), "a young man"],
+  [nw("(en\\s+)?eldre\\s+fisker"), "a weathered elderly fisherman"],
+  [nw("portrett\\s+av"), "intimate editorial portrait of"],
+  [nw("n\xE6rbilde\\s+av"), "detailed close-up shot of"],
+  [nw("m\xF8rk\\s+ullgenser"), "dark charcoal chunky Nordic wool sweater"],
+  [nw("gul\\s+oljehyre"), "heavy yellow maritime oilskin rain jacket"],
+  [nw("skarpt\\s+blikk"), "expressive sharp gaze"],
+  [nw("regnv\xE5tt\\s+vindu"), "rain-speckled glass window"],
+  [nw("norsk\\s+fjord"), "dramatic Norwegian fjord surrounded by steep granite cliffs"],
+  [nw("nordisk\\s+skog"), "enchanted mossy Nordic pine forest"],
+  [nw("r\xF8de\\s+rorbuer"), "traditional red wooden fishermen cabins on stilts"],
+  [nw("(en\\s+)?r\xF8d\\s+sportsbil"), "a sleek crimson electric sports car"],
+  [nw("svingete\\s+v\xE5t"), "wet winding"],
+  [nw("nybakt\\s+kanelbolle"), "freshly baked artisanal Scandinavian cinnamon bun"],
+  [nw("dampende\\s+kaffekopp"), "steaming ceramic artisan coffee cup"],
+  [nw("brent\\s+tre"), "charred timber"],
+  [nw("varm\\s+gl\xF8d\\s+innenfra"), "warm inviting interior tungsten glow"],
+  [nw("minimalistisk\\s+logo"), "clean minimalist geometric brand emblem logo"],
+  [nw("med\\s+teksten"), "featuring crisp typography reading"],
+  [nw("i\\s+bakgrunnen"), "in the background"],
+  [nw("i\\s+forgrunnen"), "in the foreground"],
+  [nw("ved\\s+siden\\s+av"), "beside"],
+  [nw("midt\\s+i"), "in the middle of"],
+  [nw("p\xE5\\s+toppen\\s+av"), "on top of"],
+  [nw("p\xE5\\s+taket\\s+av"), "on the roof of"],
+  // Bilderedigering & LinkedIn-uttrykk
+  [nw("bytt(\\s+ut)?|endre"), "change"],
+  [nw("kl\xE6r(ne)?|antrekk(et)?"), "outfit"],
+  [nw("marinebl\xE5"), "tailored navy blue"],
+  [nw("m\xF8rkebl\xE5"), "dark navy"],
+  [nw("blazer"), "blazer"],
+  [nw("dressjakke|dress"), "suit jacket"],
+  [nw("hvit\\s+skjorte"), "crisp white dress shirt"],
+  [nw("skjorte"), "shirt"],
+  [nw("skandinavisk\\s+kontor(milj\xF8)?|nordisk\\s+kontor(milj\xF8)?"), "bright modern Scandinavian office"],
+  [nw("lyst\\s+moderne"), "bright modern"],
+  [nw("kontor(et|milj\xF8)?"), "modern office"],
+  [nw("studiobakgrunn"), "clean studio backdrop"],
+  [nw("bakgrunn(en)?"), "background"],
+  [nw("behold"), "keep"],
+  [nw("personens"), "the person's"],
+  [nw("ansiktstrekk"), "facial features"],
+  [nw("helt\\s+uendret|uendret|identisk"), "completely unchanged"],
+  // Mennesker & Roller
+  [nw("kvinne(r|n)?|dame(r|n)?"), "woman"],
+  [nw("mann(en)?|menn"), "man"],
+  [nw("jente(r|n)?"), "girl"],
+  [nw("gutt(er|en)?"), "boy"],
+  [nw("barn(a|et)?"), "child"],
+  [nw("ung(t|e)?"), "young"],
+  [nw("baby"), "baby"],
+  [nw("familie(n)?"), "family"],
+  [nw("venner|venn(en)?"), "friends"],
+  [nw("fisker"), "fisherman"],
+  [nw("astronaut"), "astronaut"],
+  [nw("viking(er)?"), "Norse viking warrior"],
+  [nw("kokk"), "chef"],
+  [nw("kunstner"), "artist"],
+  [nw("musiker"), "musician"],
+  [nw("ansikt(et)?"), "face"],
+  [nw("\xF8yne(ne)?"), "eyes"],
+  [nw("smil(er|ende)?"), "smiling warmly"],
+  [nw("fregner"), "natural freckles"],
+  [nw("skjegg"), "textured beard"],
+  [nw("h\xE5r(et)?"), "hair"],
+  // Dyr & Skapninger
+  [nw("hund(en|er)?"), "dog"],
+  [nw("valp(en)?"), "puppy"],
+  [nw("katt(en|er)?"), "cat"],
+  [nw("kattunge"), "kitten"],
+  [nw("hest(en|er)?"), "horse"],
+  [nw("ulv(en|er)?"), "wolf"],
+  [nw("bj\xF8rn(en)?"), "bear"],
+  [nw("isbj\xF8rn"), "polar bear"],
+  [nw("elg(en)?"), "majestic moose"],
+  [nw("hjort(en)?"), "stag deer"],
+  [nw("reinsdyr"), "Nordic reindeer"],
+  [nw("fjellrev"), "fluffy arctic fox"],
+  [nw("rev(en)?"), "red fox"],
+  [nw("\xF8rn(en)?"), "golden eagle"],
+  [nw("ugle(n)?"), "owl"],
+  [nw("fugl(en|er)?"), "bird"],
+  [nw("hval(en)?"), "whale"],
+  [nw("drage(n)?"), "majestic dragon"],
+  [nw("robot(en)?"), "detailed robot"],
+  // Kamerabevegelse, Video & Redigering
+  [nw("kamerapanorering|panorering"), "smooth cinematic camera pan"],
+  [nw("kamerabevegelse"), "smooth cinematic camera movement"],
+  [nw("kranbevegelse"), "majestic crane shot rising upward"],
+  [nw("blunker"), "blinks naturally"],
+  [nw("bris"), "gentle breeze"],
+  [nw("rolig"), "calm smooth"],
+  [nw("jevn"), "steady"],
+  [nw("fremover"), "forward"],
+  [nw("bakover"), "backward"],
+  [nw("oppover"), "upward"],
+  [nw("horisontal"), "horizontal"],
+  [nw("vannspeiling(er)?"), "water reflections"],
+  [nw("behold"), "keep"],
+  [nw("uendret"), "completely unchanged"],
+  [nw("fjern"), "remove"],
+  [nw("bytt\\s+antrekk|bytt\\s+kl\xE6r"), "change outfit"],
+  // Natur, Vær & Steder
+  [nw("nordlys(et)?"), "luminous green and violet aurora borealis"],
+  [nw("solnedgang(en)?"), "dramatic golden sunset"],
+  [nw("soloppgang(en)?"), "crisp misty sunrise"],
+  [nw("midnattssol"), "golden arctic midnight sun"],
+  [nw("bl\xE5time(n)?"), "arctic blue hour twilight"],
+  [nw("skumring(en)?"), "atmospheric dusk twilight"],
+  [nw("kveldslys"), "warm evening light"],
+  [nw("morgenlys"), "golden morning sunlight"],
+  [nw("sollys"), "natural sunlight"],
+  [nw("m\xE5neskinn"), "silver moonlight"],
+  [nw("m\xE5ne(n)?"), "moon"],
+  [nw("stjernehimmel"), "starry night sky"],
+  [nw("himmel(en)?"), "sky"],
+  [nw("sky(er|ene)?"), "atmospheric clouds"],
+  [nw("regnv\xE6r"), "rainfall with wet reflections and raindrops"],
+  [nw("regn(er)?"), "rain"],
+  [nw("lyn\\s+og\\s+torden|tordenv\xE6r"), "dramatic thunderstorm with lightning"],
+  [nw("sn\xF8storm"), "swirling blizzard snow"],
+  [nw("sn\xF8dekt(e)?"), "snow-covered"],
+  [nw("sn\xF8(en)?"), "crisp snow"],
+  [nw("is(en)?|isbre"), "glacial ice"],
+  [nw("t\xE5ke(te)?"), "drifting atmospheric mist"],
+  [nw("fjord(en|er)?"), "deep dramatic Norwegian fjord"],
+  [nw("fjellvei"), "winding mountain road"],
+  [nw("fjellkam"), "rugged alpine ridge"],
+  [nw("fjell(topper|topp|ene|et)?"), "rugged mountains"],
+  [nw("fossefall|foss(en)?"), "cascading waterfall"],
+  [nw("elv(en|a)?"), "crystal clear river"],
+  [nw("innsj\xF8|vann(et)?"), "calm reflective lake"],
+  [nw("hav(et)?|sj\xF8(en)?"), "ocean waves"],
+  [nw("strand(en|a)?"), "sandy beach shoreline"],
+  [nw("\xF8y(a|er)?"), "coastal island"],
+  [nw("skog(en)?"), "lush pine forest"],
+  [nw("tre|tr\xE6r(ne)?"), "trees"],
+  [nw("blomst(er|ene)?"), "wildflowers"],
+  [nw("eng(a|en)?"), "sunlit meadow"],
+  [nw("\xF8rken"), "sand dunes desert"],
+  [nw("verdensrommet"), "deep outer space nebula"],
+  // By, Bygninger & Kjøretøy
+  [nw("by(en)?|storby"), "vibrant city"],
+  [nw("gate(n|r)?"), "cobblestone street"],
+  [nw("havneby|havn(a|en)?"), "harbor waterfront"],
+  [nw("rorbu(er)?"), "red wooden fishermen cabins on stilts"],
+  [nw("hytte|t\xF8mmerhytte"), "cozy Nordic timber cabin"],
+  [nw("hus(et)?"), "house"],
+  [nw("slott(et)?"), "castle"],
+  [nw("kirke|stavkirke"), "wooden stave church"],
+  [nw("fyrt\xE5rn"), "coastal lighthouse on rocky cliffs"],
+  [nw("bro(en)?"), "bridge"],
+  [nw("romskip"), "futuristic spacecraft"],
+  [nw("sportsbil"), "sleek sports car"],
+  [nw("bil(en)?"), "car"],
+  [nw("motorsykkel"), "motorcycle"],
+  [nw("sykkel"), "bicycle"],
+  [nw("tog(et)?"), "train"],
+  [nw("fly(et)?"), "aircraft"],
+  [nw("treb\xE5t"), "handcrafted wooden boat"],
+  [nw("seilb\xE5t"), "sailboat"],
+  [nw("b\xE5t(en)?|skip(et)?"), "boat"],
+  // Mat, Drikke, Klær & Interiør
+  [nw("kanelbolle(r)?"), "artisanal cinnamon bun"],
+  [nw("perlesukker"), "pearl sugar"],
+  [nw("brunost"), "Norwegian caramel whey cheese"],
+  [nw("br\xF8d"), "crusty artisan bread"],
+  [nw("kake"), "pastry cake"],
+  [nw("mat"), "gourmet food"],
+  [nw("kaffekopp"), "ceramic coffee cup"],
+  [nw("kaffe"), "coffee"],
+  [nw("kaffebrenneri"), "specialty coffee roastery"],
+  [nw("parfymeflaske"), "luxury glass perfume bottle"],
+  [nw("klokke|armb\xE5ndsur"), "luxury mechanical wristwatch"],
+  [nw("messingkork"), "brushed brass cap"],
+  [nw("skiferstein"), "wet dark slate stone"],
+  [nw("vanndr\xE5per"), "water droplets"],
+  [nw("trebord"), "rustic oak table"],
+  [nw("bord(et)?"), "table"],
+  [nw("stol(en)?"), "chair"],
+  [nw("stue(n)?"), "Scandinavian living room interior"],
+  [nw("kj\xF8kken(et)?"), "modern kitchen interior"],
+  [nw("soverom"), "serene bedroom interior"],
+  [nw("peis(en|ild)?"), "glowing fireplace"],
+  [nw("stearinlys"), "warm candlelight"],
+  [nw("vindu(et)?"), "window"],
+  [nw("glassflater"), "floor-to-ceiling glass"],
+  [nw("ullgenser|genser"), "knitted wool sweater"],
+  [nw("jakke"), "jacket"],
+  [nw("kjole"), "flowing dress"],
+  [nw("skjerf"), "woven scarf"],
+  // Farger, Adjektiver & Kunstuttrykk
+  [nw("r\xF8d(t|e)?"), "crimson red"],
+  [nw("bl\xE5(tt|e)?"), "deep blue"],
+  [nw("gr\xF8nn(t|e)?"), "emerald green"],
+  [nw("gul(t|e)?"), "golden yellow"],
+  [nw("hvit(t|e)?"), "crisp white"],
+  [nw("svart(e)?|sort(e)?"), "matte black"],
+  [nw("m\xF8rk(t|e)?"), "dark moody"],
+  [nw("lys(t|e|ende)?"), "glowing luminous"],
+  [nw("gyllen(t|e)?|gull"), "warm golden"],
+  [nw("s\xF8lv"), "brushed silver"],
+  [nw("vakker(t|re)?|nydelig"), "breathtaking"],
+  [nw("dramatisk(e)?"), "dramatic"],
+  [nw("koselig(e)?"), "cozy warm"],
+  [nw("moderne"), "contemporary minimalist"],
+  [nw("gammel(t|le)?|antikk"), "weathered vintage"],
+  [nw("stor(t|e)?|mektig"), "grand"],
+  [nw("liten|lite|sm\xE5"), "small delicate"],
+  [nw("magisk(e)?|eventyrlig(e)?"), "enchanted magical"],
+  [nw("futuristisk(e)?"), "futuristic sci-fi"],
+  [nw("fotorealistisk(e)?"), "ultra-photorealistic"],
+  [nw("n\xE6rbilde"), "detailed close-up"],
+  [nw("akvarell"), "fine-art watercolor"],
+  [nw("oljemaleri"), "impasto oil painting"],
+  [nw("blyantskisse"), "graphite pencil sketch"],
+  [nw("plakat"), "editorial graphic poster"],
+  // Verb & Preposisjoner
+  [nw("l\xF8per|l\xF8pende"), "running"],
+  [nw("g\xE5r|g\xE5ende"), "walking"],
+  [nw("st\xE5r|st\xE5ende"), "standing"],
+  [nw("sitter|sittende"), "sitting"],
+  [nw("kj\xF8rer|kj\xF8rende"), "driving"],
+  [nw("flyr|flyvende"), "flying"],
+  [nw("leser"), "reading"],
+  [nw("spiser"), "eating"],
+  [nw("drikker"), "drinking"],
+  [nw("ser\\s+utover"), "looking out over"],
+  [nw("som\\s+er"), "that is"],
+  [nw("som"), "that"],
+  [nw("utenfor"), "outside"],
+  [nw("inne\\s+i"), "inside"],
+  [nw("p\xE5\\s+en|p\xE5\\s+ei|p\xE5\\s+et"), "on a"],
+  [nw("p\xE5"), "on"],
+  [nw("i\\s+en|i\\s+ei|i\\s+et"), "in a"],
+  [nw("i"), "in"],
+  [nw("ved\\s+en|ved\\s+et"), "by a"],
+  [nw("ved"), "by"],
+  [nw("langs"), "along"],
+  [nw("under"), "beneath"],
+  [nw("over"), "above"],
+  [nw("foran"), "in front of"],
+  [nw("bak"), "behind"],
+  [nw("mellom"), "between"],
+  [nw("gjennom"), "through"],
+  [nw("rundt"), "around"],
+  [nw("fra"), "from"],
+  [nw("til"), "to"],
+  [nw("og"), "and"],
+  [nw("med"), "with"],
+  [nw("uten"), "without"],
+  [nw("en|ei|et"), "a"]
+];
+var NORWEGIAN_INDICATOR_WORDS = nw(
+  "en|ei|et|p\xE5|med|og|av|foran|bak|utenfor|ung|dame|kvinne|mann|jente|gutt|hund|katt|operaen|oslo|solnedgang|regnv\xE6r|nordlys|portrett|n\xE6rbilde|fjell|fjord|hytte|bilde|farger|lys|skog|strand"
+);
+
+// server/studioTools.ts
+async function fetchWithTimeout(url, init = {}, timeoutMs = 35e3) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+function dataUrlToBlob(dataUrl) {
+  const commaIdx = dataUrl.indexOf(",");
+  if (commaIdx === -1) throw new Error("Ugyldig bilde-dataURL");
+  const header = dataUrl.slice(0, commaIdx);
+  const b64 = dataUrl.slice(commaIdx + 1);
+  const mimeMatch = header.match(/data:([^;]+)/);
+  const mime = mimeMatch ? mimeMatch[1] : "image/jpeg";
+  const buf = Buffer.from(b64, "base64");
+  return { blob: new Blob([buf], { type: mime }), mime, b64 };
+}
+async function urlToDataUrl(url, mimeFallback = "image/png") {
+  const res = await fetchWithTimeout(url, { method: "GET" }, 25e3);
+  if (!res.ok) throw new Error(`HTTP ${res.status} ved henting av fil`);
+  const arr = await res.arrayBuffer();
+  const buf = Buffer.from(arr);
+  const ct = res.headers.get("content-type")?.split(";")[0]?.trim() || mimeFallback;
+  return `data:${ct};base64,${buf.toString("base64")}`;
+}
+async function executeBackgroundRemoval(input) {
+  const pinOk = isRequestPinAuthorized(input.accessPin);
+  const falKey = input.falKey?.trim() || (pinOk ? process.env.FAL_KEY?.trim() : "") || "";
+  const hfToken = input.hfToken?.trim() || process.env.HF_TOKEN?.trim() || "";
+  if (falKey) {
+    try {
+      const res = await fetchWithTimeout(
+        "https://fal.run/fal-ai/birefnet/v2",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Key ${falKey}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            image_url: input.imageDataUrl,
+            model: "Portrait",
+            operating_resolution: "1024x1024",
+            output_format: "png",
+            refine_foreground: true
+          })
+        },
+        32e3
+      );
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.image?.url) {
+          const pngDataUrl = data.image.url.startsWith("data:") ? data.image.url : await urlToDataUrl(data.image.url, "image/png");
+          return {
+            ok: true,
+            transparentPngDataUrl: pngDataUrl,
+            providerUsed: "fal.ai \xB7 BiRefNet v2 Portrait",
+            costOre: 2
+          };
+        }
+      }
+    } catch {
+    }
+  }
+  try {
+    const { Client } = await import("@gradio/client");
+    const validToken = hfToken.startsWith("hf_") ? hfToken : void 0;
+    const client = await Promise.race([
+      Client.connect(
+        "not-lain/background-removal",
+        validToken ? { token: validToken } : void 0
+      ),
+      new Promise(
+        (_, rej) => setTimeout(() => rej(new Error("Tidsavbrudd mot BiRefNet")), 1e4)
+      )
+    ]);
+    try {
+      const { blob } = dataUrlToBlob(input.imageDataUrl);
+      const result = await Promise.race([
+        client.predict("/image", { image: blob }),
+        new Promise(
+          (_, rej) => setTimeout(() => rej(new Error("Tidsavbrudd under utklipping")), 22e3)
+        )
+      ]);
+      const arr = result.data;
+      const first = Array.isArray(arr?.[0]) ? arr[0][0] : arr?.[0];
+      if (typeof first === "string" && first.startsWith("data:image/")) {
+        return {
+          ok: true,
+          transparentPngDataUrl: first,
+          providerUsed: "BiRefNet \xB7 ZeroGPU (Gratis)",
+          costOre: 0
+        };
+      }
+      const fObj = first;
+      if (fObj?.data && fObj.data.startsWith("data:image/")) {
+        return {
+          ok: true,
+          transparentPngDataUrl: fObj.data,
+          providerUsed: "BiRefNet \xB7 ZeroGPU (Gratis)",
+          costOre: 0
+        };
+      }
+      let fileUrl = fObj?.url || "";
+      if (!fileUrl && fObj?.path && client.config?.root) {
+        fileUrl = `${client.config.root.replace(/\/$/, "")}/gradio_api/file=${fObj.path}`;
+      }
+      if (fileUrl) {
+        const pngDataUrl = await urlToDataUrl(fileUrl, "image/png");
+        return {
+          ok: true,
+          transparentPngDataUrl: pngDataUrl,
+          providerUsed: "BiRefNet \xB7 ZeroGPU (Gratis)",
+          costOre: 0
+        };
+      }
+    } finally {
+      try {
+        client.close();
+      } catch {
+      }
+    }
+  } catch {
+  }
+  return {
+    ok: false,
+    allowBrowserFallback: true,
+    errorMessage: "Ruter bakgrunnsfjerning direkte via nettleser..."
+  };
+}
+
+// server/vercel/httpUtil.ts
+async function readJsonBody(req) {
+  if (req.body && typeof req.body === "object") {
+    return req.body;
+  }
+  if (typeof req.body === "string" && req.body.trim().length > 0) {
+    return JSON.parse(req.body);
+  }
+  const chunks = [];
+  for await (const chunk of req) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
+  }
+  const raw = Buffer.concat(chunks).toString("utf8").trim();
+  if (!raw) return {};
+  return JSON.parse(raw);
+}
+function sendJson(res, statusCode, payload) {
+  const jsonStr = JSON.stringify(payload);
+  res.statusCode = statusCode;
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store");
+  res.end(jsonStr);
+}
+
+// server/vercel/remove-bg.ts
+async function handler(req, res) {
+  if (req.method !== "POST") {
+    sendJson(res, 405, { ok: false, errorMessage: "Kun POST st\xF8ttes" });
+    return;
+  }
+  try {
+    const body = await readJsonBody(req);
+    const out = await executeBackgroundRemoval({
+      imageDataUrl: String(body.imageDataUrl || ""),
+      falKey: body.falKey,
+      hfToken: body.hfToken,
+      accessPin: body.accessPin
+    });
+    sendJson(res, 200, out);
+  } catch (error) {
+    sendJson(res, 200, {
+      ok: false,
+      allowBrowserFallback: true,
+      errorMessage: error instanceof Error ? error.message : "Feil under bakgrunnsfjerning"
+    });
+  }
+}
+export {
+  handler as default
+};

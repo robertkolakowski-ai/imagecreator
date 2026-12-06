@@ -5,6 +5,7 @@ import {
   Coins,
   KeyRound,
   Lock,
+  ShieldCheck,
   Sparkles,
   TrendingDown,
   Zap,
@@ -17,6 +18,8 @@ interface EconomySettingsViewProps {
   totalSpentNok: number;
   sessionGenerations: number;
   onResetLedger: () => void;
+  serverPinProtected?: boolean;
+  serverPinUnlocked?: boolean;
 }
 
 export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
@@ -25,6 +28,8 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
   totalSpentNok,
   sessionGenerations,
   onResetLedger,
+  serverPinProtected = false,
+  serverPinUnlocked = true,
 }) => {
   const [draftKeys, setDraftKeys] = useState<ProviderApiKeys>(apiKeys);
   const [monthlyImages, setMonthlyImages] = useState<number>(120);
@@ -346,7 +351,7 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
 
           <div>
             <label className="block text-xs text-zinc-300 mb-1">
-              Google Gemini API-nøkkel (Imagen 3)
+              Google Gemini API-nøkkel (Imagen 3 + Vision Foto-Regissør)
             </label>
             <input
               type="password"
@@ -358,6 +363,45 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
               className="w-full bg-[#090B11] border border-white/[0.08] rounded-xl px-3.5 py-2 text-xs font-mono text-zinc-100"
             />
           </div>
+        </div>
+
+        {/* Sikkerhets-PIN for Vercel-servernøkler */}
+        <div className="p-4 rounded-2xl bg-[#090B11] border border-indigo-400/25 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="text-xs font-semibold text-white flex items-center gap-1.5">
+              <ShieldCheck className="w-4 h-4 text-emerald-400" />
+              <span>Tilgangskode / PIN for Server-nøkler (STUDIO_ACCESS_CODE)</span>
+            </label>
+            {serverPinProtected ? (
+              <span
+                className={`text-[10px] font-mono px-2 py-0.5 rounded ${
+                  serverPinUnlocked
+                    ? 'bg-emerald-500/20 text-emerald-300'
+                    : 'bg-amber-500/20 text-amber-300'
+                }`}
+              >
+                {serverPinUnlocked
+                  ? 'Server-PIN aktiv & låst opp'
+                  : 'Server krever PIN for betalte nøkler'}
+              </span>
+            ) : (
+              <span className="text-[10px] font-mono text-zinc-500">
+                Valgfritt på Vercel
+              </span>
+            )}
+          </div>
+          <p className="text-[11px] text-zinc-400 leading-relaxed">
+            Hvis du legger inn <code className="text-indigo-300">FAL_KEY</code> + <code className="text-indigo-300">STUDIO_ACCESS_CODE</code> inne på Vercel Dashboard, er dine betalte kreditter 100 % låst bak denne PIN-koden – mens gratismodus fortsatt fungerer åpent. Skriv inn samme kode her i nettleseren din:
+          </p>
+          <input
+            type="password"
+            placeholder="Skriv din STUDIO_ACCESS_CODE her hvis satt på Vercel..."
+            value={draftKeys.accessPin || ''}
+            onChange={(e) =>
+              setDraftKeys((p) => ({ ...p, accessPin: e.target.value }))
+            }
+            className="w-full max-w-md bg-[#111420] border border-white/10 rounded-xl px-3.5 py-2 text-xs font-mono text-zinc-100"
+          />
         </div>
 
         <div className="flex items-center justify-end gap-3 pt-2">

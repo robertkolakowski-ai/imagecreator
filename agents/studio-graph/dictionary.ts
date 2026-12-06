@@ -182,6 +182,24 @@ export const NORWEGIAN_VISUAL_LEXICON: Array<[RegExp, string]> = [
   [nw('drage(n)?'), 'majestic dragon'],
   [nw('robot(en)?'), 'detailed robot'],
 
+  // Kamerabevegelse, Video & Redigering
+  [nw('kamerapanorering|panorering'), 'smooth cinematic camera pan'],
+  [nw('kamerabevegelse'), 'smooth cinematic camera movement'],
+  [nw('kranbevegelse'), 'majestic crane shot rising upward'],
+  [nw('blunker'), 'blinks naturally'],
+  [nw('bris'), 'gentle breeze'],
+  [nw('rolig'), 'calm smooth'],
+  [nw('jevn'), 'steady'],
+  [nw('fremover'), 'forward'],
+  [nw('bakover'), 'backward'],
+  [nw('oppover'), 'upward'],
+  [nw('horisontal'), 'horizontal'],
+  [nw('vannspeiling(er)?'), 'water reflections'],
+  [nw('behold'), 'keep'],
+  [nw('uendret'), 'completely unchanged'],
+  [nw('fjern'), 'remove'],
+  [nw('bytt\\s+antrekk|bytt\\s+klær'), 'change outfit'],
+
   // Natur, Vær & Steder
   [nw('nordlys(et)?'), 'luminous green and violet aurora borealis'],
   [nw('solnedgang(en)?'), 'dramatic golden sunset'],

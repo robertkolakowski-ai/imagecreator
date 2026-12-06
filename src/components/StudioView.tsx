@@ -19,6 +19,7 @@ import {
   ArrowUpRight,
   BookOpen,
   Briefcase,
+  Brush,
   Camera,
   Check,
   ChevronDown,
@@ -28,6 +29,7 @@ import {
   Cpu,
   Download,
   Eye,
+  Film,
   GitBranch,
   Heart,
   ImagePlus,
@@ -38,6 +40,7 @@ import {
   Plus,
   Puzzle,
   RefreshCw,
+  ScanEye,
   SlidersHorizontal,
   Sparkles,
   SunMedium,
@@ -48,12 +51,17 @@ import {
 import { QUICK_PROMPT_IDEAS } from '../data/presets';
 import { SynthesisProgressEvent } from '../services/imageEngine';
 import {
+  analyzeImageWithDirector,
+  PhotoCritiqueReport,
+} from '../services/photoCritic';
+import {
   analyzePromptQuality,
   buildThreePromptSuggestions,
   LINKEDIN_QUICK_PRESETS,
   STEP_BY_STEP_BUILDER,
 } from '../services/promptCoach';
 import {
+  DarkroomAdjustments,
   LUT_PRESETS,
   MainTabId,
   ProviderApiKeys,
@@ -83,6 +91,11 @@ interface StudioViewProps {
   onSelectItem: (item: StudioImageItem) => void;
   onToggleFavorite: (id: string) => void;
   onOpenInDarkroom: (item: StudioImageItem) => void;
+  onOpenDarkroomWithTool?: (
+    item: StudioImageItem,
+    tool: 'grade' | 'inpaint' | 'cutout',
+    presetAdjustments?: DarkroomAdjustments
+  ) => void;
   onNavigateTab: (tab: MainTabId) => void;
   onGenerate: (req: StudioGenerationRequest) => Promise<void>;
   isGenerating: boolean;
@@ -175,6 +188,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
   onSelectItem,
   onToggleFavorite,
   onOpenInDarkroom,
+  onOpenDarkroomWithTool,
   onNavigateTab,
   onGenerate,
   isGenerating,
@@ -198,8 +212,48 @@ export const StudioView: React.FC<StudioViewProps> = ({
   const [zoomed, setZoomed] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
+  const [critiqueReport, setCritiqueReport] =
+    useState<PhotoCritiqueReport | null>(null);
+  const [critiqueRunning, setCritiqueRunning] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const promptInputRef = useRef<HTMLTextAreaElement>(null);
+
+  const handleRunPhotoCritique = async () => {
+    if (critiqueRunning) return;
+    setCritiqueRunning(true);
+    try {
+      const rep = await analyzeImageWithDirector(selectedItem, apiKeys);
+      setCritiqueReport(rep);
+    } finally {
+      setCritiqueRunning(false);
+    }
+  };
+
+  const handleApplyCritiqueKontext = async () => {
+    if (!critiqueReport || isGenerating) return;
+    const promptNo = critiqueReport.suggestedKontextPromptNo;
+    setStudioForm((prev) => ({
+      ...prev,
+      referenceImageDataUrl: selectedItem.imageUrl,
+      specialistModel: 'flux_kontext_edit',
+      prompt: promptNo,
+    }));
+    setCritiqueReport(null);
+    await onGenerate({
+      prompt: promptNo,
+      genre: selectedItem.genre,
+      qualityTier: studioForm.qualityTier,
+      aspectRatio: selectedItem.aspectRatio,
+      lens: selectedItem.lens,
+      lighting: selectedItem.lighting,
+      specialistModel: 'flux_kontext_edit',
+      magicPrompt: true,
+      creativity: 3.5,
+      batchCount: 1,
+      hasReferenceImage: true,
+      referenceImageDataUrl: selectedItem.imageUrl,
+    });
+  };
 
   const hasPaidKey = Boolean(
     apiKeys.falKey.trim() ||
@@ -1026,12 +1080,48 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
+                  onClick={handleRunPhotoCritique}
+                  disabled={critiqueRunning}
+                  title="La AI Foto-Regissøren vurdere lys, farge og skarphet og foreslå 1-klikks forbedring"
+                  className="px-2.5 py-1.5 rounded-lg text-xs flex items-center gap-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border border-emerald-400/35 transition"
+                >
+                  {critiqueRunning ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <ScanEye className="w-3.5 h-3.5" />
+                  )}
+                  <span>AI-Regissør</span>
+                </button>
+
+                <button
                   onClick={handleEditCurrentImageWithKontext}
                   title="Bruk FLUX.1 Kontext for å endre klær, bakgrunn eller lys på akkurat dette bildet"
                   className="px-2.5 py-1.5 rounded-lg text-xs flex items-center gap-1.5 bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-200 border border-indigo-400/35 transition"
                 >
                   <Wand2 className="w-3.5 h-3.5" />
-                  <span>Rediger bildet (Kontext)</span>
+                  <span>Kontext</span>
+                </button>
+
+                <button
+                  onClick={() =>
+                    onOpenDarkroomWithTool
+                      ? onOpenDarkroomWithTool(selectedItem, 'inpaint')
+                      : onOpenInDarkroom(selectedItem)
+                  }
+                  title="Mal med pensel over området du vil endre, eller klipp ut bakgrunnen"
+                  className="px-2.5 py-1.5 rounded-lg text-xs flex items-center gap-1.5 bg-[#10131D] hover:bg-white/[0.08] text-zinc-200 border border-white/[0.08] transition"
+                >
+                  <Brush className="w-3.5 h-3.5 text-violet-400" />
+                  <span>Pensel / BG</span>
+                </button>
+
+                <button
+                  onClick={() => onNavigateTab('video')}
+                  title="Lag en 5 sekunders video av dette bildet"
+                  className="px-2.5 py-1.5 rounded-lg text-xs flex items-center gap-1.5 bg-[#10131D] hover:bg-white/[0.08] text-zinc-200 border border-white/[0.08] transition"
+                >
+                  <Film className="w-3.5 h-3.5 text-sky-400" />
+                  <span>Lag Video</span>
                 </button>
 
                 <button
@@ -1053,7 +1143,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   className="px-2.5 py-1.5 rounded-lg text-xs flex items-center gap-1.5 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-500/30 transition disabled:opacity-50"
                 >
                   <ArrowUpRight className="w-3.5 h-3.5" />
-                  <span>Oppgrader HD/4K</span>
+                  <span>HD/4K</span>
                 </button>
 
                 <button
@@ -1095,6 +1185,92 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 </button>
               </div>
             </div>
+
+            {/* AI Foto-Regissør / Bildekritikk-rapport */}
+            {critiqueReport && (
+              <div className="mt-3 w-full rounded-2xl bg-[#0D111C] border border-emerald-400/35 p-4 space-y-3 shadow-xl">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-mono text-xs font-bold">
+                      {critiqueReport.overallScore}/10
+                    </span>
+                    <span className="text-xs font-semibold text-white">
+                      AI Foto-Regissør {critiqueReport.usedVisionAi ? '(Vision AI + Optisk måling)' : '(Optisk Lys- & Pikselmåling)'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3 text-[11px] font-mono text-zinc-400">
+                    <span>Lys {critiqueReport.exposureScore}</span>
+                    <span>Farge {critiqueReport.colorScore}</span>
+                    <span>Skarphet {critiqueReport.sharpnessScore}</span>
+                    <button
+                      onClick={() => setCritiqueReport(null)}
+                      className="text-zinc-400 hover:text-white"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                <p className="text-xs text-zinc-200 font-medium">
+                  {critiqueReport.headlineNo}
+                </p>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px]">
+                  <div className="p-2.5 rounded-xl bg-emerald-500/[0.06] border border-emerald-500/20 space-y-1">
+                    <span className="font-semibold text-emerald-300 block">
+                      Sterke sider:
+                    </span>
+                    {critiqueReport.strengthsNo.map((s, i) => (
+                      <p key={i} className="text-zinc-300 leading-snug">
+                        • {s}
+                      </p>
+                    ))}
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-amber-500/[0.06] border border-amber-500/20 space-y-1">
+                    <span className="font-semibold text-amber-300 block">
+                      Anbefalte forbedringer:
+                    </span>
+                    {critiqueReport.improvementsNo.map((imp, i) => (
+                      <p key={i} className="text-zinc-300 leading-snug">
+                        • {imp}
+                      </p>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    onClick={() => {
+                      if (onOpenDarkroomWithTool) {
+                        onOpenDarkroomWithTool(
+                          selectedItem,
+                          'grade',
+                          critiqueReport.recommendedDarkroom
+                        );
+                      } else {
+                        onOpenInDarkroom(selectedItem);
+                      }
+                      setCritiqueReport(null);
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5"
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5" />
+                    <span>
+                      1-Klikks Lys- & Fargefiks i Mørkerom ({critiqueReport.darkroomSummaryNo}) · 0 kr
+                    </span>
+                  </button>
+
+                  <button
+                    onClick={handleApplyCritiqueKontext}
+                    disabled={isGenerating}
+                    className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5"
+                  >
+                    <Wand2 className="w-3.5 h-3.5" />
+                    <span>1-Klikks FLUX Kontext-forbedring</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 

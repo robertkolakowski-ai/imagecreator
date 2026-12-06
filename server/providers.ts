@@ -1,4 +1,5 @@
 import { QualityTierId } from '../agents/types';
+import { isRequestPinAuthorized } from './auth';
 
 export interface ServerGenerateInput {
   masterPrompt: string;
@@ -10,6 +11,7 @@ export interface ServerGenerateInput {
   selectedModelId?: string;
   referenceImageDataUrl?: string | null;
   activeProvider?: string;
+  accessPin?: string;
   apiKeys?: {
     falKey?: string;
     hfToken?: string;
@@ -849,23 +851,32 @@ export async function executeServerImageSynthesis(
 ): Promise<ServerGenerateOutput> {
   const attempts: ProviderAttempt[] = [];
   const rawKeys = input.apiKeys || {};
+  const pinOk = isRequestPinAuthorized(input.accessPin);
+
   const keys = {
-    falKey: rawKeys.falKey?.trim() || process.env.FAL_KEY?.trim() || '',
+    falKey: rawKeys.falKey?.trim() || (pinOk ? process.env.FAL_KEY?.trim() : '') || '',
     hfToken: rawKeys.hfToken?.trim() || process.env.HF_TOKEN?.trim() || '',
     togetherKey:
-      rawKeys.togetherKey?.trim() || process.env.TOGETHER_API_KEY?.trim() || '',
+      rawKeys.togetherKey?.trim() ||
+      (pinOk ? process.env.TOGETHER_API_KEY?.trim() : '') ||
+      '',
     openaiKey:
-      rawKeys.openaiKey?.trim() || process.env.OPENAI_API_KEY?.trim() || '',
+      rawKeys.openaiKey?.trim() ||
+      (pinOk ? process.env.OPENAI_API_KEY?.trim() : '') ||
+      '',
     geminiKey:
-      rawKeys.geminiKey?.trim() || process.env.GEMINI_API_KEY?.trim() || '',
+      rawKeys.geminiKey?.trim() ||
+      (pinOk ? process.env.GEMINI_API_KEY?.trim() : '') ||
+      '',
   };
   const wantsPaid =
     input.qualityTier !== 'free' ||
     Boolean(
-      process.env.FAL_KEY ||
-        process.env.TOGETHER_API_KEY ||
-        process.env.OPENAI_API_KEY ||
-        process.env.GEMINI_API_KEY
+      pinOk &&
+        (process.env.FAL_KEY ||
+          process.env.TOGETHER_API_KEY ||
+          process.env.OPENAI_API_KEY ||
+          process.env.GEMINI_API_KEY)
     );
 
   if (await isServerOutboundSandboxed()) {

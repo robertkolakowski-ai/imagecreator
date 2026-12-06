@@ -1,8 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { GENRES, LENSES } from '@agents/studio-graph/catalog';
 import { GenreId } from '@agents/types';
 import {
+  Database,
   Download,
+  FileDown,
+  FileUp,
   Heart,
   Search,
   SlidersHorizontal,
@@ -17,6 +20,8 @@ interface GalleryViewProps {
   onOpenInDarkroom: (item: StudioImageItem) => void;
   onToggleFavorite: (id: string) => void;
   onDeleteItem: (id: string) => void;
+  onExportLibraryJson?: () => void;
+  onImportLibraryJson?: (file: File) => void;
 }
 
 export const GalleryView: React.FC<GalleryViewProps> = ({
@@ -25,9 +30,12 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
   onOpenInDarkroom,
   onToggleFavorite,
   onDeleteItem,
+  onExportLibraryJson,
+  onImportLibraryJson,
 }) => {
   const [genreFilter, setGenreFilter] = useState<'all' | 'favorites' | GenreId>('all');
   const [query, setQuery] = useState('');
+  const importRef = useRef<HTMLInputElement>(null);
 
   const filtered = useMemo(() => {
     return items.filter((item) => {
@@ -57,23 +65,60 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
       <div className="studio-surface rounded-2xl p-5 space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-lg font-semibold text-white">
-              Studio-galleri & Ferdige Oppskrifter
+            <h1 className="text-lg font-semibold text-white flex items-center gap-2">
+              <span>Studio-galleri & Høykapasitets Arkiv</span>
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 inline-flex items-center gap-1">
+                <Database className="w-3 h-3" />
+                IndexedDB Lagring
+              </span>
             </h1>
             <p className="text-xs text-zinc-400">
-              Klikk «Bruk oppskrift» på hvilket som helst bilde for å laste inn nøyaktig prompt, sjanger, optikk og lyssetting i Skaperstudioet
+              Alle bilder lagres i full oppløsning i nettleserens IndexedDB. Du kan også ta sikkerhetskopi av hele biblioteket til fil (.json).
             </p>
           </div>
 
-          <div className="relative w-full md:w-80">
-            <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              placeholder="Søk i motiver, stiler eller stedsnavn..."
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="w-full bg-[#090B11] border border-white/[0.08] rounded-xl pl-9 pr-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-indigo-400"
-            />
+          <div className="flex flex-wrap items-center gap-2">
+            {onExportLibraryJson && (
+              <button
+                onClick={onExportLibraryJson}
+                className="px-3 py-2 rounded-xl bg-[#090B11] hover:bg-white/[0.06] border border-white/10 text-xs text-zinc-200 flex items-center gap-1.5"
+              >
+                <FileDown className="w-3.5 h-3.5 text-indigo-400" />
+                <span>Sikkerhetskopi (.json)</span>
+              </button>
+            )}
+            {onImportLibraryJson && (
+              <>
+                <input
+                  ref={importRef}
+                  type="file"
+                  accept="application/json,.json"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) onImportLibraryJson(f);
+                  }}
+                  className="hidden"
+                />
+                <button
+                  onClick={() => importRef.current?.click()}
+                  className="px-3 py-2 rounded-xl bg-[#090B11] hover:bg-white/[0.06] border border-white/10 text-xs text-zinc-200 flex items-center gap-1.5"
+                >
+                  <FileUp className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Importer (.json)</span>
+                </button>
+              </>
+            )}
+
+            <div className="relative w-full sm:w-64">
+              <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                placeholder="Søk i motiver, stiler eller stedsnavn..."
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                className="w-full bg-[#090B11] border border-white/[0.08] rounded-xl pl-9 pr-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-indigo-400"
+              />
+            </div>
           </div>
         </div>
 
