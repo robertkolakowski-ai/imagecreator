@@ -254,7 +254,47 @@ var NORWEGIAN_VISUAL_LEXICON = [
   [nw("vannspeiling(er)?"), "water reflections"],
   [nw("behold"), "keep"],
   [nw("uendret"), "completely unchanged"],
-  [nw("fjern"), "remove"],
+  [
+    nw("profesjonelt\\s+skandinavisk\\s+linkedin-portrett\\s+av\\s+denne\\s+personen"),
+    "professional Scandinavian executive LinkedIn headshot of this person"
+  ],
+  [nw("denne\\s+personen"), "this person"],
+  [nw("vennlig(,\\s*im\xF8tekommende)?"), "warm and approachable"],
+  [
+    nw("betydelig\\s+dempede\\s+rynker,\\s*jevnere\\s+panne\\s+og\\s+uthvilt\\s+naturlig\\s+hudtekstur"),
+    "significantly softened facial wrinkles, smoother forehead, and refreshed natural skin"
+  ],
+  [
+    nw("krystallklar\\s+fokus\\s+p\xE5\\s+\xF8ynene\\s+og\\s+naturlig\\s+lysglimt\\s+i\\s+blikket"),
+    "tack-sharp focus on the eyes with natural studio catchlights"
+  ],
+  [
+    nw("velstelt\\s+og\\s+naturlig\\s+h\xE5r\\s+uten\\s+l\xF8se\\s+flisete\\s+h\xE5rstr\xE5"),
+    "neatly groomed natural hair without stray flyaway hairs"
+  ],
+  [
+    nw("uten\\s+forstyrrende\\s+lysreflekser\\s+i\\s+eventuelle\\s+brilleglass"),
+    "with clean eyeglass lenses free of distracting glare"
+  ],
+  [
+    nw("kan\\s+du\\s+fjerne\\s+(en\\s+)?(st\xF8rre\\s+del\\s+av\\s+|mange\\s+av\\s+|alle\\s+)?rynke(r|ne)?"),
+    "significantly smooth and reduce facial wrinkles, forehead lines, crow\u2019s feet, and under-eye creases for a refreshed natural look"
+  ],
+  [
+    nw("(fjern(e)?|demp(e)?|reduser(e)?|glatt(e)?\\s+ut)\\s+(en\\s+)?(st\xF8rre\\s+del\\s+av\\s+|mange\\s+av\\s+|alle\\s+)?rynke(r|ne)?"),
+    "significantly smooth and reduce facial wrinkles, forehead lines, crow\u2019s feet, and under-eye creases for a refreshed natural look"
+  ],
+  [nw("rynke(r|ne)?"), "facial wrinkles, forehead lines, and crow\u2019s feet"],
+  [nw("glatt(ere)?\\s+hud|jevn(ere)?\\s+hud"), "smooth even rejuvenated skin"],
+  [nw("poser\\s+under\\s+\xF8ynene|m\xF8rke\\s+ringer"), "under-eye bags and dark circles"],
+  [nw("dobbelthake(n)?"), "defined clean jawline"],
+  [nw("varmere\\s+smil"), "warmer approachable natural smile"],
+  [nw("uten\\s+slips"), "open collar without necktie"],
+  [nw("slips(et)?"), "necktie"],
+  [nw("dressjakke(n)?|blazer"), "tailored blazer suit jacket"],
+  [nw("skjorte(n)?"), "crisp dress shirt"],
+  [nw("brilleglass(ene)?|briller"), "eyeglasses"],
+  [nw("fjern(e)?"), "remove"],
   [nw("bytt\\s+antrekk|bytt\\s+kl\xE6r"), "change outfit"],
   // Natur, Vær & Steder
   [nw("nordlys(et)?"), "luminous green and violet aurora borealis"],

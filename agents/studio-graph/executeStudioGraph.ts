@@ -213,20 +213,26 @@ export function executeStudioGraph(
   const positiveParts: string[] = [directedCore];
 
   if (isImageEditMode) {
-    // I FLUX Kontext bilderedigering skal instruksen være presis og bevare ansikt/identitet!
+    // I FLUX Kontext / Qwen-Image-Edit skal instruksen bevare identitet, men respektere evt. hud-/rynkeretusj!
+    const wantsSkinRetouch =
+      /rynke|glatt|hud|linjer|wrinkle|smooth\s+skin|forehead\s+lines/i.test(
+        `${cleanPrompt} ${directedCore}`
+      );
     if (
       mentionsPerson ||
       mentionsLinkedIn ||
       /ansikt|behold|samme\s+person|linkedin|blazer|dress|bakgrunn/i.test(cleanPrompt)
     ) {
       positiveParts.push(
-        'keep the exact same person, facial structure, eyes, and natural skin texture unchanged'
+        wantsSkinRetouch
+          ? 'keep the exact same person, facial identity, bone structure, and eye color while visibly smoothing facial wrinkles and skin creases naturally'
+          : 'keep the exact same person, facial structure, and eyes'
       );
     }
     if (lightingSpec.id !== 'auto') {
       positiveParts.push(lightingSpec.promptFragment);
     }
-    positiveParts.push('seamless photorealistic edit, natural lighting match');
+    positiveParts.push('seamless photorealistic studio portrait edit, natural lighting match');
   } else if (req.magicPrompt) {
     positiveParts.push(...genreSpec.positiveTokens.slice(0, 2));
     if (mentionsLinkedIn) {
