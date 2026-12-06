@@ -372,16 +372,57 @@ async function generateViaGradioQwenFastEdit(input, hfToken, maxWaitMs = 24e3) {
     const safeSeed = Math.abs(Math.floor(input.seed)) % 2147483647;
     const imageBlob = dataUrlToBlob(input.referenceImageDataUrl);
     const predictTimeout = Math.max(9e3, maxWaitMs - connectTimeout);
+    const promptText = input.masterPrompt.slice(0, 750);
+    let endpointName = "/infer";
+    const payload = {
+      image: imageBlob,
+      prompt: promptText,
+      seed: safeSeed,
+      randomize_seed: false,
+      true_guidance_scale: 1,
+      num_inference_steps: 8,
+      rewrite_prompt: false
+    };
+    try {
+      const apiInfo = await client.view_api();
+      const endpoints = apiInfo?.named_endpoints || {};
+      if (!endpoints["/infer"]) {
+        const found = Object.keys(endpoints).find(
+          (k) => /infer|edit|predict|generate/i.test(k)
+        );
+        if (found) endpointName = found;
+      }
+      const params = endpoints[endpointName]?.parameters || [];
+      if (params.length > 0) {
+        for (const k of Object.keys(payload)) delete payload[k];
+        for (const p of params) {
+          const name = p.parameter_name || "";
+          const comp = (p.component || "").toLowerCase();
+          if (name === "images" || comp.includes("gallery")) {
+            payload[name] = [{ image: imageBlob }];
+          } else if (name === "image" || name === "input_image" || comp === "image") {
+            payload[name] = imageBlob;
+          } else if (name === "prompt") {
+            payload[name] = promptText;
+          } else if (name === "seed") {
+            payload[name] = safeSeed;
+          } else if (name === "randomize_seed") {
+            payload[name] = false;
+          } else if (name === "rewrite_prompt") {
+            payload[name] = false;
+          } else if (name === "num_inference_steps" || name === "steps") {
+            payload[name] = 8;
+          } else if (name === "true_guidance_scale" || name === "guidance_scale") {
+            payload[name] = 1;
+          } else if (name === "num_images_per_prompt") {
+            payload[name] = 1;
+          }
+        }
+      }
+    } catch {
+    }
     const result = await Promise.race([
-      client.predict("/infer", {
-        image: imageBlob,
-        prompt: input.masterPrompt.slice(0, 750),
-        seed: safeSeed,
-        randomize_seed: false,
-        true_guidance_scale: 1,
-        num_inference_steps: 8,
-        rewrite_prompt: false
-      }),
+      client.predict(endpointName, payload),
       new Promise(
         (_, reject) => setTimeout(
           () => reject(new Error("Tidsavbrudd under Qwen-Image-Edit-Fast")),
@@ -390,7 +431,7 @@ async function generateViaGradioQwenFastEdit(input, hfToken, maxWaitMs = 24e3) {
       )
     ]);
     const dataArr = result.data;
-    const first = dataArr?.[0];
+    const first = Array.isArray(dataArr?.[0]) ? dataArr[0][0] : dataArr?.[0];
     if (!first) throw new Error("Tomt svar fra Qwen-Image-Edit-Fast");
     if (typeof first === "string" && first.startsWith("data:image/")) {
       return first;

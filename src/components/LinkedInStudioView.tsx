@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { StudioGenerationRequest } from '@agents/types';
 import {
   AlertCircle,
@@ -17,6 +17,7 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
+import { applyPortraitSkinRetouch } from '../services/portraitRetouch';
 import { ProviderApiKeys, StudioImageItem } from '../types/studio';
 
 interface LinkedInStudioViewProps {
@@ -98,6 +99,12 @@ const INDUSTRY_PACKS: IndustryPack[] = [
 ];
 
 const MICRO_RETOUCHES = [
+  {
+    id: 'smooth_wrinkles',
+    label: 'Demp rynker & linjer',
+    fragment:
+      'med betydelig dempede rynker, jevnere panne og uthvilt naturlig hudtekstur',
+  },
   {
     id: 'no_glare',
     label: 'Fjern gjenskinn i briller',
@@ -194,10 +201,14 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
   });
   const [extraNote, setExtraNote] = useState('');
 
-  // Profilkort-forhåndsvisning & utsnitt (Zoom + X/Y pan)
+  // Profilkort-forhåndsvisning & utsnitt (Zoom + X/Y pan) + Sanntids Hudretusj
   const [zoom, setZoom] = useState(1.08);
   const [panX, setPanX] = useState(0);
   const [panY, setPanY] = useState(0);
+  const [skinRetouchPct, setSkinRetouchPct] = useState(0);
+  const [retouchedAvatarUrl, setRetouchedAvatarUrl] = useState<string | null>(
+    null
+  );
   const [showEyeGuide, setShowEyeGuide] = useState(true);
   const [previewName, setPreviewName] = useState('Navn Etternavn');
   const [previewHeadline, setPreviewHeadline] = useState(
@@ -217,21 +228,55 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
       apiKeys.geminiKey.trim()
   );
 
+  // Grunnlag for portrettet (før sanntids hudretusj-slider)
+  const rawActiveAvatarUrl = generatedHeadshot
+    ? generatedHeadshot.imageUrl
+    : uploadedSelfie
+      ? uploadedSelfie
+      : selectedItem.imageUrl;
+
+  // Kjør ekte kantbevarende YCbCr hud- og rynkeretusj i nettleseren når slider > 0 %
+  useEffect(() => {
+    let cancelled = false;
+    if (skinRetouchPct <= 2) {
+      setRetouchedAvatarUrl(null);
+      return;
+    }
+    const timer = setTimeout(() => {
+      applyPortraitSkinRetouch(rawActiveAvatarUrl, skinRetouchPct)
+        .then((resUrl) => {
+          if (!cancelled) setRetouchedAvatarUrl(resUrl);
+        })
+        .catch(() => {
+          if (!cancelled) setRetouchedAvatarUrl(null);
+        });
+    }, 60);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [rawActiveAvatarUrl, skinRetouchPct]);
+
   // VIKTIG: Hvis bruker har lastet opp eget foto, skal SIRKELEN ALLTID vise brukerens eget foto
   // eller det ferdig genererte LinkedIn-portrettet av brukeren – aldri en fremmed demoperson!
   const displayAvatarUrl =
     holdingBefore && uploadedSelfie
       ? uploadedSelfie
-      : generatedHeadshot
-        ? generatedHeadshot.imageUrl
-        : uploadedSelfie
-          ? uploadedSelfie
-          : selectedItem.imageUrl;
+      : retouchedAvatarUrl || rawActiveAvatarUrl;
 
   const effectiveBannerImage = generatedBanner?.imageUrl || null;
 
   const toggleMicro = (id: string) => {
-    setActiveMicroIds((prev) => ({ ...prev, [id]: !prev[id] }));
+    setActiveMicroIds((prev) => {
+      const nextVal = !prev[id];
+      if (id === 'smooth_wrinkles' && nextVal && skinRetouchPct < 65) {
+        setSkinRetouchPct(72);
+      } else if (id === 'smooth_wrinkles' && !nextVal) {
+        setSkinRetouchPct(0);
+      }
+      return { ...prev, [id]: nextVal };
+    });
   };
 
   const handleUploadSelfie = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -265,6 +310,9 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
 
   const handleGenerateHeadshot = async () => {
     onClearError?.();
+    if (/rynke|glatt|linjer|hud/i.test(extraNote) && skinRetouchPct < 65) {
+      setSkinRetouchPct(75);
+    }
     const finalPrompt = buildFinalHeadshotPrompt();
     const created = await onGeneratePortrait({
       prompt: finalPrompt,
@@ -574,20 +622,29 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
         )}
 
         {generatedHeadshot && !isGenerating && (
-          <div className="rounded-xl bg-emerald-500/15 border border-emerald-400/35 px-4 py-2.5 text-xs text-emerald-200 flex flex-wrap items-center justify-between gap-2">
-            <span className="flex items-center gap-1.5 font-medium">
-              <Check className="w-4 h-4 text-emerald-400 shrink-0" />
-              <span>
-                Nytt LinkedIn-portrett er ferdig! ({lastEngineNotice || generatedHeadshot.providerUsed})
+          <div className="rounded-xl bg-emerald-500/15 border border-emerald-400/35 px-4 py-2.5 text-xs text-emerald-200 space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 font-medium">
+                <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>
+                  Nytt LinkedIn-portrett er ferdig! (
+                  {lastEngineNotice || generatedHeadshot.providerUsed})
+                </span>
               </span>
-            </span>
-            <button
-              onClick={() => setFullPreviewOpen(true)}
-              className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-white text-[11px] font-semibold flex items-center gap-1"
-            >
-              <Maximize2 className="w-3 h-3" />
-              <span>Se portrettet i full størrelse</span>
-            </button>
+              <button
+                onClick={() => setFullPreviewOpen(true)}
+                className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-white text-[11px] font-semibold flex items-center gap-1"
+              >
+                <Maximize2 className="w-3 h-3" />
+                <span>Se Før / Etter i full størrelse</span>
+              </button>
+            </div>
+            {(generatedHeadshot.providerUsed.includes('BiRefNet') ||
+              (lastEngineNotice && lastEngineNotice.includes('BiRefNet'))) && (
+              <p className="text-[11px] text-emerald-100/80 leading-relaxed">
+                Tips: Gratis GPU-kø for ansiktsredigering var opptatt, så vi brukte <strong>BiRefNet + sanntids hudretusj</strong> (bevarer ditt ekte foto 100 %). Dra i <strong>«Sanntids Hud-retusj & Rynkedemping»</strong> under kortet for å dempe rynker nøyaktig så mye du vil – eller legg inn <code className="text-white">HF_TOKEN</code> (gratis) / <code className="text-white">FAL_KEY</code> (~42 øre) under Økonomi for full AI-endring av smil og antrekk.
+              </p>
+            )}
           </div>
         )}
 
@@ -724,8 +781,50 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
           </div>
         </div>
 
-        {/* Sirkel-utsnitt & Zoom-kontroller */}
-        <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-4 space-y-3">
+        {/* Sirkel-utsnitt, Zoom & Sanntids Rynkedemping */}
+        <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-4 space-y-4">
+          {/* Sanntids Hud- & Rynkeretusj (virker umiddelbart på ethvert portrett!) */}
+          <div className="p-3 rounded-xl bg-indigo-500/[0.08] border border-indigo-400/25 space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-semibold text-white flex items-center gap-1.5">
+                <Wand2 className="w-3.5 h-3.5 text-indigo-300" />
+                Sanntids Hud-retusj & Rynkedemping (bevarer øyne & skarphet 100 %)
+              </span>
+              <span className="font-mono text-indigo-200 font-semibold">
+                {skinRetouchPct === 0 ? 'Av (0%)' : `${skinRetouchPct}%`}
+              </span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={2}
+              value={skinRetouchPct}
+              onChange={(e) => setSkinRetouchPct(Number(e.target.value))}
+              className="w-full studio-slider"
+            />
+            <div className="flex items-center justify-between text-[10px] text-zinc-400">
+              <span>0% = Helt uendret hud</span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSkinRetouchPct(55)}
+                  className="text-indigo-300 hover:underline"
+                >
+                  Naturlig (55%)
+                </button>
+                <span>·</span>
+                <button
+                  type="button"
+                  onClick={() => setSkinRetouchPct(82)}
+                  className="text-indigo-300 hover:underline"
+                >
+                  Sterk rynkedemping (82%)
+                </button>
+              </div>
+            </div>
+          </div>
+
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-white flex items-center gap-1.5">
               <Camera className="w-4 h-4 text-indigo-400" />

@@ -14,6 +14,7 @@ import {
   LUT_PRESETS,
   ProviderApiKeys,
 } from '../types/studio';
+import { applyPortraitSkinRetouch } from './portraitRetouch';
 
 export interface SynthesisProgressEvent {
   stepIndex: number; // 0..5 matching the 6 Agent Graph nodes
@@ -133,10 +134,18 @@ async function extractGradioFirstImageDataUrl(resultData: unknown): Promise<stri
   throw new Error('Ingen bilde-URL returnert fra Gradio Space');
 }
 
-async function browserDirectQwenFastEdit(
+/**
+ * Smart Gradio Bilde-til-Bilde-adapter som leser Space-ets faktiske API-signatur (view_api)
+ * slik at både Gallery-baserte modeller (Qwen-Image-Edit-2511: images=[{image}]) og
+ * enkeltbilde-modeller (Qwen-Image-Edit / FLUX.1-Kontext-Dev: image / input_image) fungerer!
+ */
+async function browserSmartGradioImageEdit(
+  spaceId: string,
   trace: StudioGraphExecutionResult,
   referenceImageDataUrl: string,
-  hfToken?: string
+  hfToken?: string,
+  defaultSteps = 8,
+  defaultGuidance = 1.5
 ): Promise<string> {
   const validToken =
     hfToken && hfToken.trim().startsWith('hf_')
@@ -147,21 +156,100 @@ async function browserDirectQwenFastEdit(
   const imageBlob = await imgRes.blob();
 
   const client = await Client.connect(
-    'multimodalart/Qwen-Image-Edit-Fast',
+    spaceId,
     validToken ? { token: validToken } : undefined
   );
 
   try {
     const safeSeed = Math.abs(Math.floor(trace.resolvedSeed)) % 2147483647;
-    const result = await client.predict('/infer', {
-      image: imageBlob,
-      prompt: trace.masterPrompt.slice(0, 750),
-      seed: safeSeed,
-      randomize_seed: false,
-      true_guidance_scale: 1.0,
-      num_inference_steps: 8,
-      rewrite_prompt: false,
-    });
+    const promptText = trace.masterPrompt.slice(0, 750);
+
+    let endpointName = '/infer';
+    const payload: Record<string, unknown> = {};
+
+    try {
+      const apiInfo = (await client.view_api()) as {
+        named_endpoints?: Record<
+          string,
+          {
+            parameters?: Array<{
+              parameter_name?: string;
+              component?: string;
+              parameter_has_default?: boolean;
+              parameter_default?: unknown;
+            }>;
+          }
+        >;
+      };
+
+      const endpoints = apiInfo?.named_endpoints || {};
+      if (!endpoints['/infer']) {
+        const candidate = Object.keys(endpoints).find((k) =>
+          /infer|edit|predict|generate/i.test(k)
+        );
+        if (candidate) endpointName = candidate;
+      }
+
+      const params = endpoints[endpointName]?.parameters || [];
+      for (const p of params) {
+        const name = p.parameter_name || '';
+        const comp = (p.component || '').toLowerCase();
+
+        if (name === 'images' || comp.includes('gallery')) {
+          payload[name] = [{ image: imageBlob }];
+        } else if (
+          name === 'image' ||
+          name === 'input_image' ||
+          comp === 'image'
+        ) {
+          payload[name] = imageBlob;
+        } else if (name === 'prompt') {
+          payload[name] = promptText;
+        } else if (name === 'seed') {
+          payload[name] = safeSeed;
+        } else if (name === 'randomize_seed') {
+          payload[name] = false;
+        } else if (name === 'rewrite_prompt') {
+          payload[name] = false;
+        } else if (
+          name === 'num_inference_steps' ||
+          name === 'steps'
+        ) {
+          payload[name] = defaultSteps;
+        } else if (
+          name === 'true_guidance_scale' ||
+          name === 'guidance_scale'
+        ) {
+          payload[name] = defaultGuidance;
+        } else if (name === 'num_images_per_prompt') {
+          payload[name] = 1;
+        }
+      }
+    } catch {
+      // Fallback-payload hvis view_api ikke svarer
+      if (spaceId.includes('Kontext')) {
+        Object.assign(payload, {
+          input_image: imageBlob,
+          prompt: promptText,
+          seed: safeSeed,
+          randomize_seed: false,
+          guidance_scale: 2.5,
+          steps: defaultSteps,
+        });
+      } else {
+        Object.assign(payload, {
+          image: imageBlob,
+          prompt: promptText,
+          seed: safeSeed,
+          randomize_seed: false,
+          true_guidance_scale: defaultGuidance,
+          num_inference_steps: defaultSteps,
+          rewrite_prompt: false,
+        });
+      }
+    }
+
+    const result = await client.predict(endpointName, payload);
     return await extractGradioFirstImageDataUrl(result.data);
   } finally {
     try {
@@ -169,6 +257,32 @@ async function browserDirectQwenFastEdit(
     } catch {
       // Ignorer
     }
+  }
+}
+
+async function browserDirectQwenFastEdit(
+  trace: StudioGraphExecutionResult,
+  referenceImageDataUrl: string,
+  hfToken?: string
+): Promise<string> {
+  try {
+    return await browserSmartGradioImageEdit(
+      'multimodalart/Qwen-Image-Edit-Fast',
+      trace,
+      referenceImageDataUrl,
+      hfToken,
+      8,
+      1.0
+    );
+  } catch {
+    return await browserSmartGradioImageEdit(
+      'linoyts/Qwen-Image-Edit-2511-Fast',
+      trace,
+      referenceImageDataUrl,
+      hfToken,
+      4,
+      1.0
+    );
   }
 }
 
@@ -177,37 +291,14 @@ async function browserDirectKontextEdit(
   referenceImageDataUrl: string,
   hfToken?: string
 ): Promise<string> {
-  const validToken =
-    hfToken && hfToken.trim().startsWith('hf_')
-      ? (hfToken.trim() as `hf_${string}`)
-      : undefined;
-
-  const imgRes = await fetch(referenceImageDataUrl);
-  const imageBlob = await imgRes.blob();
-
-  const client = await Client.connect(
+  return await browserSmartGradioImageEdit(
     'black-forest-labs/FLUX.1-Kontext-Dev',
-    validToken ? { token: validToken } : undefined
+    trace,
+    referenceImageDataUrl,
+    hfToken,
+    18,
+    2.5
   );
-
-  try {
-    const safeSeed = Math.abs(Math.floor(trace.resolvedSeed)) % 2147483647;
-    const result = await client.predict('/infer', {
-      input_image: imageBlob,
-      prompt: trace.masterPrompt.slice(0, 750),
-      seed: safeSeed,
-      randomize_seed: false,
-      guidance_scale: 2.5,
-      steps: 18,
-    });
-    return await extractGradioFirstImageDataUrl(result.data);
-  } finally {
-    try {
-      client.close();
-    } catch {
-      // Ignorer
-    }
-  }
 }
 
 async function browserDirectQwenOfficialEdit(
@@ -215,38 +306,14 @@ async function browserDirectQwenOfficialEdit(
   referenceImageDataUrl: string,
   hfToken?: string
 ): Promise<string> {
-  const validToken =
-    hfToken && hfToken.trim().startsWith('hf_')
-      ? (hfToken.trim() as `hf_${string}`)
-      : undefined;
-
-  const imgRes = await fetch(referenceImageDataUrl);
-  const imageBlob = await imgRes.blob();
-
-  const client = await Client.connect(
+  return await browserSmartGradioImageEdit(
     'Qwen/Qwen-Image-Edit',
-    validToken ? { token: validToken } : undefined
+    trace,
+    referenceImageDataUrl,
+    hfToken,
+    20,
+    4.0
   );
-
-  try {
-    const safeSeed = Math.abs(Math.floor(trace.resolvedSeed)) % 2147483647;
-    const result = await client.predict('/infer', {
-      image: imageBlob,
-      prompt: trace.masterPrompt.slice(0, 750),
-      seed: safeSeed,
-      randomize_seed: false,
-      true_guidance_scale: 4.0,
-      num_inference_steps: 24,
-      rewrite_prompt: false,
-    });
-    return await extractGradioFirstImageDataUrl(result.data);
-  } finally {
-    try {
-      client.close();
-    } catch {
-      // Ignorer
-    }
-  }
 }
 
 function loadImgElement(src: string): Promise<HTMLImageElement> {
@@ -277,7 +344,16 @@ async function browserStudioPortraitBackdropComposite(
       ? (hfToken.trim() as `hf_${string}`)
       : undefined;
 
-  const origImg = await loadImgElement(referenceImageDataUrl);
+  // Hvis brukeren ba om rynkedemping / glattere hud, kjør ekte kantbevarende hudretusj først!
+  const wantsSkinRetouch =
+    /wrinkle|rynke|rejuvenated|smooth.*skin|crow.?s\s+feet|forehead\s+lines|under-eye/i.test(
+      trace.masterPrompt
+    );
+  const preparedPortraitUrl = wantsSkinRetouch
+    ? await applyPortraitSkinRetouch(referenceImageDataUrl, 78)
+    : referenceImageDataUrl;
+
+  const origImg = await loadImgElement(preparedPortraitUrl);
   const w = origImg.naturalWidth || 896;
   const h = origImg.naturalHeight || 1120;
 
@@ -285,7 +361,7 @@ async function browserStudioPortraitBackdropComposite(
   let cutoutImg: HTMLImageElement = origImg;
   let hasCleanCutout = false;
   try {
-    const imgRes = await fetch(referenceImageDataUrl);
+    const imgRes = await fetch(preparedPortraitUrl);
     const blob = await imgRes.blob();
     const bgClient = await Client.connect(
       'not-lain/background-removal',
