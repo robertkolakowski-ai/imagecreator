@@ -31,6 +31,15 @@ export type LightingPresetId =
 
 export type ProviderId = 'builtin_free' | 'fal' | 'together' | 'openai' | 'gemini';
 
+export type SpecialistModelId =
+  | 'auto'
+  | 'flux_photoreal'
+  | 'flux_kontext_edit'
+  | 'ideogram_text'
+  | 'recraft_vector'
+  | 'gpt_image'
+  | 'imagen3';
+
 export interface AgentNodeSpec {
   id: string;
   order: number;
@@ -74,7 +83,9 @@ export interface StudioGenerationRequest {
   creativity: number; // 1.0 - 10.0 (CFG / guidance)
   batchCount: number;
   preferredProvider?: ProviderId;
+  specialistModel?: SpecialistModelId;
   hasReferenceImage?: boolean;
+  referenceImageDataUrl?: string | null;
 }
 
 export interface StudioGraphTraceNode {

@@ -28,7 +28,8 @@ export default async function handler(req: NodeReq, res: NodeRes) {
         creativity: Number(payload.creativity || 4.5),
         batchCount: Number(payload.batchCount || 1),
         preferredProvider: payload.preferredProvider || 'builtin_free',
-        hasReferenceImage: Boolean(payload.hasReferenceImage),
+        specialistModel: payload.specialistModel || 'auto',
+        hasReferenceImage: Boolean(payload.hasReferenceImage || payload.referenceImageDataUrl),
       },
       translatedSubject
     );

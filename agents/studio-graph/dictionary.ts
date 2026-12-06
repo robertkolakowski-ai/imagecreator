@@ -119,6 +119,25 @@ export const NORWEGIAN_VISUAL_LEXICON: Array<[RegExp, string]> = [
   [nw('på\\s+toppen\\s+av'), 'on top of'],
   [nw('på\\s+taket\\s+av'), 'on the roof of'],
 
+  // Bilderedigering & LinkedIn-uttrykk
+  [nw('bytt(\\s+ut)?|endre'), 'change'],
+  [nw('klær(ne)?|antrekk(et)?'), 'outfit'],
+  [nw('marineblå'), 'tailored navy blue'],
+  [nw('mørkeblå'), 'dark navy'],
+  [nw('blazer'), 'blazer'],
+  [nw('dressjakke|dress'), 'suit jacket'],
+  [nw('hvit\\s+skjorte'), 'crisp white dress shirt'],
+  [nw('skjorte'), 'shirt'],
+  [nw('skandinavisk\\s+kontor(miljø)?|nordisk\\s+kontor(miljø)?'), 'bright modern Scandinavian office'],
+  [nw('lyst\\s+moderne'), 'bright modern'],
+  [nw('kontor(et|miljø)?'), 'modern office'],
+  [nw('studiobakgrunn'), 'clean studio backdrop'],
+  [nw('bakgrunn(en)?'), 'background'],
+  [nw('behold'), 'keep'],
+  [nw('personens'), "the person's"],
+  [nw('ansiktstrekk'), 'facial features'],
+  [nw('helt\\s+uendret|uendret|identisk'), 'completely unchanged'],
+
   // Mennesker & Roller
   [nw('kvinne(r|n)?|dame(r|n)?'), 'woman'],
   [nw('mann(en)?|menn'), 'man'],

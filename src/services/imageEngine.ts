@@ -77,11 +77,16 @@ async function translateBrowserFallback(rawPrompt: string): Promise<string | und
 async function planWithAgentGraph(
   request: StudioGenerationRequest
 ): Promise<StudioGraphExecutionResult> {
+  const lightReq: StudioGenerationRequest = {
+    ...request,
+    hasReferenceImage: Boolean(request.hasReferenceImage || request.referenceImageDataUrl),
+    referenceImageDataUrl: undefined,
+  };
   try {
     const res = await fetch('/api/agent-graph/plan', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(request),
+      body: JSON.stringify(lightReq),
     });
     if (res.ok) {
       const text = await res.text();
@@ -90,8 +95,69 @@ async function planWithAgentGraph(
   } catch {
     // Fallback til lokal graf-motor + nettleser-oversettelse
   }
-  const browserTranslated = await translateBrowserFallback(request.prompt);
-  return executeStudioGraph(request, browserTranslated);
+  const browserTranslated = await translateBrowserFallback(lightReq.prompt);
+  return executeStudioGraph(lightReq, browserTranslated);
+}
+
+async function browserDirectKontextEdit(
+  trace: StudioGraphExecutionResult,
+  referenceImageDataUrl: string,
+  hfToken?: string
+): Promise<string> {
+  const validToken =
+    hfToken && hfToken.trim().startsWith('hf_')
+      ? (hfToken.trim() as `hf_${string}`)
+      : undefined;
+
+  const imgRes = await fetch(referenceImageDataUrl);
+  const imageBlob = await imgRes.blob();
+
+  const client = await Client.connect(
+    'black-forest-labs/FLUX.1-Kontext-Dev',
+    validToken ? { token: validToken } : undefined
+  );
+
+  try {
+    const safeSeed = Math.abs(Math.floor(trace.resolvedSeed)) % 2147483647;
+    const result = await client.predict('/infer', {
+      input_image: imageBlob,
+      prompt: trace.masterPrompt.slice(0, 750),
+      seed: safeSeed,
+      randomize_seed: false,
+      guidance_scale: 2.5,
+      steps: 24,
+    });
+
+    const dataArr = result.data as unknown[];
+    const first = dataArr?.[0] as { url?: string; data?: string } | string | undefined;
+    if (typeof first === 'string' && first.startsWith('data:image/')) {
+      return first;
+    }
+    const firstObj = typeof first === 'object' && first ? first : undefined;
+    if (firstObj?.data && firstObj.data.startsWith('data:image/')) {
+      return firstObj.data;
+    }
+    if (firstObj?.url) {
+      const resp = await fetch(firstObj.url);
+      if (resp.ok) {
+        const blob = await resp.blob();
+        return await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve(String(reader.result));
+          reader.onerror = reject;
+          reader.readAsDataURL(blob);
+        });
+      }
+      return firstObj.url;
+    }
+    throw new Error('Ingen bilde-URL fra FLUX.1 Kontext');
+  } finally {
+    try {
+      client.close();
+    } catch {
+      // Ignorer
+    }
+  }
 }
 
 function clampDim32(v: number): number {
@@ -337,6 +403,8 @@ export async function runStudioImageSynthesis(
         height: trace.resolvedHeight,
         seed: trace.resolvedSeed,
         qualityTier: request.qualityTier,
+        selectedModelId: trace.selectedModelId,
+        referenceImageDataUrl: request.referenceImageDataUrl || null,
         activeProvider: apiKeys.activeProvider,
         apiKeys: {
           falKey: apiKeys.falKey,
@@ -383,40 +451,55 @@ export async function runStudioImageSynthesis(
     !serverHttpOk
   ) {
     // 2. Direkte nettleser-syntese fra brukerens egen IP (egen personlig ZeroGPU-kvote + ingen 60s sky-timeout!)
-    onProgress?.({
-      stepIndex: 4,
-      nodeId: 'synthesis_worker',
-      message: 'Kobler direkte til FLUX.1 [schnell] ZeroGPU...',
-    });
-
-    try {
-      imageUrl = await browserDirectGradioFlux(
+    if (request.referenceImageDataUrl) {
+      onProgress?.({
+        stepIndex: 4,
+        nodeId: 'synthesis_worker',
+        message:
+          'Redigerer opplastet bilde med FLUX.1 Kontext (bevarer ansikt og identitet)...',
+      });
+      imageUrl = await browserDirectKontextEdit(
         trace,
-        apiKeys.hfToken,
-        'black-forest-labs/FLUX.1-schnell'
+        request.referenceImageDataUrl,
+        apiKeys.hfToken
       );
-      providerUsed = 'FLUX.1 [schnell] · ZeroGPU (Gratis)';
-    } catch {
+      providerUsed = 'FLUX.1 Kontext [Dev] · Ansikts- & Bilderedigering (Gratis)';
+    } else {
+      onProgress?.({
+        stepIndex: 4,
+        nodeId: 'synthesis_worker',
+        message: 'Kobler direkte til FLUX.1 [schnell] ZeroGPU...',
+      });
+
       try {
-        onProgress?.({
-          stepIndex: 4,
-          nodeId: 'synthesis_worker',
-          message: 'Prøver sekundær FLUX.1 ZeroGPU-klynge...',
-        });
         imageUrl = await browserDirectGradioFlux(
           trace,
           apiKeys.hfToken,
-          'multimodalart/FLUX.1-merged'
+          'black-forest-labs/FLUX.1-schnell'
         );
-        providerUsed = 'FLUX.1 Merged · ZeroGPU (Gratis)';
+        providerUsed = 'FLUX.1 [schnell] · ZeroGPU (Gratis)';
       } catch {
-        onProgress?.({
-          stepIndex: 4,
-          nodeId: 'synthesis_worker',
-          message: 'ZeroGPU opptatt – genererer med FLUX/SDXL på AI Horde...',
-        });
-        imageUrl = await browserDirectAiHorde(trace);
-        providerUsed = 'AI Horde · FLUX/SDXL GPU (Gratis)';
+        try {
+          onProgress?.({
+            stepIndex: 4,
+            nodeId: 'synthesis_worker',
+            message: 'Prøver sekundær FLUX.1 ZeroGPU-klynge...',
+          });
+          imageUrl = await browserDirectGradioFlux(
+            trace,
+            apiKeys.hfToken,
+            'multimodalart/FLUX.1-merged'
+          );
+          providerUsed = 'FLUX.1 Merged · ZeroGPU (Gratis)';
+        } catch {
+          onProgress?.({
+            stepIndex: 4,
+            nodeId: 'synthesis_worker',
+            message: 'ZeroGPU opptatt – genererer med FLUX/SDXL på AI Horde...',
+          });
+          imageUrl = await browserDirectAiHorde(trace);
+          providerUsed = 'AI Horde · FLUX/SDXL GPU (Gratis)';
+        }
       }
     }
   } else {

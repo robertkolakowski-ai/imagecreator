@@ -20,6 +20,8 @@ export default async function handler(req: NodeReq, res: NodeRes) {
       height: Number(body.height || 1024),
       seed: Number(body.seed || 123456),
       qualityTier: body.qualityTier || 'free',
+      selectedModelId: body.selectedModelId,
+      referenceImageDataUrl: body.referenceImageDataUrl || null,
       activeProvider: body.activeProvider,
       apiKeys: body.apiKeys || {},
     });

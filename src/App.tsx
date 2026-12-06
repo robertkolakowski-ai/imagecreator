@@ -4,7 +4,8 @@ import { AgentGraphView } from './components/AgentGraphView';
 import { DarkroomView } from './components/DarkroomView';
 import { EconomySettingsView } from './components/EconomySettingsView';
 import { GalleryView } from './components/GalleryView';
-import { StudioView } from './components/StudioView';
+import { GuideAndModelsView } from './components/GuideAndModelsView';
+import { StudioFormState, StudioView } from './components/StudioView';
 import { TopNav } from './components/TopNav';
 import { SHOWCASE_PRESETS } from './data/presets';
 import {
@@ -83,21 +84,7 @@ export const App: React.FC = () => {
   const selectedItem =
     allItems.find((it) => it.id === selectedId) ?? allItems[0];
 
-  const [studioForm, setStudioForm] = useState<{
-    prompt: string;
-    negativePrompt: string;
-    genre: StudioImageItem['genre'];
-    qualityTier: StudioImageItem['qualityTier'];
-    aspectRatio: StudioImageItem['aspectRatio'];
-    lens: StudioImageItem['lens'];
-    lighting: StudioImageItem['lighting'];
-    magicPrompt: boolean;
-    seedLocked: boolean;
-    seedValue: number;
-    creativity: number;
-    batchCount: number;
-    referenceImageDataUrl: string | null;
-  }>({
+  const [studioForm, setStudioForm] = useState<StudioFormState>({
     prompt: SHOWCASE_PRESETS[0].promptNo,
     negativePrompt: '',
     genre: 'photorealism',
@@ -105,6 +92,7 @@ export const App: React.FC = () => {
     aspectRatio: '16:9',
     lens: 'auto',
     lighting: 'auto',
+    specialistModel: 'auto',
     magicPrompt: true,
     seedLocked: false,
     seedValue: 482910,
@@ -112,6 +100,8 @@ export const App: React.FC = () => {
     batchCount: 1,
     referenceImageDataUrl: null,
   });
+
+  const [uploadPromptBanner, setUploadPromptBanner] = useState(false);
 
   const [isGenerating, setIsGenerating] = useState(false);
   const [progressEvent, setProgressEvent] =
@@ -180,6 +170,7 @@ export const App: React.FC = () => {
           masterPrompt: result.trace.masterPrompt,
           negativePrompt: result.trace.compiledNegativePrompt,
           imageUrl: result.imageUrl,
+          compareBeforeUrl: request.referenceImageDataUrl || undefined,
           genre: request.genre,
           qualityTier: request.qualityTier,
           aspectRatio: request.aspectRatio,
@@ -310,9 +301,29 @@ export const App: React.FC = () => {
             generationError={generationError}
             onClearError={() => setGenerationError(null)}
             lastEngineNotice={lastEngineNotice}
+            uploadPromptBanner={uploadPromptBanner}
+            onDismissUploadBanner={() => setUploadPromptBanner(false)}
             apiKeys={apiKeys}
             studioForm={studioForm}
             setStudioForm={setStudioForm}
+          />
+        )}
+
+        {activeTab === 'guide' && (
+          <GuideAndModelsView
+            onApplySetupToStudio={(setup) => {
+              setStudioForm((prev) => ({
+                ...prev,
+                prompt: setup.prompt,
+                genre: setup.genre,
+                aspectRatio: setup.aspectRatio,
+                lens: setup.lens,
+                lighting: setup.lighting,
+                specialistModel: setup.specialistModel,
+              }));
+              setUploadPromptBanner(Boolean(setup.openUploadHint));
+              setActiveTab('studio');
+            }}
           />
         )}
 

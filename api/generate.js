@@ -329,7 +329,139 @@ async function generateViaAiHorde(input, maxWaitMs = 52e3) {
   }
   throw new Error("AI Horde tidsavbrudd (k\xF8 for lang)");
 }
+function dataUrlToBlob(dataUrl) {
+  const commaIdx = dataUrl.indexOf(",");
+  if (commaIdx === -1) {
+    throw new Error("Ugyldig bilde-dataURL");
+  }
+  const header = dataUrl.slice(0, commaIdx);
+  const b64 = dataUrl.slice(commaIdx + 1);
+  const mimeMatch = header.match(/data:([^;]+)/);
+  const mime = mimeMatch ? mimeMatch[1] : "image/jpeg";
+  const buf = Buffer.from(b64, "base64");
+  return new Blob([buf], { type: mime });
+}
+async function generateViaGradioKontextEdit(input, hfToken, maxWaitMs = 36e3) {
+  if (!input.referenceImageDataUrl) {
+    throw new Error("Mangler opplastet bilde for FLUX Kontext");
+  }
+  const { Client } = await import("@gradio/client");
+  const validToken = hfToken && hfToken.trim().startsWith("hf_") ? hfToken.trim() : void 0;
+  const connectTimeout = Math.min(12e3, Math.max(5e3, Math.floor(maxWaitMs * 0.35)));
+  const client = await Promise.race([
+    Client.connect(
+      "black-forest-labs/FLUX.1-Kontext-Dev",
+      validToken ? { token: validToken } : void 0
+    ),
+    new Promise(
+      (_, reject) => setTimeout(
+        () => reject(new Error("Tidsavbrudd ved tilkobling til FLUX.1-Kontext-Dev")),
+        connectTimeout
+      )
+    )
+  ]);
+  try {
+    const safeSeed = Math.abs(Math.floor(input.seed)) % 2147483647;
+    const imageBlob = dataUrlToBlob(input.referenceImageDataUrl);
+    const predictTimeout = Math.max(12e3, maxWaitMs - connectTimeout);
+    const result = await Promise.race([
+      client.predict("/infer", {
+        input_image: imageBlob,
+        prompt: input.masterPrompt.slice(0, 750),
+        seed: safeSeed,
+        randomize_seed: false,
+        guidance_scale: 2.5,
+        steps: 24
+      }),
+      new Promise(
+        (_, reject) => setTimeout(
+          () => reject(new Error("Tidsavbrudd under FLUX Kontext bilderedigering")),
+          predictTimeout
+        )
+      )
+    ]);
+    const dataArr = result.data;
+    const first = dataArr?.[0];
+    if (!first) {
+      throw new Error("Tomt svar fra FLUX.1-Kontext-Dev");
+    }
+    if (typeof first === "string" && first.startsWith("data:image/")) {
+      return first;
+    }
+    const fileObj = first;
+    if (fileObj.data && fileObj.data.startsWith("data:image/")) {
+      return fileObj.data;
+    }
+    let fileUrl = fileObj.url || "";
+    if (!fileUrl && fileObj.path && client.config?.root) {
+      const root = client.config.root.replace(/\/$/, "");
+      fileUrl = `${root}/gradio_api/file=${fileObj.path}`;
+    }
+    if (!fileUrl) {
+      throw new Error("Fant ingen bilde-URL fra FLUX Kontext");
+    }
+    const authHeaders = validToken ? { Authorization: `Bearer ${validToken}` } : {};
+    return await fetchImageAsDataUrl(fileUrl, authHeaders, 2e4);
+  } finally {
+    try {
+      client.close();
+    } catch {
+    }
+  }
+}
 async function generateViaFalServer(input, falKey) {
+  if (input.referenceImageDataUrl) {
+    const kontextRes = await fetchWithTimeout(
+      "https://fal.run/fal-ai/flux-pro/kontext",
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Key ${falKey.trim()}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          prompt: input.masterPrompt,
+          image_url: input.referenceImageDataUrl,
+          seed: input.seed,
+          guidance_scale: 3.2,
+          safety_tolerance: "4"
+        })
+      },
+      44e3
+    );
+    if (kontextRes.ok) {
+      const kData = await kontextRes.json();
+      const kUrl = kData?.images?.[0]?.url || kData?.image?.url;
+      if (kUrl) return await fetchImageAsDataUrl(kUrl, {}, 25e3);
+    } else {
+      const errTxt = await kontextRes.text();
+      throw new Error(`FLUX Kontext HTTP ${kontextRes.status}: ${errTxt.slice(0, 120)}`);
+    }
+  }
+  if (input.selectedModelId === "fal-ai/recraft-v3" || input.selectedModelId === "fal-ai/ideogram/v3") {
+    const specEndpoint = `https://fal.run/${input.selectedModelId}`;
+    const specRes = await fetchWithTimeout(
+      specEndpoint,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Key ${falKey.trim()}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          prompt: input.masterPrompt,
+          image_size: { width: input.width, height: input.height },
+          seed: input.seed
+        })
+      },
+      4e4
+    );
+    if (specRes.ok) {
+      const sData = await specRes.json();
+      const sUrl = sData?.images?.[0]?.url || sData?.image?.url;
+      if (sUrl) return await fetchImageAsDataUrl(sUrl, {}, 25e3);
+    }
+  }
   const endpoint = input.qualityTier === "draft" ? "https://fal.run/fal-ai/flux/schnell" : "https://fal.run/fal-ai/flux-pro/v1.1";
   const res = await fetchWithTimeout(
     endpoint,
@@ -344,7 +476,7 @@ async function generateViaFalServer(input, falKey) {
         image_size: { width: input.width, height: input.height },
         seed: input.seed,
         num_images: 1,
-        enable_safety_checker: true
+        safety_tolerance: "4"
       })
     },
     4e4
@@ -517,12 +649,32 @@ async function executeServerImageSynthesis(input) {
     }
   };
   if (wantsPaid && keys.falKey?.trim()) {
+    const falLabel = input.referenceImageDataUrl ? "fal.ai \xB7 FLUX.1 Kontext [Pro] (Bilderedigering)" : input.selectedModelId === "fal-ai/ideogram/v3" ? "fal.ai \xB7 Ideogram V3" : input.selectedModelId === "fal-ai/recraft-v3" ? "fal.ai \xB7 Recraft V3" : "fal.ai \xB7 FLUX Pro";
     const hit = await runStep(
-      "fal.ai \xB7 FLUX",
+      falLabel,
       true,
       () => generateViaFalServer(input, keys.falKey)
     );
     if (hit) return hit;
+  }
+  if (input.referenceImageDataUrl) {
+    const isVercel2 = Boolean(process.env.VERCEL);
+    const hitKontextFree = await runStep(
+      "FLUX.1 Kontext [Dev] \xB7 Bilderedigering (Gratis)",
+      false,
+      () => generateViaGradioKontextEdit(
+        input,
+        keys.hfToken,
+        isVercel2 ? 26e3 : 45e3
+      )
+    );
+    if (hitKontextFree) return hitKontextFree;
+    return {
+      ok: false,
+      allowBrowserFallback: true,
+      attempts,
+      errorMessage: "Ruter FLUX Kontext bilderedigering via din egen nettleser-kvote..."
+    };
   }
   if (wantsPaid && keys.togetherKey?.trim()) {
     const hit = await runStep(
@@ -663,6 +815,8 @@ async function handler(req, res) {
       height: Number(body.height || 1024),
       seed: Number(body.seed || 123456),
       qualityTier: body.qualityTier || "free",
+      selectedModelId: body.selectedModelId,
+      referenceImageDataUrl: body.referenceImageDataUrl || null,
       activeProvider: body.activeProvider,
       apiKeys: body.apiKeys || {}
     });

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   ASPECT_RATIOS,
   GENRES,
@@ -12,24 +12,31 @@ import {
   LensPresetId,
   LightingPresetId,
   QualityTierId,
+  SpecialistModelId,
   StudioGenerationRequest,
 } from '@agents/types';
 import {
   ArrowUpRight,
+  BookOpen,
+  Briefcase,
   Camera,
   Check,
   ChevronDown,
   ChevronUp,
   Columns2,
   Copy,
+  Cpu,
   Download,
   Eye,
   GitBranch,
   Heart,
   ImagePlus,
+  Lightbulb,
   Loader2,
   Lock,
   Maximize2,
+  Plus,
+  Puzzle,
   RefreshCw,
   SlidersHorizontal,
   Sparkles,
@@ -37,11 +44,38 @@ import {
   Unlock,
   Wand2,
   X,
-  Zap,
 } from 'lucide-react';
 import { QUICK_PROMPT_IDEAS } from '../data/presets';
 import { SynthesisProgressEvent } from '../services/imageEngine';
-import { LUT_PRESETS, MainTabId, ProviderApiKeys, StudioImageItem } from '../types/studio';
+import {
+  analyzePromptQuality,
+  buildThreePromptSuggestions,
+  LINKEDIN_QUICK_PRESETS,
+  STEP_BY_STEP_BUILDER,
+} from '../services/promptCoach';
+import {
+  LUT_PRESETS,
+  MainTabId,
+  ProviderApiKeys,
+  StudioImageItem,
+} from '../types/studio';
+
+export interface StudioFormState {
+  prompt: string;
+  negativePrompt: string;
+  genre: GenreId;
+  qualityTier: QualityTierId;
+  aspectRatio: AspectRatioId;
+  lens: LensPresetId;
+  lighting: LightingPresetId;
+  specialistModel: SpecialistModelId;
+  magicPrompt: boolean;
+  seedLocked: boolean;
+  seedValue: number;
+  creativity: number;
+  batchCount: number;
+  referenceImageDataUrl: string | null;
+}
 
 interface StudioViewProps {
   items: StudioImageItem[];
@@ -56,25 +90,83 @@ interface StudioViewProps {
   generationError?: string | null;
   onClearError?: () => void;
   lastEngineNotice?: string | null;
+  uploadPromptBanner?: boolean;
+  onDismissUploadBanner?: () => void;
   apiKeys: ProviderApiKeys;
-  studioForm: {
-    prompt: string;
-    negativePrompt: string;
-    genre: GenreId;
-    qualityTier: QualityTierId;
-    aspectRatio: AspectRatioId;
-    lens: LensPresetId;
-    lighting: LightingPresetId;
-    magicPrompt: boolean;
-    seedLocked: boolean;
-    seedValue: number;
-    creativity: number;
-    batchCount: number;
-    referenceImageDataUrl: string | null;
-  };
-  setStudioForm: React.Dispatch<
-    React.SetStateAction<StudioViewProps['studioForm']>
-  >;
+  studioForm: StudioFormState;
+  setStudioForm: React.Dispatch<React.SetStateAction<StudioFormState>>;
+}
+
+const SPECIALIST_MODEL_OPTIONS: Array<{
+  id: SpecialistModelId;
+  label: string;
+  hint: string;
+}> = [
+  {
+    id: 'auto',
+    label: 'AI Auto-Ruter (Anbefalt)',
+    hint: 'Velger beste modell automatisk ut fra om du lager foto, portrett, tekst/logo eller redigerer et bilde.',
+  },
+  {
+    id: 'flux_photoreal',
+    label: 'FLUX Pro / Schnell · Foto & Portrett',
+    hint: 'Best på naturlig hudtekstur, lysfysikk, norsk natur, mat og arkitektur.',
+  },
+  {
+    id: 'flux_kontext_edit',
+    label: 'FLUX.1 Kontext · Bilderedigering & LinkedIn',
+    hint: 'Endrer klær, lys og bakgrunn på et opplastet bilde mens personens ansikt beholdes 100 % likt!',
+  },
+  {
+    id: 'ideogram_text',
+    label: 'Ideogram V3 · Tekst, Skilt & Plakat',
+    hint: 'Spesialist på feilfri bokstavering i plakater, skilt og bokomslag (krever FAL_KEY for Pro, ellers FLUX).',
+  },
+  {
+    id: 'recraft_vector',
+    label: 'Recraft V3 · Logo & Vektordesign',
+    hint: 'Designernes favoritt for rene merkevarelogoer, ikoner og skandinavisk grafikk.',
+  },
+  {
+    id: 'gpt_image',
+    label: 'OpenAI GPT Image / DALL·E 3',
+    hint: 'God på lange sammensatte instrukser, men har strengere sensur på ekte ansikter (krever OPENAI_API_KEY).',
+  },
+  {
+    id: 'imagen3',
+    label: 'Google Imagen 3',
+    hint: 'Sterk på rene produktbilder og jevn kommersiell lyssetting (krever GEMINI_API_KEY).',
+  },
+];
+
+async function compressImageToDataUrl(file: File, maxDim = 1152): Promise<string> {
+  const rawDataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+
+  return await new Promise<string>((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+      const w = Math.max(64, Math.round(img.width * scale));
+      const h = Math.max(64, Math.round(img.height * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        resolve(rawDataUrl);
+        return;
+      }
+      ctx.drawImage(img, 0, 0, w, h);
+      resolve(canvas.toDataURL('image/jpeg', 0.88));
+    };
+    img.onerror = () => resolve(rawDataUrl);
+    img.src = rawDataUrl;
+  });
 }
 
 export const StudioView: React.FC<StudioViewProps> = ({
@@ -90,18 +182,24 @@ export const StudioView: React.FC<StudioViewProps> = ({
   generationError,
   onClearError,
   lastEngineNotice,
+  uploadPromptBanner,
+  onDismissUploadBanner,
   apiKeys,
   studioForm,
   setStudioForm,
 }) => {
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [showPromptInspector, setShowPromptInspector] = useState(false);
+  const [activeHelperDrawer, setActiveHelperDrawer] = useState<
+    null | 'enhance3' | 'linkedin' | 'builder'
+  >(null);
   const [splitCompareMode, setSplitCompareMode] = useState(false);
   const [splitPercent, setSplitPercent] = useState(50);
   const [zoomed, setZoomed] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const promptInputRef = useRef<HTMLTextAreaElement>(null);
 
   const hasPaidKey = Boolean(
     apiKeys.falKey.trim() ||
@@ -113,10 +211,55 @@ export const StudioView: React.FC<StudioViewProps> = ({
   const currentTier = QUALITY_TIERS[studioForm.qualityTier];
   const currentAspect = ASPECT_RATIOS[studioForm.aspectRatio];
   const currentGenre = GENRES[studioForm.genre];
+  const currentLens = LENSES[studioForm.lens];
+  const currentLighting = LIGHTING_PRESETS[studioForm.lighting];
+  const currentSpecialistInfo =
+    SPECIALIST_MODEL_OPTIONS.find((m) => m.id === studioForm.specialistModel) ??
+    SPECIALIST_MODEL_OPTIONS[0];
 
   const effectiveUnitNok =
     studioForm.qualityTier === 'free' || !hasPaidKey ? 0 : currentTier.costNok;
   const totalEstNok = effectiveUnitNok * studioForm.batchCount;
+
+  // Sanntids Norsk Prompt-Coach!
+  const coach = useMemo(
+    () =>
+      analyzePromptQuality(
+        studioForm.prompt,
+        studioForm.genre,
+        Boolean(studioForm.referenceImageDataUrl),
+        studioForm.aspectRatio,
+        studioForm.lens,
+        studioForm.specialistModel
+      ),
+    [
+      studioForm.prompt,
+      studioForm.genre,
+      studioForm.referenceImageDataUrl,
+      studioForm.aspectRatio,
+      studioForm.lens,
+      studioForm.specialistModel,
+    ]
+  );
+
+  const threeSuggestions = useMemo(
+    () =>
+      buildThreePromptSuggestions(
+        studioForm.prompt,
+        studioForm.genre,
+        Boolean(studioForm.referenceImageDataUrl)
+      ),
+    [studioForm.prompt, studioForm.genre, studioForm.referenceImageDataUrl]
+  );
+
+  const appendChipToPrompt = (fragment: string) => {
+    setStudioForm((prev) => {
+      const trimmed = prev.prompt.trim().replace(/[,.]+$/, '');
+      const nextPrompt = trimmed ? `${trimmed}, ${fragment}` : fragment;
+      return { ...prev, prompt: nextPrompt };
+    });
+    promptInputRef.current?.focus();
+  };
 
   const triggerGenerate = async (override?: Partial<StudioGenerationRequest>) => {
     if (isGenerating) return;
@@ -128,12 +271,14 @@ export const StudioView: React.FC<StudioViewProps> = ({
       aspectRatio: studioForm.aspectRatio,
       lens: studioForm.lens,
       lighting: studioForm.lighting,
+      specialistModel: studioForm.specialistModel,
       magicPrompt: studioForm.magicPrompt,
       seed: studioForm.seedLocked ? studioForm.seedValue : null,
       creativity: studioForm.creativity,
       batchCount: studioForm.batchCount,
       preferredProvider: apiKeys.activeProvider,
       hasReferenceImage: Boolean(studioForm.referenceImageDataUrl),
+      referenceImageDataUrl: studioForm.referenceImageDataUrl,
       ...override,
     });
   };
@@ -164,6 +309,17 @@ export const StudioView: React.FC<StudioViewProps> = ({
     });
   };
 
+  const handleEditCurrentImageWithKontext = () => {
+    setStudioForm((prev) => ({
+      ...prev,
+      referenceImageDataUrl: selectedItem.imageUrl,
+      specialistModel: 'flux_kontext_edit',
+      prompt: '',
+    }));
+    setActiveHelperDrawer('linkedin');
+    setTimeout(() => promptInputRef.current?.focus(), 60);
+  };
+
   const handleLoadRecipe = (item: StudioImageItem) => {
     onSelectItem(item);
     setStudioForm((prev) => ({
@@ -186,17 +342,16 @@ export const StudioView: React.FC<StudioViewProps> = ({
     document.body.removeChild(link);
   };
 
-  const handleReferenceUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleReferenceUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      setStudioForm((prev) => ({
-        ...prev,
-        referenceImageDataUrl: String(reader.result || ''),
-      }));
-    };
-    reader.readAsDataURL(file);
+    const compressed = await compressImageToDataUrl(file);
+    setStudioForm((prev) => ({
+      ...prev,
+      referenceImageDataUrl: compressed,
+      specialistModel: 'flux_kontext_edit',
+    }));
+    onDismissUploadBanner?.();
   };
 
   const activeLut =
@@ -205,8 +360,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
     ) ?? LUT_PRESETS[1];
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)_210px] xl:grid-cols-[340px_minmax(0,1fr)_236px] min-h-[calc(100vh-3.5rem)]">
-      {/* VENSTRE DOKK: Sjanger, Kamera, Format & Kvalitet */}
+    <div className="grid grid-cols-1 lg:grid-cols-[330px_minmax(0,1fr)_210px] xl:grid-cols-[350px_minmax(0,1fr)_236px] min-h-[calc(100vh-3.5rem)]">
+      {/* VENSTRE DOKK: Kvalitet, Modellvalg, Sjanger, Format & Kamera */}
       <aside className="border-b lg:border-b-0 lg:border-r border-white/[0.07] bg-[#0A0C13] p-4 space-y-5 overflow-y-auto lg:max-h-[calc(100vh-3.5rem)]">
         {/* 1. Kvalitet & Prisnivå */}
         <section>
@@ -257,19 +412,134 @@ export const StudioView: React.FC<StudioViewProps> = ({
               );
             })}
           </div>
-          {!hasPaidKey && studioForm.qualityTier !== 'free' && (
-            <p className="mt-2 text-[11px] text-indigo-300/90 bg-indigo-500/10 border border-indigo-500/20 rounded-lg px-2.5 py-1.5 leading-relaxed">
-              Ingen API-nøkkel registrert ennå – kjører kostnadsfritt på{' '}
-              <span className="font-medium">Gratis FLUX Cloud (0 kr)</span> med full Studio HD prompt-regi.
-            </p>
+        </section>
+
+        {/* NY: Spesialist-modell & Kunnskap */}
+        <section className="space-y-1.5">
+          <div className="flex items-center justify-between">
+            <label className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+              <Cpu className="w-3.5 h-3.5 text-indigo-400" />
+              <span>AI-Generator / Spesialist</span>
+            </label>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('guide')}
+              className="text-[11px] text-indigo-400 hover:text-indigo-300 flex items-center gap-1"
+            >
+              <BookOpen className="w-3 h-3" />
+              <span>Hvem er best?</span>
+            </button>
+          </div>
+          <select
+            value={studioForm.specialistModel}
+            onChange={(e) =>
+              setStudioForm((prev) => ({
+                ...prev,
+                specialistModel: e.target.value as SpecialistModelId,
+              }))
+            }
+            className="w-full bg-[#10131D] border border-white/[0.08] rounded-lg px-2.5 py-2 text-xs text-zinc-200 focus:outline-none focus:border-indigo-400"
+          >
+            {SPECIALIST_MODEL_OPTIONS.map((opt) => (
+              <option key={opt.id} value={opt.id} className="bg-[#10131D]">
+                {opt.label}
+              </option>
+            ))}
+          </select>
+          <p className="text-[11px] text-zinc-500 leading-snug">
+            {currentSpecialistInfo.hint}
+          </p>
+        </section>
+
+        {/* Bilde-opplasting / FLUX Kontext Redigering & LinkedIn */}
+        <section className="space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+              2. Eget Bilde / LinkedIn-modus
+            </span>
+            <span className="text-[10px] font-mono text-emerald-400">
+              FLUX Kontext
+            </span>
+          </div>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handleReferenceUpload}
+            className="hidden"
+          />
+
+          {studioForm.referenceImageDataUrl ? (
+            <div className="rounded-xl border border-indigo-400/45 bg-indigo-500/10 p-2.5 space-y-2">
+              <div className="flex items-center gap-2.5">
+                <img
+                  src={studioForm.referenceImageDataUrl}
+                  alt="Kildebilde for redigering"
+                  className="w-12 h-12 rounded-lg object-cover border border-white/15 shrink-0"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-indigo-100">
+                    Bilde-redigering aktiv!
+                  </p>
+                  <p className="text-[10px] text-indigo-200/80 leading-snug">
+                    FLUX Kontext beholder ansikt/motiv og endrer kun det du beskriver under.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setStudioForm((prev) => ({
+                      ...prev,
+                      referenceImageDataUrl: null,
+                      specialistModel:
+                        prev.specialistModel === 'flux_kontext_edit'
+                          ? 'auto'
+                          : prev.specialistModel,
+                    }))
+                  }
+                  title="Fjern opplastet bilde og gå tilbake til vanlig tekst-til-bilde"
+                  className="p-1.5 rounded-lg bg-black/30 text-zinc-300 hover:text-white"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveHelperDrawer('linkedin')}
+                className="w-full py-1.5 px-2.5 rounded-lg bg-indigo-500/25 hover:bg-indigo-500/35 text-[11px] font-medium text-indigo-100 flex items-center justify-center gap-1.5 transition"
+              >
+                <Briefcase className="w-3.5 h-3.5" />
+                <span>Velg ferdig LinkedIn-stil for bildet →</span>
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className={`w-full py-2.5 px-3 rounded-xl border border-dashed text-left transition flex items-center gap-2.5 ${
+                uploadPromptBanner
+                  ? 'border-indigo-400 bg-indigo-500/15 text-white ring-2 ring-indigo-500/30'
+                  : 'border-white/15 hover:border-indigo-400/50 bg-[#10131D]/70 text-zinc-300'
+              }`}
+            >
+              <ImagePlus className="w-4 h-4 text-indigo-400 shrink-0" />
+              <div className="min-w-0">
+                <span className="text-xs font-medium block">
+                  Last opp foto / selfie for redigering
+                </span>
+                <span className="text-[10px] text-zinc-500 block">
+                  Tilpass til LinkedIn eller endre klær/bakgrunn
+                </span>
+              </div>
+            </button>
           )}
         </section>
 
-        {/* 2. Bildesjanger (Fotorealisme + alle andre typer) */}
+        {/* 3. Bildesjanger */}
         <section>
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-              2. Bildesjanger
+              3. Bildesjanger
             </span>
             <span className="text-[11px] text-zinc-500 truncate max-w-[155px]">
               {currentGenre.shortLabel}
@@ -312,11 +582,11 @@ export const StudioView: React.FC<StudioViewProps> = ({
           </p>
         </section>
 
-        {/* 3. Bildeformat (Aspect Ratio) */}
+        {/* 4. Bildeformat (Aspect Ratio) */}
         <section>
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-              3. Bildeformat
+              4. Bildeformat
             </span>
             <span className="text-[11px] font-mono text-zinc-500">
               {currentAspect.width}×{currentAspect.height}px
@@ -348,11 +618,11 @@ export const StudioView: React.FC<StudioViewProps> = ({
           </div>
         </section>
 
-        {/* 4. Virtuelt Kamera & Lys */}
+        {/* 5. Virtuelt Kamera & Lys med folkelige forklaringer */}
         <section className="space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-              4. Optikk & Lyssetting
+              5. Optikk & Lyssetting
             </span>
             <span className="text-[10px] font-mono text-indigo-300">
               {currentGenre.isPhotographic ? 'Fysisk Kamera' : 'Stil-regi'}
@@ -362,7 +632,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
           <div>
             <label className="flex items-center gap-1.5 text-[11px] text-zinc-400 mb-1">
               <Camera className="w-3.5 h-3.5 text-zinc-500" />
-              <span>Linse / Utsnitt</span>
+              <span>Linse / Avstand til motiv</span>
             </label>
             <select
               value={studioForm.lens}
@@ -383,6 +653,9 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 );
               })}
             </select>
+            <p className="text-[11px] text-zinc-500 mt-1 leading-snug">
+              {currentLens.description}
+            </p>
           </div>
 
           <div>
@@ -404,21 +677,24 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 const lt = LIGHTING_PRESETS[ltId];
                 return (
                   <option key={ltId} value={ltId} className="bg-[#10131D]">
-                    {lt.label} — {lt.description.slice(0, 28)}
+                    {lt.label}
                   </option>
                 );
               })}
             </select>
+            <p className="text-[11px] text-zinc-500 mt-1 leading-snug">
+              {currentLighting.description}
+            </p>
           </div>
         </section>
 
-        {/* 5. Avansert kontroll & Referansebilde */}
+        {/* 6. Avansert kontroll */}
         <section className="pt-1 border-t border-white/[0.06]">
           <button
             onClick={() => setShowAdvanced((v) => !v)}
             className="w-full flex items-center justify-between py-1.5 text-xs font-medium text-zinc-400 hover:text-zinc-200"
           >
-            <span>Avansert kontroll & Bilde-referanse</span>
+            <span>Avansert kontroll (Seed & Filter)</span>
             {showAdvanced ? (
               <ChevronUp className="w-4 h-4" />
             ) : (
@@ -428,57 +704,9 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
           {showAdvanced && (
             <div className="mt-3 space-y-3.5">
-              {/* Referansebilde */}
-              <div>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handleReferenceUpload}
-                  className="hidden"
-                />
-                {studioForm.referenceImageDataUrl ? (
-                  <div className="relative rounded-lg overflow-hidden border border-indigo-400/40 bg-[#10131D] p-2 flex items-center gap-2.5">
-                    <img
-                      src={studioForm.referenceImageDataUrl}
-                      alt="Referanse"
-                      className="w-12 h-12 rounded object-cover"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-medium text-zinc-200">
-                        Referansebilde aktivt
-                      </p>
-                      <p className="text-[10px] text-zinc-500">
-                        Brukes som komposisjonsanker
-                      </p>
-                    </div>
-                    <button
-                      onClick={() =>
-                        setStudioForm((prev) => ({
-                          ...prev,
-                          referenceImageDataUrl: null,
-                        }))
-                      }
-                      className="p-1 text-zinc-400 hover:text-white"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    onClick={() => fileInputRef.current?.click()}
-                    className="w-full py-2.5 px-3 rounded-lg border border-dashed border-white/15 hover:border-indigo-400/50 bg-[#10131D]/60 text-xs text-zinc-400 hover:text-zinc-200 flex items-center justify-center gap-2 transition"
-                  >
-                    <ImagePlus className="w-3.5 h-3.5 text-indigo-400" />
-                    <span>Last opp referansebilde (Valgfritt)</span>
-                  </button>
-                )}
-              </div>
-
-              {/* Kreativitet / Guidance */}
               <div>
                 <div className="flex justify-between text-[11px] mb-1">
-                  <span className="text-zinc-400">Prompt-trofasthet (CFG)</span>
+                  <span className="text-zinc-400">Prompt-trofasthet</span>
                   <span className="font-mono text-zinc-300">
                     {studioForm.creativity.toFixed(1)}
                   </span>
@@ -497,12 +725,14 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   }
                   className="w-full studio-slider"
                 />
+                <p className="text-[10px] text-zinc-500 mt-0.5">
+                  3.5–5.0 gir mest naturlig fotorealisme. Høyere tall følger teksten mer bokstavelig.
+                </p>
               </div>
 
-              {/* Seed Lås */}
               <div>
                 <div className="flex items-center justify-between text-[11px] mb-1">
-                  <span className="text-zinc-400">Seed (Reproduserbarhet)</span>
+                  <span className="text-zinc-400">Seed (Lås komposisjon)</span>
                   <button
                     onClick={() =>
                       setStudioForm((prev) => ({
@@ -539,16 +769,18 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   }
                   className="w-full bg-[#10131D] border border-white/[0.08] disabled:opacity-50 rounded-lg px-2.5 py-1.5 text-xs font-mono text-zinc-200"
                 />
+                <p className="text-[10px] text-zinc-500 mt-0.5">
+                  Lås Seed når du liker utsnittet og bare vil finjustere små ting i teksten.
+                </p>
               </div>
 
-              {/* Negativ Prompt */}
               <div>
                 <label className="block text-[11px] text-zinc-400 mb-1">
                   Ekstra negativt filter (hva som skal unngås)
                 </label>
                 <input
                   type="text"
-                  placeholder="f.eks. tekst, vannmerke, uskarphet..."
+                  placeholder="f.eks. briller, tekst, vannmerke..."
                   value={studioForm.negativePrompt}
                   onChange={(e) =>
                     setStudioForm((prev) => ({
@@ -564,7 +796,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
         </section>
       </aside>
 
-      {/* SENTER-SCENE: Agent-telemetri + Bilde-lerret + Kommandolinje */}
+      {/* SENTER-SCENE: Agent-telemetri + Bilde-lerret + Interaktiv Prompt-Coach */}
       <main className="flex flex-col justify-between studio-dot-grid relative min-h-[640px] p-4 lg:p-6">
         {/* Topp: Live 6-Node Agent Pipeline Indikator */}
         <div className="space-y-2.5">
@@ -629,11 +861,18 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 <span>{showPromptInspector ? 'Skjul Prompt-regi' : 'Se Magisk Prompt'}</span>
               </button>
               <button
-                onClick={() => onNavigateTab('graph')}
+                onClick={() => onNavigateTab('guide')}
                 className="text-[11px] px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/25 flex items-center gap-1 transition"
               >
+                <BookOpen className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Prompt- & Modellguide</span>
+              </button>
+              <button
+                onClick={() => onNavigateTab('graph')}
+                className="text-[11px] px-2.5 py-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-zinc-300 flex items-center gap-1 transition"
+              >
                 <GitBranch className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Åpne Graf</span>
+                <span className="hidden xl:inline">Graf</span>
               </button>
             </div>
           </div>
@@ -645,7 +884,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 <div className="flex items-center gap-2">
                   <Wand2 className="w-4 h-4 text-indigo-400" />
                   <span className="text-xs font-semibold text-zinc-200">
-                    Agent-kompilert Master Prompt (fra norsk inndata)
+                    Slik oversatte og beriket Agent-grafen beskrivelsen din:
                   </span>
                 </div>
                 <button
@@ -670,13 +909,13 @@ export const StudioView: React.FC<StudioViewProps> = ({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                 <div className="bg-[#090B11] rounded-xl p-3 border border-white/[0.06]">
                   <span className="text-[10px] font-mono uppercase text-zinc-500 block mb-1">
-                    Norsk beskrivelse (Bruker)
+                    Din norske beskrivelse
                   </span>
                   <p className="text-zinc-200 leading-relaxed">{selectedItem.promptNo}</p>
                 </div>
                 <div className="bg-[#090B11] rounded-xl p-3 border border-indigo-500/20">
                   <span className="text-[10px] font-mono uppercase text-indigo-300 block mb-1">
-                    Studio Master Prompt (Agent 02 + 03)
+                    Engelsk Master Prompt sendt til {selectedItem.modelLabel}
                   </span>
                   <p className="text-zinc-300 font-mono text-[11px] leading-relaxed">
                     {selectedItem.masterPrompt}
@@ -692,11 +931,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
           <div className="relative group max-w-4xl w-full flex flex-col items-center">
             <div
               className={`relative rounded-2xl overflow-hidden border border-white/10 shadow-[0_28px_70px_-15px_rgba(0,0,0,0.85)] bg-[#0B0D14] transition-all duration-300 ${
-                zoomed ? 'max-h-none cursor-zoom-out' : 'max-h-[54vh] cursor-zoom-in'
+                zoomed ? 'max-h-none cursor-zoom-out' : 'max-h-[50vh] cursor-zoom-in'
               }`}
               onClick={() => !splitCompareMode && setZoomed((z) => !z)}
             >
-              {/* Hovedbilde */}
               <img
                 src={selectedItem.imageUrl}
                 alt={selectedItem.title}
@@ -704,11 +942,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   filter: splitCompareMode ? activeLut.cssFilter : 'none',
                 }}
                 className={`block w-full h-full object-contain ${
-                  zoomed ? 'max-h-[82vh]' : 'max-h-[54vh]'
+                  zoomed ? 'max-h-[80vh]' : 'max-h-[50vh]'
                 }`}
               />
 
-              {/* Før / Etter sammenlignings-lag (Original Rå vs Studio LUT Gradering) */}
               {splitCompareMode && (
                 <>
                   <div
@@ -719,7 +956,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       src={selectedItem.compareBeforeUrl || selectedItem.imageUrl}
                       alt="Før etterbehandling"
                       className={`block w-full h-full object-contain ${
-                        zoomed ? 'max-h-[82vh]' : 'max-h-[54vh]'
+                        zoomed ? 'max-h-[80vh]' : 'max-h-[50vh]'
                       }`}
                       style={{ filter: 'contrast(0.92) saturate(0.85)' }}
                     />
@@ -751,7 +988,6 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 </>
               )}
 
-              {/* Live Genererings-overlegg */}
               {isGenerating && (
                 <div className="absolute inset-0 bg-[#07080C]/80 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
                   <div className="w-12 h-12 rounded-2xl bg-indigo-500/20 border border-indigo-400/40 flex items-center justify-center mb-3">
@@ -761,7 +997,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     {progressEvent?.message || 'Kjører AI Agent Graph...'}
                   </p>
                   <p className="text-xs font-mono text-indigo-300 mt-1">
-                    Steg {(progressEvent?.stepIndex ?? 0) + 1} av 6 · {currentTier.modelLabel}
+                    Steg {(progressEvent?.stepIndex ?? 0) + 1} av 6
                   </p>
                 </div>
               )}
@@ -790,6 +1026,15 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
+                  onClick={handleEditCurrentImageWithKontext}
+                  title="Bruk FLUX.1 Kontext for å endre klær, bakgrunn eller lys på akkurat dette bildet"
+                  className="px-2.5 py-1.5 rounded-lg text-xs flex items-center gap-1.5 bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-200 border border-indigo-400/35 transition"
+                >
+                  <Wand2 className="w-3.5 h-3.5" />
+                  <span>Rediger bildet (Kontext)</span>
+                </button>
+
+                <button
                   onClick={() => setSplitCompareMode((v) => !v)}
                   className={`px-2.5 py-1.5 rounded-lg text-xs flex items-center gap-1.5 border transition ${
                     splitCompareMode
@@ -808,7 +1053,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   className="px-2.5 py-1.5 rounded-lg text-xs flex items-center gap-1.5 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-500/30 transition disabled:opacity-50"
                 >
                   <ArrowUpRight className="w-3.5 h-3.5" />
-                  <span>Oppgrader til HD/4K</span>
+                  <span>Oppgrader HD/4K</span>
                 </button>
 
                 <button
@@ -853,8 +1098,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
           </div>
         </div>
 
-        {/* Bunn: Flytende Studio Command Bar (Krea / Runway-stil) */}
-        <div className="max-w-4xl w-full mx-auto space-y-2">
+        {/* Bunn: Interaktiv Prompt-Coach + Studio Command Bar */}
+        <div className="max-w-4xl w-full mx-auto space-y-2.5">
           {generationError && (
             <div className="rounded-xl bg-rose-950/80 border border-rose-500/40 px-3.5 py-2.5 flex items-start justify-between gap-3 text-xs text-rose-200">
               <div>
@@ -883,28 +1128,378 @@ export const StudioView: React.FC<StudioViewProps> = ({
               <span className="font-mono text-emerald-400/80">Seed #{selectedItem.seed}</span>
             </div>
           )}
-          {/* Hurtig-idéer */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-            <span className="text-[11px] text-zinc-500 shrink-0 mr-1">Prøv idé:</span>
-            {QUICK_PROMPT_IDEAS.map((idea) => (
+
+          {/* Smart Oppsett-Rådgiver når teksten ber om LinkedIn / Portrett / Logo */}
+          {coach.setupRecommendation && (
+            <div className="rounded-xl bg-indigo-950/60 border border-indigo-400/35 px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+              <div className="flex items-start gap-2 text-indigo-100">
+                <Lightbulb className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                <span className="leading-relaxed">
+                  {coach.setupRecommendation.reason}
+                </span>
+              </div>
               <button
-                key={idea.label}
-                onClick={() =>
+                type="button"
+                onClick={() => {
+                  const rec = coach.setupRecommendation!;
                   setStudioForm((prev) => ({
                     ...prev,
-                    prompt: idea.prompt,
-                    genre: idea.genre,
-                  }))
-                }
-                className="text-[11px] whitespace-nowrap px-2.5 py-1 rounded-full bg-[#10131D] hover:bg-indigo-500/15 text-zinc-400 hover:text-indigo-200 border border-white/[0.07] hover:border-indigo-400/30 transition"
+                    ...(rec.genre ? { genre: rec.genre } : {}),
+                    ...(rec.aspectRatio ? { aspectRatio: rec.aspectRatio } : {}),
+                    ...(rec.lens ? { lens: rec.lens } : {}),
+                    ...(rec.lighting ? { lighting: rec.lighting } : {}),
+                    ...(rec.specialistModel
+                      ? { specialistModel: rec.specialistModel }
+                      : {}),
+                  }));
+                }}
+                className="px-3 py-1.5 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white font-medium whitespace-nowrap shrink-0 transition"
               >
-                {idea.label}
+                {coach.setupRecommendation.actionLabel}
               </button>
-            ))}
+            </div>
+          )}
+
+          {/* HJELPE-SKUFF 1: 3 Ferdige Mester-Forslag basert på brukerens ord */}
+          {activeHelperDrawer === 'enhance3' && (
+            <div className="studio-surface rounded-2xl p-4 space-y-3 border border-indigo-400/35 animate-fadeIn">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-indigo-400" />
+                  <span className="text-xs font-semibold text-white">
+                    3 forbedrede prompt-forslag ut fra ideen din (klikk for å bruke):
+                  </span>
+                </div>
+                <button
+                  onClick={() => setActiveHelperDrawer(null)}
+                  className="p-1 text-zinc-400 hover:text-white"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                {threeSuggestions.map((sug) => (
+                  <div
+                    key={sug.id}
+                    className="rounded-xl bg-[#090B11] border border-white/[0.08] hover:border-indigo-400/45 p-3 flex flex-col justify-between gap-2.5 transition"
+                  >
+                    <div className="space-y-1.5">
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 inline-block">
+                        {sug.styleBadge}
+                      </span>
+                      <p className="text-xs font-medium text-white">{sug.title}</p>
+                      <p className="text-[11px] text-zinc-300 leading-relaxed">
+                        «{sug.promptNo}»
+                      </p>
+                      <p className="text-[10px] text-emerald-300/85 leading-snug pt-1 border-t border-white/[0.05]">
+                        ✓ {sug.whyItWorks}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-col gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStudioForm((prev) => ({
+                            ...prev,
+                            prompt: sug.promptNo,
+                            genre: sug.recommendedGenre,
+                            aspectRatio: sug.recommendedAspect,
+                            lens: sug.recommendedLens,
+                            lighting: sug.recommendedLighting,
+                            specialistModel: sug.recommendedSpecialist,
+                          }));
+                          setActiveHelperDrawer(null);
+                        }}
+                        className="w-full py-1.5 px-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-medium transition"
+                      >
+                        Bruk tekst + optimalt kamera
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStudioForm((prev) => ({
+                            ...prev,
+                            prompt: sug.promptNo,
+                          }));
+                          setActiveHelperDrawer(null);
+                        }}
+                        className="w-full py-1 px-2.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-zinc-300 text-[10px] transition"
+                      >
+                        Kun bruk teksten
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* HJELPE-SKUFF 2: LinkedIn & Portrett-Studio */}
+          {activeHelperDrawer === 'linkedin' && (
+            <div className="studio-surface rounded-2xl p-4 space-y-3 border border-indigo-400/35 animate-fadeIn">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Briefcase className="w-4 h-4 text-indigo-400" />
+                  <span className="text-xs font-semibold text-white">
+                    Portrett- & LinkedIn-assistent (FLUX.1 Kontext & 85mm Portrett)
+                  </span>
+                </div>
+                <button
+                  onClick={() => setActiveHelperDrawer(null)}
+                  className="p-1 text-zinc-400 hover:text-white"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="rounded-xl bg-[#090B11] border border-white/[0.07] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <div className="space-y-0.5">
+                  <span className="font-medium text-zinc-100 block">
+                    {studioForm.referenceImageDataUrl
+                      ? '✓ Bilde er lastet inn – velg ønsket LinkedIn-stil under!'
+                      : 'Vil du tilpasse et bilde av deg selv til LinkedIn (beholde ansiktet)?'}
+                  </span>
+                  <span className="text-[11px] text-zinc-400 block">
+                    Last opp en vanlig selfie i godt lys, så bytter FLUX Kontext antrekk og bakgrunn uten å endre utseendet ditt.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="px-3 py-1.5 rounded-lg bg-indigo-500/25 hover:bg-indigo-500/35 border border-indigo-400/40 text-indigo-100 font-medium whitespace-nowrap shrink-0"
+                >
+                  {studioForm.referenceImageDataUrl
+                    ? 'Bytt opplastet foto'
+                    : 'Last opp eget foto'}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {LINKEDIN_QUICK_PRESETS.map((lp) => (
+                  <button
+                    key={lp.id}
+                    type="button"
+                    onClick={() => {
+                      setStudioForm((prev) => ({
+                        ...prev,
+                        prompt: lp.promptNo,
+                        genre: 'portrait',
+                        aspectRatio: lp.aspectRatio,
+                        lens: lp.lens,
+                        lighting: lp.lighting,
+                        specialistModel:
+                          lp.mode === 'edit_uploaded'
+                            ? 'flux_kontext_edit'
+                            : 'flux_photoreal',
+                      }));
+                      if (
+                        lp.mode === 'edit_uploaded' &&
+                        !studioForm.referenceImageDataUrl
+                      ) {
+                        fileInputRef.current?.click();
+                      }
+                      setActiveHelperDrawer(null);
+                    }}
+                    className="p-2.5 rounded-xl bg-[#090B11] hover:bg-indigo-500/15 border border-white/[0.07] hover:border-indigo-400/40 text-left transition"
+                  >
+                    <div className="text-xs font-medium text-white">{lp.label}</div>
+                    <div className="text-[11px] text-zinc-400 mt-0.5">
+                      {lp.description}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* HJELPE-SKUFF 3: Steg-for-steg Oppskriftsbygger */}
+          {activeHelperDrawer === 'builder' && (
+            <div className="studio-surface rounded-2xl p-4 space-y-3 border border-indigo-400/35 animate-fadeIn">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Puzzle className="w-4 h-4 text-indigo-400" />
+                  <span className="text-xs font-semibold text-white">
+                    Steg-for-steg Prompt-Bygger (klikk på klossene for å bygge setningen)
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setStudioForm((prev) => ({ ...prev, prompt: '' }))
+                    }
+                    className="text-[11px] text-zinc-400 hover:text-white"
+                  >
+                    Tøm tekst
+                  </button>
+                  <button
+                    onClick={() => setActiveHelperDrawer(null)}
+                    className="p-1 text-zinc-400 hover:text-white"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
+                {STEP_BY_STEP_BUILDER.map((cat) => (
+                  <div key={cat.id} className="space-y-1">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-[11px] font-semibold text-indigo-200">
+                        {cat.stepTitle}
+                      </span>
+                      <span className="text-[10px] text-zinc-500 hidden sm:inline">
+                        {cat.helpText}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {cat.options.map((opt) => (
+                        <button
+                          key={opt.label}
+                          type="button"
+                          onClick={() => appendChipToPrompt(opt.text)}
+                          className="text-[11px] px-2.5 py-1 rounded-lg bg-[#090B11] hover:bg-indigo-500/20 text-zinc-300 hover:text-white border border-white/[0.07] hover:border-indigo-400/40 transition flex items-center gap-1"
+                        >
+                          <Plus className="w-3 h-3 text-indigo-400" />
+                          <span>{opt.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Verktøylinje for Prompt-hjelp & Hurtig-idéer */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() =>
+                  setActiveHelperDrawer((cur) =>
+                    cur === 'enhance3' ? null : 'enhance3'
+                  )
+                }
+                className={`text-xs px-3 py-1.5 rounded-xl font-medium flex items-center gap-1.5 border transition ${
+                  activeHelperDrawer === 'enhance3'
+                    ? 'bg-indigo-500/30 border-indigo-400 text-white'
+                    : 'bg-indigo-500/15 hover:bg-indigo-500/25 border-indigo-400/35 text-indigo-100'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5 text-indigo-300" />
+                <span>Forbedre prompt (3 forslag)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setActiveHelperDrawer((cur) =>
+                    cur === 'linkedin' ? null : 'linkedin'
+                  )
+                }
+                className={`text-xs px-3 py-1.5 rounded-xl font-medium flex items-center gap-1.5 border transition ${
+                  activeHelperDrawer === 'linkedin'
+                    ? 'bg-indigo-500/30 border-indigo-400 text-white'
+                    : 'bg-[#10131D] hover:bg-white/[0.06] border-white/[0.09] text-zinc-200'
+                }`}
+              >
+                <Briefcase className="w-3.5 h-3.5 text-emerald-400" />
+                <span>LinkedIn & Portrett-hjelper</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setActiveHelperDrawer((cur) =>
+                    cur === 'builder' ? null : 'builder'
+                  )
+                }
+                className={`text-xs px-3 py-1.5 rounded-xl font-medium flex items-center gap-1.5 border transition ${
+                  activeHelperDrawer === 'builder'
+                    ? 'bg-indigo-500/30 border-indigo-400 text-white'
+                    : 'bg-[#10131D] hover:bg-white/[0.06] border-white/[0.09] text-zinc-200'
+                }`}
+              >
+                <Puzzle className="w-3.5 h-3.5 text-amber-400" />
+                <span>Bygg med mal</span>
+              </button>
+            </div>
+
+            <div className="flex items-center gap-1 overflow-x-auto max-w-full">
+              {QUICK_PROMPT_IDEAS.slice(0, 3).map((idea) => (
+                <button
+                  key={idea.label}
+                  onClick={() =>
+                    setStudioForm((prev) => ({
+                      ...prev,
+                      prompt: idea.prompt,
+                      genre: idea.genre,
+                    }))
+                  }
+                  className="text-[11px] whitespace-nowrap px-2.5 py-1 rounded-full bg-[#10131D] hover:bg-indigo-500/15 text-zinc-400 hover:text-indigo-200 border border-white/[0.07] transition"
+                >
+                  {idea.label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div className="studio-surface rounded-2xl p-3 focus-within:ring-1 focus-within:ring-indigo-400/50 transition">
+          {/* Selve Prompt-Boksen med innebygd Sanntids Prompt-Coach */}
+          <div className="studio-surface rounded-2xl p-3.5 focus-within:ring-1 focus-within:ring-indigo-400/50 transition space-y-2.5">
+            {/* Topp-rad i promptboksen: Prompt-styrke & dimensjonssjekk */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/[0.06]">
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-medium text-zinc-300">
+                  Prompt-styrke:
+                </span>
+                <div className="w-20 h-1.5 rounded-full bg-white/10 overflow-hidden">
+                  <div
+                    className={`h-full transition-all duration-300 ${
+                      coach.score >= 75
+                        ? 'bg-emerald-400'
+                        : coach.score >= 45
+                          ? 'bg-indigo-400'
+                          : 'bg-amber-400'
+                    }`}
+                    style={{ width: `${Math.max(8, coach.score)}%` }}
+                  />
+                </div>
+                <span
+                  className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
+                    coach.score >= 75
+                      ? 'bg-emerald-500/15 text-emerald-300'
+                      : coach.score >= 45
+                        ? 'bg-indigo-500/15 text-indigo-300'
+                        : 'bg-amber-500/15 text-amber-300'
+                  }`}
+                >
+                  {coach.levelLabel}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {coach.dimensions.map((dim) => (
+                  <span
+                    key={dim.id}
+                    title={dim.hint}
+                    className={`text-[10px] px-2 py-0.5 rounded-md border flex items-center gap-1 ${
+                      dim.present
+                        ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
+                        : 'bg-white/[0.02] border-white/[0.06] text-zinc-500'
+                    }`}
+                  >
+                    <span>{dim.present ? '✓' : '○'}</span>
+                    <span>{dim.label}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+
             <textarea
+              ref={promptInputRef}
               rows={2}
               value={studioForm.prompt}
               onChange={(e) =>
@@ -916,11 +1511,41 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   triggerGenerate();
                 }
               }}
-              placeholder="Beskriv bildet du vil skape på norsk eller engelsk (f.eks. «En rød sportsbil på Trollstigen i regnvær ved solnedgang» eller «Minimalistisk logo med teksten NORDKAPP»)..."
+              placeholder={
+                studioForm.referenceImageDataUrl
+                  ? 'Beskriv hva du vil endre på det opplastede bildet (f.eks. «Bytt til marineblå blazer og lyst nordisk kontor, behold ansiktet uendret»)...'
+                  : 'Beskriv motivet på norsk (f.eks. «Ung dame i beige ullkåpe foran Operaen i Oslo i blåtime») – klikk forslagene under for å berike!'
+              }
               className="w-full bg-transparent text-sm text-zinc-100 placeholder:text-zinc-500 resize-none focus:outline-none leading-relaxed"
             />
 
-            <div className="mt-2 pt-2 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
+            {/* Konkret norsk råd + 1-klikks byggeklosser for det som mangler! */}
+            <div className="space-y-1.5 pt-1">
+              <p className="text-[11px] text-zinc-400 flex items-center gap-1.5">
+                <Lightbulb className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                <span>{coach.coachAdvice}</span>
+              </p>
+
+              {coach.quickChips.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] font-mono uppercase text-zinc-500 mr-0.5">
+                    Legg til med 1 klikk:
+                  </span>
+                  {coach.quickChips.map((chip) => (
+                    <button
+                      key={chip.label}
+                      type="button"
+                      onClick={() => appendChipToPrompt(chip.appendText)}
+                      className="text-[11px] px-2.5 py-1 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/25 text-indigo-200 border border-indigo-400/25 hover:border-indigo-400/50 transition"
+                    >
+                      {chip.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="pt-2 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
@@ -937,10 +1562,9 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   }`}
                 >
                   <Wand2 className="w-3.5 h-3.5" />
-                  <span>Magisk Prompt {studioForm.magicPrompt ? 'PÅ' : 'AV'}</span>
+                  <span>Magisk Regi {studioForm.magicPrompt ? 'PÅ' : 'AV'}</span>
                 </button>
 
-                {/* Antall varianter */}
                 <div className="flex items-center gap-1 bg-white/[0.04] rounded-lg p-0.5 border border-white/[0.06]">
                   {[1, 2].map((count) => (
                     <button
@@ -984,7 +1608,11 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 ) : (
                   <>
                     <Sparkles className="w-3.5 h-3.5" />
-                    <span>Generer bilde</span>
+                    <span>
+                      {studioForm.referenceImageDataUrl
+                        ? 'Rediger bilde (Kontext)'
+                        : 'Generer bilde'}
+                    </span>
                     <span className="text-[10px] font-mono opacity-75 hidden sm:inline">
                       ⌘↵
                     </span>
