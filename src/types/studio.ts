@@ -5,6 +5,7 @@ import {
   LightingPresetId,
   ProviderId,
   QualityTierId,
+  SpecialistModelId,
   StudioGraphExecutionResult,
 } from '@agents/types';
 
@@ -84,6 +85,21 @@ export interface ProviderApiKeys {
   openaiKey: string;
   geminiKey: string;
   accessPin?: string;
+}
+
+export interface StudioRecipe {
+  id: string;
+  name: string;
+  prompt: string;
+  negativePrompt?: string;
+  genre: GenreId;
+  qualityTier: QualityTierId;
+  aspectRatio: AspectRatioId;
+  lens: LensPresetId;
+  lighting: LightingPresetId;
+  specialistModel: SpecialistModelId;
+  creativity: number;
+  isBuiltIn?: boolean;
 }
 
 export interface LutPreset {

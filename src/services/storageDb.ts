@@ -1,4 +1,4 @@
-import { StudioImageItem } from '../types/studio';
+import { StudioImageItem, StudioRecipe } from '../types/studio';
 
 const DB_NAME = 'imagecreator_studio_db_v2';
 const STORE_NAME = 'gallery_items';
@@ -119,4 +119,82 @@ export async function parseImportedStudioLibraryJson(
   return list.filter(
     (it) => it && typeof it.id === 'string' && typeof it.imageUrl === 'string'
   );
+}
+
+/* ---------------------------------------------------------------------------
+ * Profesjonelle oppskriftsbibliotek (Mine oppskrifter)
+ * Lagres i en egen IndexedDB-base for ubegrenset plass og rask tilgang.
+ * ------------------------------------------------------------------------- */
+const RECIPE_DB = 'imagecreator_recipes_db_v1';
+const RECIPE_STORE = 'recipes';
+
+function openRecipesDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') {
+      reject(new Error('IndexedDB ikke støttet'));
+      return;
+    }
+    const req = indexedDB.open(RECIPE_DB, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(RECIPE_STORE)) {
+        db.createObjectStore(RECIPE_STORE, { keyPath: 'id' });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error || new Error('Kunne ikke åpne oppskrifts-base'));
+  });
+}
+
+const LEGACY_RECIPE_KEY = 'imagecreator_user_recipes_v1';
+
+export async function loadAllRecipes(): Promise<StudioRecipe[]> {
+  try {
+    const raw = localStorage.getItem(LEGACY_RECIPE_KEY);
+    const legacy = raw ? (JSON.parse(raw) as StudioRecipe[]) : [];
+    const db = await openRecipesDb();
+    const dbItems = await new Promise<StudioRecipe[]>((resolve, reject) => {
+      const tx = db.transaction(RECIPE_STORE, 'readonly');
+      const store = tx.objectStore(RECIPE_STORE);
+      const getAllReq = store.getAll();
+      getAllReq.onsuccess = () =>
+        resolve((getAllReq.result as StudioRecipe[]) || []);
+      getAllReq.onerror = () => reject(getAllReq.error);
+    });
+    db.close();
+    if (dbItems.length === 0 && legacy.length > 0) {
+      await saveAllRecipes(legacy);
+      return legacy;
+    }
+    return dbItems;
+  } catch {
+    try {
+      const raw = localStorage.getItem(LEGACY_RECIPE_KEY);
+      return raw ? (JSON.parse(raw) as StudioRecipe[]) : [];
+    } catch {
+      return [];
+    }
+  }
+}
+
+export async function saveAllRecipes(items: StudioRecipe[]): Promise<void> {
+  try {
+    localStorage.setItem(LEGACY_RECIPE_KEY, JSON.stringify(items.slice(0, 8)));
+  } catch {
+    // Ignorer
+  }
+  try {
+    const db = await openRecipesDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(RECIPE_STORE, 'readwrite');
+      const store = tx.objectStore(RECIPE_STORE);
+      store.clear();
+      for (const item of items) store.put(item);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  } catch {
+    // Ignorer i privat modus
+  }
 }
