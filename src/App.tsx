@@ -1,24 +1,21 @@
-import React, { useEffect, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
 import { StudioGenerationRequest } from '@agents/types';
-import { AgentGraphView } from './components/AgentGraphView';
-import { AppOverviewView } from './components/AppOverviewView';
-import { DarkroomToolTab, DarkroomView } from './components/DarkroomView';
-import { EconomySettingsView } from './components/EconomySettingsView';
-import { GalleryView } from './components/GalleryView';
-import { GuideAndModelsView } from './components/GuideAndModelsView';
-import { LinkedInStudioView } from './components/LinkedInStudioView';
+import type { DarkroomToolTab } from './components/DarkroomView';
 import { StudioFormState, StudioView } from './components/StudioView';
 import { TopNav } from './components/TopNav';
-import { VideoStudioView } from './components/VideoStudioView';
 import { SHOWCASE_PRESETS } from './data/presets';
+import { BUILT_IN_PRO_RECIPES } from './data/recipes';
 import {
   runStudioImageSynthesis,
   SynthesisProgressEvent,
 } from './services/imageEngine';
 import {
   exportStudioLibraryJson,
+  loadAllRecipes,
   loadAllStoredUserItems,
   parseImportedStudioLibraryJson,
+  saveAllRecipes,
   saveAllStoredUserItems,
 } from './services/storageDb';
 import {
@@ -26,7 +23,42 @@ import {
   MainTabId,
   ProviderApiKeys,
   StudioImageItem,
+  StudioRecipe,
 } from './types/studio';
+
+// Tunge visninger lastes Lazy (code-splitting) slik at første last er rask.
+const AgentGraphView = lazy(() =>
+  import('./components/AgentGraphView').then((m) => ({ default: m.AgentGraphView }))
+);
+const AppOverviewView = lazy(() =>
+  import('./components/AppOverviewView').then((m) => ({ default: m.AppOverviewView }))
+);
+const DarkroomView = lazy(() =>
+  import('./components/DarkroomView').then((m) => ({
+    default: m.DarkroomView,
+  }))
+);
+const EconomySettingsView = lazy(() =>
+  import('./components/EconomySettingsView').then((m) => ({
+    default: m.EconomySettingsView,
+  }))
+);
+const GalleryView = lazy(() =>
+  import('./components/GalleryView').then((m) => ({ default: m.GalleryView }))
+);
+const GuideAndModelsView = lazy(() =>
+  import('./components/GuideAndModelsView').then((m) => ({
+    default: m.GuideAndModelsView,
+  }))
+);
+const LinkedInStudioView = lazy(() =>
+  import('./components/LinkedInStudioView').then((m) => ({
+    default: m.LinkedInStudioView,
+  }))
+);
+const VideoStudioView = lazy(() =>
+  import('./components/VideoStudioView').then((m) => ({ default: m.VideoStudioView }))
+);
 
 const STORAGE_ITEMS_KEY = 'imagecreator_user_items_v1';
 const STORAGE_KEYS_KEY = 'imagecreator_api_keys_v1';
@@ -61,6 +93,9 @@ export const App: React.FC = () => {
     'preset-trollstigen-car': true,
     'preset-luxury-product': true,
   });
+
+  const [userRecipes, setUserRecipes] = useState<StudioRecipe[]>([]);
+  const [recipesHydrated, setRecipesHydrated] = useState(false);
 
   const [apiKeys, setApiKeys] = useState<ProviderApiKeys>(() => {
     try {
@@ -104,6 +139,28 @@ export const App: React.FC = () => {
     if (!dbHydrated) return;
     saveAllStoredUserItems(userItems).catch(() => {});
   }, [userItems, dbHydrated]);
+
+  // 2b. Last brukerens lagrede oppskrifter fra IndexedDB ved oppstart
+  useEffect(() => {
+    let active = true;
+    loadAllRecipes()
+      .then((stored) => {
+        if (active) setUserRecipes(stored);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setRecipesHydrated(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // 2c. Persister brukerens oppskrifter ved endring
+  useEffect(() => {
+    if (!recipesHydrated) return;
+    saveAllRecipes(userRecipes).catch(() => {});
+  }, [userRecipes, recipesHydrated]);
 
   // 3. Sjekk serverens PIN-status (/api/health) når nøkler/PIN endres
   useEffect(() => {
@@ -328,6 +385,48 @@ export const App: React.FC = () => {
     setActiveTab('studio');
   };
 
+  const allRecipes: StudioRecipe[] = [...BUILT_IN_PRO_RECIPES, ...userRecipes];
+
+  const handleSaveRecipe = (name: string) => {
+    const clean = name.trim();
+    if (!clean) return;
+    const recipe: StudioRecipe = {
+      id: `recipe-${Date.now()}`,
+      name: clean,
+      prompt: studioForm.prompt,
+      negativePrompt: studioForm.negativePrompt,
+      genre: studioForm.genre,
+      qualityTier: studioForm.qualityTier,
+      aspectRatio: studioForm.aspectRatio,
+      lens: studioForm.lens,
+      lighting: studioForm.lighting,
+      specialistModel: studioForm.specialistModel,
+      creativity: studioForm.creativity,
+      isBuiltIn: false,
+    };
+    setUserRecipes((prev) => [recipe, ...prev]);
+  };
+
+  const handleApplyRecipe = (recipe: StudioRecipe) => {
+    setStudioForm((prev) => ({
+      ...prev,
+      prompt: recipe.prompt,
+      negativePrompt: recipe.negativePrompt ?? '',
+      genre: recipe.genre,
+      qualityTier: recipe.qualityTier,
+      aspectRatio: recipe.aspectRatio,
+      lens: recipe.lens,
+      lighting: recipe.lighting,
+      specialistModel: recipe.specialistModel,
+      creativity: recipe.creativity,
+    }));
+    setActiveTab('studio');
+  };
+
+  const handleDeleteRecipe = (id: string) => {
+    setUserRecipes((prev) => prev.filter((r) => r.id !== id));
+  };
+
   const handleSaveDarkroomCopy = (
     baseItem: StudioImageItem,
     renderedDataUrl: string,
@@ -419,6 +518,13 @@ export const App: React.FC = () => {
           </div>
         )}
 
+        <Suspense
+          fallback={
+            <div className="min-h-[60vh] flex items-center justify-center text-zinc-500 text-sm">
+              <RefreshCw className="w-4 h-4 animate-spin mr-2" /> Laster visning…
+            </div>
+          }
+        >
         {activeTab === 'overview' && (
           <AppOverviewView
             onNavigateTab={setActiveTab}
@@ -449,6 +555,10 @@ export const App: React.FC = () => {
             apiKeys={apiKeys}
             studioForm={studioForm}
             setStudioForm={setStudioForm}
+            recipes={allRecipes}
+            onSaveRecipe={handleSaveRecipe}
+            onApplyRecipe={handleApplyRecipe}
+            onDeleteRecipe={handleDeleteRecipe}
           />
         )}
 
@@ -541,6 +651,7 @@ export const App: React.FC = () => {
             serverPinUnlocked={serverPinUnlocked}
           />
         )}
+        </Suspense>
       </div>
     </div>
   );
