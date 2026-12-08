@@ -971,6 +971,58 @@ export async function runStudioImageSynthesis(
   };
 }
 
+/**
+ * Oppskalerer et ferdig bilde til 4K. Prøver først serveren (fal.ai Real-ESRGAN)
+ * og faller ellers tilbake til lokal høykvalitets canvas-oppskalering.
+ */
+export async function runStudioUpscale(
+  imageDataUrl: string,
+  factor: number,
+  apiKeys: ProviderApiKeys,
+  onProgress?: (msg: string) => void
+): Promise<{ imageUrl: string; providerUsed: string }> {
+  try {
+    onProgress?.('Forsøker AI-oppskalering på server (ESRGAN 4K)...');
+    const res = await fetch('/api/upscale', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        imageDataUrl,
+        factor,
+        falKey: apiKeys.falKey,
+        accessPin: apiKeys.accessPin,
+      }),
+    });
+    const data = (await res.json()) as {
+      ok?: boolean;
+      imageUrl?: string;
+      providerUsed?: string;
+      allowClientFallback?: boolean;
+      errorMessage?: string;
+    };
+    if (data.ok && data.imageUrl) {
+      return {
+        imageUrl: data.imageUrl,
+        providerUsed: data.providerUsed || 'fal.ai · Real-ESRGAN 4K',
+      };
+    }
+    onProgress?.(data.errorMessage || 'Server oppskalering utilgjengelig');
+  } catch {
+    // Gå videre til lokal oppskalering
+  }
+
+  onProgress?.('Bruker lokal høykvalitets-oppskalering...');
+  const up = await renderDarkroomImageToDataUrl(
+    imageDataUrl,
+    { ...DEFAULT_DARKROOM, upscaleFactor: (factor >= 4 ? 4 : 2) as 2 | 4 },
+    'image/png'
+  );
+  return {
+    imageUrl: up.dataUrl,
+    providerUsed: 'Lokal AI-stil oppskalering (canvas)',
+  };
+}
+
 function loadImageElement(url: string, timeoutMs = 15000): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();

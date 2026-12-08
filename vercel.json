@@ -18,6 +18,9 @@
     },
     "api/agent-graph/plan.js": {
       "maxDuration": 15
+    },
+    "api/upscale.js": {
+      "maxDuration": 60
     }
   },
   "rewrites": [

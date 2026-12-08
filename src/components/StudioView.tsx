@@ -30,9 +30,11 @@ import {
   Download,
   Eye,
   Film,
+  GitCompare,
   Heart,
   ImagePlus,
   Lightbulb,
+  Package,
   Loader2,
   Lock,
   Maximize2,
@@ -40,6 +42,7 @@ import {
   Plus,
   RefreshCw,
   ScanEye,
+  Share2,
   SlidersHorizontal,
   Sparkles,
   SunMedium,
@@ -48,7 +51,12 @@ import {
   X,
 } from 'lucide-react';
 import { QUICK_PROMPT_IDEAS } from '../data/presets';
-import { SynthesisProgressEvent } from '../services/imageEngine';
+import {
+  runStudioImageSynthesis,
+  runStudioUpscale,
+  SynthesisProgressEvent,
+} from '../services/imageEngine';
+import { exportDeliveryPackage } from '../services/export';
 import {
   analyzeImageWithDirector,
   PhotoCritiqueReport,
@@ -65,7 +73,9 @@ import {
   ProviderApiKeys,
   StudioImageItem,
   StudioRecipe,
+  StyleDna,
 } from '../types/studio';
+import { AgentTraceView } from './AgentTraceView';
 
 export interface StudioFormState {
   prompt: string;
@@ -111,6 +121,10 @@ interface StudioViewProps {
   onSaveRecipe?: (name: string) => void;
   onApplyRecipe?: (recipe: StudioRecipe) => void;
   onDeleteRecipe?: (id: string) => void;
+  styleDna?: StyleDna | null;
+  onToggleStyleDna?: (referenceImageDataUrl: string | null) => void;
+  onUpscaleResult?: (dataUrl: string, providerUsed: string) => void;
+  onShareItem?: (item: StudioImageItem) => void;
 }
 
 const SPECIALIST_MODEL_OPTIONS: Array<{
@@ -179,6 +193,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
   onSaveRecipe,
   onApplyRecipe,
   onDeleteRecipe,
+  styleDna = null,
+  onToggleStyleDna,
+  onUpscaleResult,
+  onShareItem,
 }) => {
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [showPromptInspector, setShowPromptInspector] = useState(false);
@@ -189,6 +207,12 @@ export const StudioView: React.FC<StudioViewProps> = ({
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [recipeOpen, setRecipeOpen] = useState(false);
   const [recipeName, setRecipeName] = useState('');
+  const [compareOpen, setCompareOpen] = useState(false);
+  const [compareResults, setCompareResults] = useState<
+    Array<{ label: string; url?: string; error?: string; running: boolean }>
+  >([]);
+  const [upscaleBusy, setUpscaleBusy] = useState(false);
+  const [upscaleNote, setUpscaleNote] = useState<string | null>(null);
 
   const [splitCompareMode, setSplitCompareMode] = useState(false);
   const [splitPercent, setSplitPercent] = useState(50);
@@ -377,6 +401,97 @@ export const StudioView: React.FC<StudioViewProps> = ({
     onDismissUploadBanner?.();
   };
 
+  const handleUpscale = async () => {
+    if (upscaleBusy || !onUpscaleResult) return;
+    setMoreMenuOpen(false);
+    setUpscaleBusy(true);
+    setUpscaleNote('Starter AI-oppskalering...');
+    try {
+      const { imageUrl, providerUsed } = await runStudioUpscale(
+        selectedItem.imageUrl,
+        4,
+        apiKeys,
+        setUpscaleNote
+      );
+      onUpscaleResult(imageUrl, providerUsed);
+    } finally {
+      setUpscaleBusy(false);
+      setUpscaleNote(null);
+    }
+  };
+
+  const COMPARE_PRESETS: Array<{
+    id: string;
+    label: string;
+    specialistModel: SpecialistModelId;
+    qualityTier: QualityTierId;
+  }> = [
+    { id: 'flux', label: 'FLUX Pro 1.1', specialistModel: 'auto', qualityTier: 'studio_hd' },
+    { id: 'ideogram', label: 'Ideogram V3', specialistModel: 'ideogram_text', qualityTier: 'studio_hd' },
+    { id: 'gpt', label: 'OpenAI GPT-Image', specialistModel: 'gpt_image', qualityTier: 'studio_hd' },
+  ];
+
+  const handleRunCompare = async () => {
+    setMoreMenuOpen(false);
+    setCompareOpen(true);
+    setCompareResults(COMPARE_PRESETS.map((p) => ({ label: p.label, running: true })));
+    await Promise.all(
+      COMPARE_PRESETS.map(async (p, idx) => {
+        try {
+          const out = await runStudioImageSynthesis(
+            {
+              prompt: studioForm.prompt,
+              negativePrompt: studioForm.negativePrompt,
+              genre: studioForm.genre,
+              qualityTier: p.qualityTier,
+              aspectRatio: studioForm.aspectRatio,
+              lens: studioForm.lens,
+              lighting: studioForm.lighting,
+              specialistModel: p.specialistModel,
+              magicPrompt: studioForm.magicPrompt,
+              seed: null,
+              creativity: studioForm.creativity,
+              batchCount: 1,
+              referenceImageDataUrl: studioForm.referenceImageDataUrl,
+              hasReferenceImage: Boolean(studioForm.referenceImageDataUrl),
+            },
+            apiKeys
+          );
+          setCompareResults((prev) =>
+            prev.map((r, i) =>
+              i === idx ? { ...r, url: out.imageUrl, running: false } : r
+            )
+          );
+        } catch (err) {
+          setCompareResults((prev) =>
+            prev.map((r, i) =>
+              i === idx
+                ? {
+                    ...r,
+                    running: false,
+                    error:
+                      err instanceof Error ? err.message : 'Generering feilet',
+                  }
+                : r
+            )
+          );
+        }
+      })
+    );
+  };
+
+  const handleUseCompareResult = (url: string, presetId: string) => {
+    const preset = COMPARE_PRESETS.find((p) => p.id === presetId);
+    if (preset) {
+      setStudioForm((prev) => ({
+        ...prev,
+        specialistModel: preset.specialistModel,
+        qualityTier: preset.qualityTier,
+      }));
+    }
+    setCompareOpen(false);
+  };
+
   const activeLut =
     LUT_PRESETS.find(
       (l) =>
@@ -468,6 +583,42 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 </span>
               </div>
             </button>
+          )}
+
+          {/* Style-DNA: Lås en identitet (ansikt/produkt/stil) på tvers av bilder */}
+          {studioForm.referenceImageDataUrl && onToggleStyleDna && (
+            <div className="pt-1">
+              {styleDna?.locked ? (
+                <div className="flex items-center justify-between rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-3 py-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-semibold text-emerald-300">
+                      Style-DNA aktiv
+                    </span>
+                    <span className="text-[10px] text-emerald-200/70">
+                      Identitet gjenbrukes i hver generering
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onToggleStyleDna(null)}
+                    className="text-[11px] text-emerald-200 hover:text-white"
+                  >
+                    Lås opp
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onToggleStyleDna(studioForm.referenceImageDataUrl)
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-[11px] text-zinc-200 flex items-center justify-center gap-1.5 transition"
+                >
+                  <Lock className="w-3.5 h-3.5 text-emerald-400" />
+                  Lås som Style-DNA (konsistent identitet)
+                </button>
+              )}
+            </div>
           )}
         </section>
 
@@ -1027,6 +1178,51 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
                       <button
                         type="button"
+                        disabled={upscaleBusy}
+                        onClick={handleUpscale}
+                        className="w-full px-3 py-2 rounded-lg hover:bg-white/[0.07] text-zinc-200 flex items-center gap-2 text-left disabled:opacity-50"
+                      >
+                        <Sparkles className="w-3.5 h-3.5 text-violet-400" />
+                        <span>{upscaleBusy ? 'Oppskalerer…' : 'Oppskaler 4K (AI / ESRGAN)'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMoreMenuOpen(false);
+                          void exportDeliveryPackage(selectedItem);
+                        }}
+                        className="w-full px-3 py-2 rounded-lg hover:bg-white/[0.07] text-zinc-200 flex items-center gap-2 text-left"
+                      >
+                        <Package className="w-3.5 h-3.5 text-amber-400" />
+                        <span>Eksportpakke (PNG/JSON)</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleRunCompare}
+                        className="w-full px-3 py-2 rounded-lg hover:bg-white/[0.07] text-zinc-200 flex items-center gap-2 text-left"
+                      >
+                        <GitCompare className="w-3.5 h-3.5 text-sky-400" />
+                        <span>Sammenlign modeller (A/B)</span>
+                      </button>
+
+                      {onShareItem && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMoreMenuOpen(false);
+                            onShareItem(selectedItem);
+                          }}
+                          className="w-full px-3 py-2 rounded-lg hover:bg-white/[0.07] text-zinc-200 flex items-center gap-2 text-left border-t border-white/[0.06]"
+                        >
+                          <Share2 className="w-3.5 h-3.5 text-indigo-400" />
+                          <span>Del (delbar lenke)</span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
                         onClick={() => {
                           onToggleFavorite(selectedItem.id);
                           setMoreMenuOpen(false);
@@ -1061,6 +1257,22 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 </div>
               </div>
             </div>
+
+            {/* LEVENDE & STYRBAR AGENT-GRAF (alltid synlig under bildet) */}
+            <AgentTraceView
+              trace={selectedItem.graphTrace}
+              isGenerating={isGenerating}
+              activeNodeId={progressEvent?.nodeId}
+              studioForm={studioForm}
+              onPatchForm={(patch) => setStudioForm((prev) => ({ ...prev, ...patch }))}
+              onRerun={() => triggerGenerate()}
+            />
+            {upscaleBusy && upscaleNote && (
+              <div className="studio-surface rounded-xl px-3 py-2 flex items-center gap-2 text-[11px] text-indigo-200">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                {upscaleNote}
+              </div>
+            )}
 
             {/* AI Foto-Regissør / Bildekritikk-rapport (vises kun på forespørsel) */}
             {critiqueReport && (
@@ -1605,6 +1817,78 @@ export const StudioView: React.FC<StudioViewProps> = ({
           })}
         </div>
       </aside>
+
+      {/* A/B MODELL-SAMMENLIGNING */}
+      {compareOpen && (
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xl flex items-center justify-center p-4">
+          <div className="studio-surface rounded-2xl w-full max-w-5xl max-h-[90vh] overflow-y-auto p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <GitCompare className="w-5 h-5 text-sky-400" />
+                <h2 className="text-base font-semibold text-white">
+                  Sammenlign modeller · «{studioForm.prompt.slice(0, 48) || 'samme prompt'}»
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCompareOpen(false)}
+                className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-xs text-zinc-400">
+              Samme norske prompt kjørt gjennom flere toppmodeller side-om-side — velg vinneren til studioet.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {compareResults.map((r, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-xl border border-white/[0.08] bg-[#0E1120] overflow-hidden flex flex-col"
+                >
+                  <div className="p-2.5 text-xs font-semibold text-zinc-200 border-b border-white/[0.06]">
+                    {r.label}
+                  </div>
+                  <div className="aspect-square bg-[#0B0D14] flex items-center justify-center">
+                    {r.running ? (
+                      <Loader2 className="w-6 h-6 text-indigo-400 animate-spin" />
+                    ) : r.url ? (
+                      <img
+                        src={r.url}
+                        alt={r.label}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <span className="text-[11px] text-rose-300 p-3 text-center">
+                        {r.error || 'Ingent bilde'}
+                      </span>
+                    )}
+                  </div>
+                  <div className="p-2.5 flex gap-2">
+                    <button
+                      type="button"
+                      disabled={!r.url}
+                      onClick={() => handleUseCompareResult(r.url!, COMPARE_PRESETS[idx].id)}
+                      className="flex-1 px-2 py-1.5 rounded-lg text-[11px] bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white"
+                    >
+                      Bruk i studio
+                    </button>
+                    {r.url && (
+                      <a
+                        href={r.url}
+                        download
+                        className="px-2 py-1.5 rounded-lg text-[11px] bg-white/[0.06] hover:bg-white/[0.12] text-zinc-200"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                      </a>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Fullskjerms Lightbox */}
       {lightboxOpen && (
