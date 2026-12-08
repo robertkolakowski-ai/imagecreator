@@ -75,6 +75,36 @@ export interface StudioImageItem {
   upscaled4k?: boolean;
   graphTrace: StudioGraphExecutionResult;
   darkroom?: DarkroomAdjustments;
+  projectId?: string;
+}
+
+export interface ProjectSpec {
+  id: string;
+  name: string;
+  color: string;
+  createdAt: string;
+}
+
+export interface StyleDna {
+  id: string;
+  name: string;
+  referenceImageDataUrl: string;
+  locked: boolean;
+}
+
+export interface SharedLinkData {
+  v: 1;
+  title: string;
+  promptNo: string;
+  masterPrompt: string;
+  imageUrl: string;
+  genre: GenreId;
+  qualityTier: QualityTierId;
+  aspectRatio: AspectRatioId;
+  lens: LensPresetId;
+  lighting: LightingPresetId;
+  seed: number;
+  modelLabel: string;
 }
 
 export interface ProviderApiKeys {

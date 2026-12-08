@@ -12,16 +12,23 @@ import {
 } from './services/imageEngine';
 import {
   exportStudioLibraryJson,
+  loadAllProjects,
   loadAllRecipes,
   loadAllStoredUserItems,
   parseImportedStudioLibraryJson,
+  saveAllProjects,
   saveAllRecipes,
   saveAllStoredUserItems,
 } from './services/storageDb';
+import { decodeShare, encodeShare } from './services/share';
+import { ShareView } from './components/ShareView';
 import {
   DarkroomAdjustments,
   MainTabId,
+  ProjectSpec,
   ProviderApiKeys,
+  SharedLinkData,
+  StyleDna,
   StudioImageItem,
   StudioRecipe,
 } from './types/studio';
@@ -161,6 +168,136 @@ export const App: React.FC = () => {
     if (!recipesHydrated) return;
     saveAllRecipes(userRecipes).catch(() => {});
   }, [userRecipes, recipesHydrated]);
+
+  // 2d. Style-DNA (konsistent identitet på tvers av bilder)
+  const [styleDna, setStyleDna] = useState<StyleDna | null>(null);
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('imagecreator_style_dna_v1');
+      if (raw) setStyleDna(JSON.parse(raw) as StyleDna);
+    } catch {
+      // Ignorer
+    }
+  }, []);
+  const handleToggleStyleDna = (ref: string | null) => {
+    if (!ref) {
+      localStorage.removeItem('imagecreator_style_dna_v1');
+      setStyleDna(null);
+      return;
+    }
+    const dna: StyleDna = {
+      id: `dna-${Date.now()}`,
+      name: 'Style-DNA',
+      referenceImageDataUrl: ref,
+      locked: true,
+    };
+    setStyleDna(dna);
+    localStorage.setItem('imagecreator_style_dna_v1', JSON.stringify(dna));
+  };
+  useEffect(() => {
+    if (styleDna?.locked && styleDna.referenceImageDataUrl) {
+      setStudioForm((prev) =>
+        prev.referenceImageDataUrl === styleDna.referenceImageDataUrl &&
+        prev.specialistModel === 'flux_kontext_edit'
+          ? prev
+          : {
+              ...prev,
+              referenceImageDataUrl: styleDna.referenceImageDataUrl,
+              specialistModel: 'flux_kontext_edit',
+            }
+      );
+    }
+  }, [styleDna]);
+
+  // 2e. Prosjekter / Samlinger
+  const [projects, setProjects] = useState<ProjectSpec[]>([]);
+  useEffect(() => {
+    loadAllProjects().then(setProjects).catch(() => {});
+  }, []);
+  useEffect(() => {
+    saveAllProjects(projects).catch(() => {});
+  }, [projects]);
+  const PROJECT_PALETTE = ['#6366F1', '#EC4899', '#10B981', '#F59E0B', '#06B6D4', '#A855F7'];
+  const handleCreateProject = (name: string) => {
+    if (!name.trim()) return;
+    const project: ProjectSpec = {
+      id: `proj-${Date.now()}`,
+      name: name.trim(),
+      color: PROJECT_PALETTE[projects.length % PROJECT_PALETTE.length],
+      createdAt: new Date().toISOString(),
+    };
+    setProjects((prev) => [...prev, project]);
+  };
+  const handleAssignProject = (itemId: string, projectId: string | null) => {
+    setUserItems((prev) =>
+      prev.map((it) =>
+        it.id === itemId ? { ...it, projectId: projectId || undefined } : it
+      )
+    );
+  };
+
+  // 2f. Deling (klient-side delbar lenke)
+  const [shareData, setShareData] = useState<SharedLinkData | null>(null);
+  const [shareMode, setShareMode] = useState<'out' | 'in'>('out');
+  const handleShareItem = (item: StudioImageItem) => {
+    const data: SharedLinkData = {
+      v: 1,
+      title: item.title,
+      promptNo: item.promptNo,
+      masterPrompt: item.masterPrompt,
+      imageUrl: item.imageUrl,
+      genre: item.genre,
+      qualityTier: item.qualityTier,
+      aspectRatio: item.aspectRatio,
+      lens: item.lens,
+      lighting: item.lighting,
+      seed: item.seed,
+      modelLabel: item.modelLabel,
+    };
+    setShareData(data);
+    setShareMode('out');
+    try {
+      navigator.clipboard.writeText(
+        `${window.location.origin}${window.location.pathname}#s=${encodeShare(data)}`
+      );
+    } catch {
+      // Ignorer
+    }
+  };
+  const handleCloseShare = () => {
+    setShareData(null);
+    if (shareMode === 'in') window.location.hash = '';
+  };
+  useEffect(() => {
+    const hash = window.location.hash;
+    const m = hash.match(/^#s=(.+)$/);
+    if (m) {
+      const decoded = decodeShare(m[1]);
+      if (decoded) {
+        setShareData(decoded);
+        setShareMode('in');
+      }
+    }
+  }, []);
+
+  const handleUpscaleResult = (dataUrl: string, providerUsed: string) => {
+    const base = selectedItem;
+    const newItem: StudioImageItem = {
+      ...base,
+      id: `up-${Date.now()}`,
+      title: `${base.title} · 4K AI`,
+      imageUrl: dataUrl,
+      upscaled4k: true,
+      createdAt: new Date().toISOString(),
+      isShowcasePreset: false,
+      modelLabel: `${base.modelLabel} → ${providerUsed}`,
+      costNok: 0,
+      costOre: 0,
+    };
+    setUserItems((prev) => [newItem, ...prev]);
+    setSelectedId(newItem.id);
+    setLastEngineNotice(`Oppskalert med ${providerUsed}`);
+  };
 
   // 3. Sjekk serverens PIN-status (/api/health) når nøkler/PIN endres
   useEffect(() => {
@@ -559,6 +696,10 @@ export const App: React.FC = () => {
             onSaveRecipe={handleSaveRecipe}
             onApplyRecipe={handleApplyRecipe}
             onDeleteRecipe={handleDeleteRecipe}
+            styleDna={styleDna}
+            onToggleStyleDna={handleToggleStyleDna}
+            onUpscaleResult={handleUpscaleResult}
+            onShareItem={handleShareItem}
           />
         )}
 
@@ -631,12 +772,15 @@ export const App: React.FC = () => {
         {activeTab === 'gallery' && (
           <GalleryView
             items={allItems}
+            projects={projects}
             onUseRecipeInStudio={handleUseRecipeInStudio}
             onOpenInDarkroom={handleOpenInDarkroom}
             onToggleFavorite={handleToggleFavorite}
             onDeleteItem={handleDeleteUserItem}
             onExportLibraryJson={() => exportStudioLibraryJson(userItems)}
             onImportLibraryJson={handleImportJsonFile}
+            onCreateProject={handleCreateProject}
+            onAssignProject={handleAssignProject}
           />
         )}
 
@@ -653,6 +797,10 @@ export const App: React.FC = () => {
         )}
         </Suspense>
       </div>
+
+      {shareData && (
+        <ShareView data={shareData} mode={shareMode} onClose={handleCloseShare} />
+      )}
     </div>
   );
 };

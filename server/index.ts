@@ -12,6 +12,7 @@ import { runFilesystemBuilderVerification } from '../agents/builder-graph/runVer
 import { StudioGenerationRequest } from '../agents/types';
 import { isRequestPinAuthorized, isServerPinConfigured } from './auth';
 import { executeServerImageSynthesis, ServerGenerateInput } from './providers';
+import { executeServerUpscale, ServerUpscaleInput } from './upscale';
 import {
   executeBackgroundRemoval,
   executeImageToVideo,
@@ -189,6 +190,26 @@ async function startServer() {
       res.json(out);
     } catch {
       res.json({ ok: false, usedVisionLlm: false });
+    }
+  });
+
+  app.post('/api/upscale', async (req, res) => {
+    try {
+      const body = req.body as ServerUpscaleInput;
+      const output = await executeServerUpscale({
+        imageDataUrl: String(body.imageDataUrl || ''),
+        factor: Number(body.factor || 4),
+        falKey: body.falKey,
+        accessPin: body.accessPin,
+      });
+      res.json(output);
+    } catch (error) {
+      res.json({
+        ok: false,
+        allowClientFallback: true,
+        errorMessage:
+          error instanceof Error ? error.message : 'Feil under oppskalering',
+      });
     }
   });
 
