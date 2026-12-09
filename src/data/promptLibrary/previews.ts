@@ -87,6 +87,11 @@ export const PROMPT_PREVIEW_IDS = [
   'img-portrait-fitness-015', 'img-portrait-beauty-016',
   'img-portrait-family-017', 'img-portrait-corporate-018',
   'img-portrait-creative-019', 'img-portrait-chef-020',
+  'img-portrait-doctor-021', 'img-portrait-teacher-022',
+  'img-portrait-couple-023', 'img-portrait-senior-024',
+  'img-portrait-child-025', 'img-portrait-street-026',
+  'img-portrait-music-027', 'img-portrait-sport-028',
+  'img-portrait-travel-029', 'img-portrait-minimal-030',
 ] as const;
 const previewIds = new Set<string>(PROMPT_PREVIEW_IDS);
 
