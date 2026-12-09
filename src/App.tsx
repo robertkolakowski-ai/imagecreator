@@ -56,6 +56,9 @@ const LinkedInStudioView = lazy(() =>
     default: m.LinkedInStudioView,
   }))
 );
+const InteriorView = lazy(() =>
+  import('./components/InteriorView').then((m) => ({ default: m.InteriorView }))
+);
 const PromptLibraryView = lazy(() =>
   import('./components/PromptLibraryView').then((m) => ({
     default: m.PromptLibraryView,
@@ -593,6 +596,16 @@ export const App: React.FC = () => {
             }
             externalMotionPrompt={videoExternalPrompt}
           />
+        )}
+
+        {activeTab === 'interior' && (
+          <InteriorView onOpenStudio={(image, prompt) => {
+            setStudioForm((prev) => ({
+              ...prev, prompt, referenceImageDataUrl: image, genre: 'architecture',
+              specialistModel: 'flux_kontext_edit',
+            }));
+            setActiveTab('studio');
+          }} />
         )}
 
         {activeTab === 'prompts' && (
