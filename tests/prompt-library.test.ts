@@ -66,3 +66,21 @@ test('applyPromptVariables substitutes placeholders in NO and EN', () => {
   const filledNo = applyPromptVariables(sample, { [firstVar.key]: 'TESTVERDI' }, 'no');
   assert.ok(filledNo.includes('TESTVERDI'));
 });
+
+test('every category has a local preview and prompts can override it', async () => {
+  const { existsSync } = await import('node:fs');
+  const { getCategoryPreviewPath, getPromptPreviewPath, PROMPT_PREVIEW_IDS } = await import('../src/data/promptLibrary/previews');
+  for (const category of PROMPT_CATEGORIES) {
+    const path = getCategoryPreviewPath(category.id);
+    assert.ok(path, `Missing preview for ${category.id}`);
+    assert.ok(existsSync(`public/${path}`), `Missing file ${path}`);
+  }
+  for (const id of PROMPT_PREVIEW_IDS) {
+    const prompt = getPromptById(id);
+    assert.ok(prompt, `Unknown prompt ${id}`);
+    assert.ok(existsSync(`public/${getPromptPreviewPath(prompt)}`), `Missing preview for ${id}`);
+  }
+  const item = PROMPT_LIBRARY.find((p) => !PROMPT_PREVIEW_IDS.includes(p.id as typeof PROMPT_PREVIEW_IDS[number]))!;
+  assert.equal(getPromptPreviewPath(item), getCategoryPreviewPath(item.categoryId));
+  assert.equal(getPromptPreviewPath({ ...item, previewImageUrl: '/example.jpg' }), '/example.jpg');
+});

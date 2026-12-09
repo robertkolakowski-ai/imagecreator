@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
@@ -22,6 +23,7 @@ import {
   getCategoryCount,
   searchPromptLibrary,
 } from '../data/promptLibrary';
+import { getPromptPreviewPath, getCategoryPreviewPath, hasIndividualPreview } from '../data/promptLibrary/previews';
 import type {
   PromptCatalogItem,
   PromptDifficulty,
@@ -482,18 +484,38 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
             const tags = lang === 'no' ? item.tagsNo : item.tagsEn;
             const MediaIcon =
               item.mediaType === 'image' ? ImageIcon : Film;
+            const previewPath = getPromptPreviewPath(item);
+            const previewUrl = previewPath?.startsWith('http') || previewPath?.startsWith('/')
+              ? previewPath : `${import.meta.env.BASE_URL}${previewPath || ''}`;
             return (
               <article
                 key={item.id}
-                className="rounded-2xl bg-[#0D101A] border border-white/[0.08] hover:border-indigo-400/40 p-4 flex flex-col gap-3 transition group"
+                className="rounded-2xl bg-[#0D101A] border border-white/[0.08] hover:border-indigo-400/40 overflow-hidden flex flex-col transition group"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-1.5 flex-wrap">
+                <div className="relative h-32 w-full bg-gradient-to-br from-[#141827] to-[#090B11] overflow-hidden">
+                  <img
+                    src={previewUrl}
+                    alt=""
+                    loading="lazy"
+                    onError={(e) => {
+                      const fallback = getCategoryPreviewPath(item.categoryId);
+                      if (hasIndividualPreview(item) && fallback && !e.currentTarget.dataset.fallback) {
+                        e.currentTarget.dataset.fallback = 'true';
+                        e.currentTarget.src = `${import.meta.env.BASE_URL}${fallback}`;
+                      } else {
+                        e.currentTarget.style.visibility = 'hidden';
+                      }
+                    }}
+                    className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0D101A] via-[#0D101A]/20 to-transparent" />
+                  <span className="absolute bottom-2 left-2.5 text-[10px] text-white bg-black/60 rounded px-1.5 py-0.5">{hasIndividualPreview(item) ? t("Eksempelbilde", "Example image") : t("Kategoriillustrasjon", "Category illustration")}</span>
+                  <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 flex-wrap">
                     <span
-                      className={`inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded border ${
+                      className={`inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded border backdrop-blur-md ${
                         item.mediaType === 'image'
-                          ? 'bg-sky-500/15 text-sky-300 border-sky-500/25'
-                          : 'bg-violet-500/15 text-violet-300 border-violet-500/25'
+                          ? 'bg-sky-500/20 text-sky-200 border-sky-400/30'
+                          : 'bg-violet-500/20 text-violet-200 border-violet-400/30'
                       }`}
                     >
                       <MediaIcon className="w-3 h-3" />
@@ -502,14 +524,18 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                         : t('Video', 'Video')}
                     </span>
                     <span
-                      className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${DIFFICULTY_STYLE[item.difficulty]}`}
+                      className={`text-[10px] font-mono px-1.5 py-0.5 rounded border backdrop-blur-md ${DIFFICULTY_STYLE[item.difficulty]}`}
                     >
                       {DIFFICULTY_LABEL[item.difficulty][lang]}
                     </span>
                   </div>
                   <button
-                    onClick={() => toggleFavorite(item.id)}
-                    className="p-1.5 rounded-lg text-zinc-500 hover:text-amber-300 hover:bg-white/[0.05] transition shrink-0"
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleFavorite(item.id);
+                    }}
+                    className="absolute top-2 right-2 p-1.5 rounded-lg bg-black/40 backdrop-blur-md text-zinc-300 hover:text-amber-300 hover:bg-black/60 transition shrink-0"
                     aria-label={t('Favoritt', 'Favorite')}
                     title={t('Favoritt', 'Favorite')}
                   >
@@ -518,6 +544,8 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                     />
                   </button>
                 </div>
+
+                <div className="p-4 flex-1 flex flex-col gap-3">
 
                 <button
                   onClick={() => setSelected(item)}
@@ -574,6 +602,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                   >
                     {t('Detaljer', 'Details')}
                   </button>
+                </div>
                 </div>
               </article>
             );
