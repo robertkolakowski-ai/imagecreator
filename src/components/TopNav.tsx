@@ -8,6 +8,7 @@ import {
   HelpCircle,
   Lock,
   Settings,
+  Sofa,
   SlidersHorizontal,
   Sparkles,
   Unlock,
@@ -51,6 +52,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   }> = [
     { id: 'studio', label: 'Skaperstudio', icon: Sparkles },
     { id: 'prompts', label: 'Promptbibliotek', badge: 'PRO', icon: BookOpen },
+    { id: 'interior', label: 'Interiør', icon: Sofa },
     { id: 'linkedin', label: 'LinkedIn Studio', icon: Briefcase },
     { id: 'darkroom', label: 'Mørkerom & Pensel', icon: SlidersHorizontal },
     { id: 'video', label: 'Video', icon: Film },
