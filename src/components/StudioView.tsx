@@ -1,3 +1,5 @@
+import { restoreStudioForm } from '../services/restoreStudioForm';
+import { InteriorBrief } from './InteriorBrief';
 import React, { useMemo, useRef, useState } from 'react';
 import {
   ASPECT_RATIOS,
@@ -345,15 +347,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
   const handleLoadRecipe = (item: StudioImageItem) => {
     onSelectItem(item);
-    setStudioForm((prev) => ({
-      ...prev,
-      prompt: item.promptNo,
-      genre: item.genre,
-      aspectRatio: item.aspectRatio,
-      lens: item.lens,
-      lighting: item.lighting,
-      seedValue: item.seed,
-    }));
+    setStudioForm((prev) => restoreStudioForm(prev, item));
+    setTimeout(() => promptInputRef.current?.focus(), 60);
   };
 
   const handleDownloadQuick = () => {
@@ -924,6 +919,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5 relative">
+                <button type="button" onClick={() => handleLoadRecipe(selectedItem)} className="px-3 py-1.5 rounded-lg text-xs bg-cyan-900/50 hover:bg-cyan-800 text-cyan-100 border border-cyan-400/20">Bruk brief på nytt</button>
+                <span className="text-[10px] text-zinc-400">Ny generering kan endre rom og møbler. Leverandør velges i økonomi.</span>
                 <button
                   type="button"
                   onClick={handleEditCurrentImageWithKontext}
@@ -1409,6 +1406,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
             </div>
           )}
 
+          <InteriorBrief onApply={(prompt) => setStudioForm((prev) => ({ ...prev, prompt, genre: 'architecture', lighting: 'auto', lens: 'auto', referenceImageDataUrl: null, specialistModel: 'auto' }))} />
           {/* SELVE SKRIVEFELTET – Rent, luftig og oversiktlig */}
           <div className="studio-surface rounded-2xl p-3.5 focus-within:ring-1 focus-within:ring-indigo-400/50 transition space-y-2.5">
             <textarea

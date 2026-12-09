@@ -4,6 +4,7 @@ import type {
   PromptMediaType,
 } from '../../types/promptLibrary';
 import { architecturePrompts } from './image/architecture';
+import { interiorPrompts } from './image/interior';
 import { cityPrompts } from './image/city';
 import { fashionPrompts } from './image/fashion';
 import { foodPrompts } from './image/food';
@@ -23,6 +24,7 @@ export const IMAGE_PROMPTS: PromptCatalogItem[] = [
   ...portraitPrompts,
   ...productPrompts,
   ...architecturePrompts,
+  ...interiorPrompts,
   ...foodPrompts,
   ...fashionPrompts,
   ...naturePrompts,
@@ -38,7 +40,7 @@ export const VIDEO_PROMPTS: PromptCatalogItem[] = [
   ...animationVideoPrompts,
 ];
 
-/** Komplett bibliotek – 300 kuraterte prompter (180 bilde + 120 video). */
+/** Komplett bibliotek – kuraterte prompter for bilde og video. */
 export const PROMPT_LIBRARY: PromptCatalogItem[] = [
   ...IMAGE_PROMPTS,
   ...VIDEO_PROMPTS,

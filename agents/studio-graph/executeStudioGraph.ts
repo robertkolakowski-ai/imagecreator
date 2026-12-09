@@ -218,6 +218,8 @@ export function executeStudioGraph(
     cleanPrompt
   );
 
+  // Interior cues are neutral and never prescribe a style, room contents or time of day.
+  const isInterior = req.genre === 'architecture' && /(?:interiør|interior|stue|living room|kjøkken|kitchen|soverom|bedroom|baderom|bathroom|hjemmekontor|home office|(?<![\p{L}])bad(?![\p{L}]))/iu.test(`${priorityNote} ${cleanPrompt}`);
   const positiveParts: string[] = [directedCore];
 
   if (isImageEditMode) {
@@ -240,9 +242,11 @@ export function executeStudioGraph(
     if (lightingSpec.id !== 'auto') {
       positiveParts.push(lightingSpec.promptFragment);
     }
-    positiveParts.push('seamless photorealistic studio portrait edit, natural lighting match');
+    positiveParts.push(isInterior ? 'photorealistic interior edit, natural lighting match' : 'seamless photorealistic studio portrait edit, natural lighting match');
   } else if (req.magicPrompt) {
-    positiveParts.push(...genreSpec.positiveTokens.slice(0, 2));
+    positiveParts.push(...(isInterior
+      ? ['interior editorial photography', 'plausible room geometry, straight verticals, coherent lighting and realistic material texture, furniture at believable scale']
+      : genreSpec.positiveTokens.slice(0, 2)));
     if (mentionsLinkedIn) {
       positiveParts.push(
         'authentic professional executive headshot, natural skin pores, approachable confident expression, flattering soft key light'
@@ -271,7 +275,7 @@ export function executeStudioGraph(
   const negativeList = [
     ...(req.negativePrompt ? [req.negativePrompt.trim()] : []),
     ...resolvedIntent.extractedNegativesEn,
-    ...genreSpec.negativeTokens,
+    ...(isInterior ? ['warped perspective', 'crooked walls', 'fisheye distortion'] : genreSpec.negativeTokens),
     'blurry, low quality, jpeg artifacts, watermark, signature, cropped',
   ];
   const compiledNegativePrompt = Array.from(new Set(negativeList.filter(Boolean))).join(', ');
