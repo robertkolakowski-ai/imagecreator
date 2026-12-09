@@ -124,6 +124,10 @@ export const PROMPT_PREVIEW_IDS = [
   'img-nature-coast-010', 'img-nature-coast-011', 'img-nature-coast-012',
   'img-nature-wildlife-013', 'img-nature-wildlife-014',
   'img-nature-wildlife-015', 'img-nature-sky-016', 'img-nature-sky-017',
+  'img-nature-sky-018', 'img-nature-detail-019', 'img-nature-detail-020',
+  'img-illus-watercolor-001', 'img-illus-watercolor-002',
+  'img-illus-watercolor-003', 'img-illus-oil-004', 'img-illus-oil-005',
+  'img-illus-3d-006', 'img-illus-3d-007',
 ] as const;
 const previewIds = new Set<string>(PROMPT_PREVIEW_IDS);
 
