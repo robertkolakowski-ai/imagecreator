@@ -1,5 +1,6 @@
 import { executeVisionPhotoCritic, VisionCriticInput } from '../studioTools';
-import { NodeReq, NodeRes, readJsonBody, rejectIfRateLimited, sendJson } from './httpUtil';
+import { NodeReq, NodeRes, readJsonBody, rejectIfInvalid, rejectIfRateLimited, sendJson } from './httpUtil';
+import { validateCriticBody } from '../validation';
 
 export default async function handler(req: NodeReq, res: NodeRes) {
   if (req.method !== 'POST') {
@@ -8,6 +9,7 @@ export default async function handler(req: NodeReq, res: NodeRes) {
   }
 
   if (await rejectIfRateLimited(req, res)) return;
+  if (rejectIfInvalid(req, res, validateCriticBody)) return;
 
   try {
     const body = await readJsonBody<VisionCriticInput>(req);

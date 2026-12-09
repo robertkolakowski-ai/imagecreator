@@ -1,7 +1,8 @@
 import { executeStudioGraph } from '../../agents/studio-graph/executeStudioGraph';
 import { StudioGenerationRequest } from '../../agents/types';
 import { interpretStudioInstructionServer } from '../intentInterpreter';
-import { NodeReq, NodeRes, readJsonBody, rejectIfRateLimited, sendJson } from './httpUtil';
+import { NodeReq, NodeRes, readJsonBody, rejectIfInvalid, rejectIfRateLimited, sendJson } from './httpUtil';
+import { validatePlanBody } from '../validation';
 
 type PlanRequestPayload = StudioGenerationRequest & {
   accessPin?: string;
@@ -20,6 +21,7 @@ export default async function handler(req: NodeReq, res: NodeRes) {
   }
 
   if (await rejectIfRateLimited(req, res)) return;
+  if (rejectIfInvalid(req, res, validatePlanBody)) return;
 
   try {
     const payload = await readJsonBody<PlanRequestPayload>(req);

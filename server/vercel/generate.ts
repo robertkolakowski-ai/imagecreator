@@ -2,7 +2,8 @@ import {
   executeServerImageSynthesis,
   ServerGenerateInput,
 } from '../providers';
-import { NodeReq, NodeRes, readJsonBody, rejectIfRateLimited, sendJson } from './httpUtil';
+import { NodeReq, NodeRes, readJsonBody, rejectIfInvalid, rejectIfRateLimited, sendJson } from './httpUtil';
+import { validateGenerateBody } from '../validation';
 
 export default async function handler(req: NodeReq, res: NodeRes) {
   if (req.method !== 'POST') {
@@ -11,6 +12,7 @@ export default async function handler(req: NodeReq, res: NodeRes) {
   }
 
   if (await rejectIfRateLimited(req, res)) return;
+  if (rejectIfInvalid(req, res, validateGenerateBody)) return;
 
   try {
     const body = await readJsonBody<ServerGenerateInput>(req);

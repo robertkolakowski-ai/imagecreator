@@ -1,4 +1,10 @@
 import { resolveServerKey } from './auth';
+import {
+  addSpendNok,
+  BUDGET_EXHAUSTED_MESSAGE,
+  COST_ESTIMATE_NOK,
+  isBudgetExhausted,
+} from './budget';
 import { translateNorwegianSubjectServer } from './translate';
 
 export interface RemoveBgInput {
@@ -52,6 +58,7 @@ export interface VisionCriticOutput {
   strengthsNo?: string[];
   improvementsNo?: string[];
   suggestedKontextPromptNo?: string;
+  errorMessage?: string;
 }
 
 async function fetchWithTimeout(
@@ -94,8 +101,15 @@ async function urlToDataUrl(url: string, mimeFallback = 'image/png'): Promise<st
 export async function executeBackgroundRemoval(
   input: RemoveBgInput
 ): Promise<RemoveBgOutput> {
-  const falKey = input.falKey?.trim() || resolveServerKey('fal', input.accessPin) || '';
+  let falKey = input.falKey?.trim() || resolveServerKey('fal', input.accessPin) || '';
   const hfToken = input.hfToken?.trim() || resolveServerKey('hf', input.accessPin) || '';
+  const falIsServerKey = Boolean(falKey) && !input.falKey?.trim();
+  let budgetBlocked = false;
+  if (falIsServerKey && (await isBudgetExhausted())) {
+    // Dagsbudsjettet for serverens betalte nøkler er brukt opp: hopp over fal.ai, bruk gratis motor.
+    falKey = '';
+    budgetBlocked = true;
+  }
 
   // 1. Hvis FAL_KEY er tilgjengelig (~2 øre, ekstremt presis rundt hårstrå!)
   if (falKey) {
@@ -124,6 +138,7 @@ export async function executeBackgroundRemoval(
           const pngDataUrl = data.image.url.startsWith('data:')
             ? data.image.url
             : await urlToDataUrl(data.image.url, 'image/png');
+          if (falIsServerKey) await addSpendNok(COST_ESTIMATE_NOK.removeBg);
           return {
             ok: true,
             transparentPngDataUrl: pngDataUrl,
@@ -209,7 +224,9 @@ export async function executeBackgroundRemoval(
   return {
     ok: false,
     allowBrowserFallback: true,
-    errorMessage: 'Ruter bakgrunnsfjerning direkte via nettleser...',
+    errorMessage: budgetBlocked
+      ? `${BUDGET_EXHAUSTED_MESSAGE} Ruter bakgrunnsfjerning via gratis motor i nettleseren...`
+      : 'Ruter bakgrunnsfjerning direkte via nettleser...',
   };
 }
 
@@ -232,6 +249,21 @@ export async function executeImageToVideo(
   }
 
   const falKey = input.falKey?.trim() || resolveServerKey('fal', input.accessPin) || '';
+  const falIsServerKey = Boolean(falKey) && !input.falKey?.trim();
+
+  if (
+    falKey &&
+    falIsServerKey &&
+    (input.engine === 'kling_fal' || input.engine === 'ltx_fal') &&
+    (await isBudgetExhausted())
+  ) {
+    return {
+      ok: false,
+      allowBrowserFallback: true,
+      translatedMotionPrompt,
+      errorMessage: BUDGET_EXHAUSTED_MESSAGE,
+    };
+  }
 
   if (falKey && (input.engine === 'kling_fal' || input.engine === 'ltx_fal')) {
     try {
@@ -256,6 +288,7 @@ export async function executeImageToVideo(
         if (klingRes.ok) {
           const kd = (await klingRes.json()) as { video?: { url?: string } };
           if (kd?.video?.url) {
+            if (falIsServerKey) await addSpendNok(COST_ESTIMATE_NOK.videoKling);
             return {
               ok: true,
               videoUrl: kd.video.url,
@@ -288,6 +321,7 @@ export async function executeImageToVideo(
       if (ltxRes.ok) {
         const ld = (await ltxRes.json()) as { video?: { url?: string } };
         if (ld?.video?.url) {
+          if (falIsServerKey) await addSpendNok(COST_ESTIMATE_NOK.videoLtx);
           return {
             ok: true,
             videoUrl: ld.video.url,
@@ -320,10 +354,18 @@ export async function executeImageToVideo(
 export async function executeVisionPhotoCritic(
   input: VisionCriticInput
 ): Promise<VisionCriticOutput> {
-  const geminiKey =
+  let geminiKey =
     input.geminiKey?.trim() || resolveServerKey('gemini', input.accessPin) || '';
-  const openaiKey =
+  let openaiKey =
     input.openaiKey?.trim() || resolveServerKey('openai', input.accessPin) || '';
+  const geminiIsServerKey = Boolean(geminiKey) && !input.geminiKey?.trim();
+  const openaiIsServerKey = Boolean(openaiKey) && !input.openaiKey?.trim();
+  let budgetBlocked = false;
+  if ((geminiIsServerKey || openaiIsServerKey) && (await isBudgetExhausted())) {
+    if (geminiIsServerKey) geminiKey = '';
+    if (openaiIsServerKey) openaiKey = '';
+    budgetBlocked = true;
+  }
 
   const systemPrompt = `Du er en prisvinnende norsk fotograf og AI-bilderegissør. Vurder dette bildet opp mot brukerens intensjon: "${input.originalPrompt}" (Sjanger: ${input.genre}).
 Svar KUN med gyldig JSON på denne formen:
@@ -364,6 +406,7 @@ Svar KUN med gyldig JSON på denne formen:
         };
         const rawTxt = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
         const parsed = JSON.parse(rawTxt) as VisionCriticOutput;
+        if (geminiIsServerKey) await addSpendNok(COST_ESTIMATE_NOK.critic);
         return { ...parsed, ok: true, usedVisionLlm: true };
       }
     } catch {
@@ -403,6 +446,7 @@ Svar KUN med gyldig JSON på denne formen:
         };
         const rawTxt = data?.choices?.[0]?.message?.content || '';
         const parsed = JSON.parse(rawTxt) as VisionCriticOutput;
+        if (openaiIsServerKey) await addSpendNok(COST_ESTIMATE_NOK.critic);
         return { ...parsed, ok: true, usedVisionLlm: true };
       }
     } catch {
@@ -410,5 +454,7 @@ Svar KUN med gyldig JSON på denne formen:
     }
   }
 
-  return { ok: false, usedVisionLlm: false };
+  return budgetBlocked
+    ? { ok: false, usedVisionLlm: false, errorMessage: BUDGET_EXHAUSTED_MESSAGE }
+    : { ok: false, usedVisionLlm: false };
 }

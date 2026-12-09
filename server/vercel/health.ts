@@ -6,14 +6,15 @@ import {
   isRequestPinAuthorized,
   isServerPinConfigured,
 } from '../auth';
-import { checkPinAttemptOnly, getClientIp } from '../rateLimit';
+import { getServerBudgetStatus } from '../budget';
+import { checkPinAttemptOnlyAsync, getClientIp } from '../rateLimit';
 import { NodeReq, NodeRes, sendJson } from './httpUtil';
 
 export default async function handler(req: NodeReq, res: NodeRes) {
   const rawPin =
     req.headers?.['x-studio-pin'] || req.headers?.['x-studio-access-code'];
   const pinStr = Array.isArray(rawPin) ? rawPin[0] : rawPin;
-  const limited = checkPinAttemptOnly(
+  const limited = await checkPinAttemptOnlyAsync(
     getClientIp(req.headers, req.socket?.remoteAddress),
     pinStr
   );
@@ -37,6 +38,8 @@ export default async function handler(req: NodeReq, res: NodeRes) {
     pinValid: authorized,
     serverKeysConfigured: getPublicServerKeyConfig(pinStr),
     serverKeysVisible: areServerKeysVisible(pinStr),
+    // Dagsbudsjett for serverens betalte nøkler (limitNok 0 = avskrudd). Kun for PIN-godkjente klienter.
+    ...(authorized ? { serverBudget: await getServerBudgetStatus() } : {}),
     timestamp: new Date().toISOString(),
   });
 }

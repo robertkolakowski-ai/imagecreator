@@ -597,6 +597,110 @@ function areServerKeysVisible(providedPin) {
   return isRequestPinAuthorized(providedPin) || !isServerPinConfigured();
 }
 
+// server/kvStore.ts
+var UPSTASH_TIMEOUT_MS = 800;
+function getUpstashConfig() {
+  const url = process.env.UPSTASH_REDIS_REST_URL?.trim().replace(/\/+$/, "");
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+  if (!url || !token) return null;
+  return { url, token };
+}
+function upstashConfigured() {
+  return getUpstashConfig() !== null;
+}
+var warned = false;
+function warnUpstashOnce(err) {
+  if (warned) return;
+  warned = true;
+  const msg = err instanceof Error ? err.message : String(err);
+  console.warn(
+    `[kvStore] Upstash utilgjengelig (${msg}). Faller tilbake til minnebasert lagring (best effort).`
+  );
+}
+async function upstashPipeline(commands, timeoutMs = UPSTASH_TIMEOUT_MS) {
+  const cfg = getUpstashConfig();
+  if (!cfg) throw new Error("Upstash er ikke konfigurert");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${cfg.url}/pipeline`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${cfg.token}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(commands),
+      signal: controller.signal
+    });
+    if (!res.ok) throw new Error(`Upstash HTTP ${res.status}`);
+    const data = await res.json();
+    if (!Array.isArray(data) || data.length !== commands.length) {
+      throw new Error("Uventet svar fra Upstash");
+    }
+    for (const item of data) {
+      if (item && typeof item.error === "string") throw new Error(`Upstash: ${item.error}`);
+    }
+    return data.map((item) => item?.result);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function upstashIncrWindow(key, windowMs) {
+  const [count, , pttl] = await upstashPipeline([
+    ["INCR", key],
+    ["PEXPIRE", key, windowMs, "NX"],
+    ["PTTL", key]
+  ]);
+  let ttlMs = Number(pttl);
+  if (!Number.isFinite(ttlMs) || ttlMs < 0) {
+    await upstashPipeline([["PEXPIRE", key, windowMs]]);
+    ttlMs = windowMs;
+  }
+  return { count: Number(count), ttlMs };
+}
+async function upstashPeekWindow(key) {
+  const [value, pttl] = await upstashPipeline([["GET", key], ["PTTL", key]]);
+  const ttl = Number(pttl);
+  return { count: Number(value) || 0, ttlMs: Number.isFinite(ttl) && ttl > 0 ? ttl : 0 };
+}
+
+// server/budget.ts
+var DEFAULT_DAILY_BUDGET_NOK = 50;
+function getBudgetLimitNok() {
+  const raw = process.env.SERVER_DAILY_BUDGET_NOK?.trim().toLowerCase();
+  if (raw === void 0 || raw === "") return DEFAULT_DAILY_BUDGET_NOK;
+  if (raw === "off" || raw === "false" || raw === "av") return 0;
+  const n = Number(raw.replace(",", "."));
+  if (!Number.isFinite(n)) return DEFAULT_DAILY_BUDGET_NOK;
+  return n > 0 ? n : 0;
+}
+function utcDayKey(now = Date.now()) {
+  return new Date(now).toISOString().slice(0, 10);
+}
+var memorySpentOre = /* @__PURE__ */ new Map();
+function memoryGet(day) {
+  for (const k of memorySpentOre.keys()) if (k !== day) memorySpentOre.delete(k);
+  return memorySpentOre.get(day) || 0;
+}
+var redisKey = (day) => `imagecreator:budget:${day}`;
+var KEY_TTL_MS = 48 * 3600 * 1e3;
+async function getSpentNok(now = Date.now()) {
+  const day = utcDayKey(now);
+  if (upstashConfigured()) {
+    try {
+      const [value] = await upstashPipeline([["GET", redisKey(day)]]);
+      return (Number(value) || 0) / 100;
+    } catch (err) {
+      warnUpstashOnce(err);
+    }
+  }
+  return memoryGet(day) / 100;
+}
+async function getServerBudgetStatus(now = Date.now()) {
+  const spentNok = Number((await getSpentNok(now)).toFixed(2));
+  return { limitNok: getBudgetLimitNok(), spentNok };
+}
+
 // server/rateLimit.ts
 function createWindowLimiter(opts) {
   const { max, windowMs } = opts;
@@ -647,14 +751,12 @@ function envInt(name, fallback) {
   const n = Number(process.env[name]);
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
 }
-var postLimiter = createWindowLimiter({
-  max: envInt("RATE_LIMIT_POST_PER_MIN", 30),
-  windowMs: 6e4
-});
-var pinFailLimiter = createWindowLimiter({
-  max: envInt("RATE_LIMIT_PIN_FAILS", 8),
-  windowMs: 10 * 6e4
-});
+var POST_MAX = envInt("RATE_LIMIT_POST_PER_MIN", 30);
+var POST_WINDOW_MS = 6e4;
+var PIN_MAX = envInt("RATE_LIMIT_PIN_FAILS", 8);
+var PIN_WINDOW_MS = 10 * 6e4;
+var postLimiter = createWindowLimiter({ max: POST_MAX, windowMs: POST_WINDOW_MS });
+var pinFailLimiter = createWindowLimiter({ max: PIN_MAX, windowMs: PIN_WINDOW_MS });
 function getClientIp(headers, socketAddress) {
   const xff = headers?.["x-forwarded-for"];
   const raw = Array.isArray(xff) ? xff[0] : xff;
@@ -669,6 +771,30 @@ function checkPinAttemptOnly(ip, pin) {
     pinFailLimiter.hit(ip);
   }
   return { ok: true };
+}
+function retryAfter(ttlMs, fallbackMs) {
+  return Math.max(1, Math.ceil((ttlMs > 0 ? ttlMs : fallbackMs) / 1e3));
+}
+function pinIsWrong(pin) {
+  return Boolean(pin && pin.trim() && isServerPinConfigured() && !pinMatches(pin));
+}
+async function checkPinAttemptOnlyAsync(ip, pin) {
+  if (!upstashConfigured()) return checkPinAttemptOnly(ip, pin);
+  try {
+    const pinState = await upstashPeekWindow(`imagecreator:rl:pin:${ip}`);
+    if (pinState.count >= PIN_MAX) {
+      return {
+        ok: false,
+        retryAfterSec: retryAfter(pinState.ttlMs, PIN_WINDOW_MS),
+        errorMessage: PIN_LIMIT_MESSAGE
+      };
+    }
+    if (pinIsWrong(pin)) await upstashIncrWindow(`imagecreator:rl:pin:${ip}`, PIN_WINDOW_MS);
+    return { ok: true };
+  } catch (err) {
+    warnUpstashOnce(err);
+    return checkPinAttemptOnly(ip, pin);
+  }
 }
 
 // server/vercel/httpUtil.ts
@@ -685,7 +811,7 @@ function sendJson(res, statusCode, payload) {
 async function handler(req, res) {
   const rawPin = req.headers?.["x-studio-pin"] || req.headers?.["x-studio-access-code"];
   const pinStr = Array.isArray(rawPin) ? rawPin[0] : rawPin;
-  const limited = checkPinAttemptOnly(
+  const limited = await checkPinAttemptOnlyAsync(
     getClientIp(req.headers, req.socket?.remoteAddress),
     pinStr
   );
@@ -708,6 +834,8 @@ async function handler(req, res) {
     pinValid: authorized,
     serverKeysConfigured: getPublicServerKeyConfig(pinStr),
     serverKeysVisible: areServerKeysVisible(pinStr),
+    // Dagsbudsjett for serverens betalte nøkler (limitNok 0 = avskrudd). Kun for PIN-godkjente klienter.
+    ...authorized ? { serverBudget: await getServerBudgetStatus() } : {},
     timestamp: (/* @__PURE__ */ new Date()).toISOString()
   });
 }

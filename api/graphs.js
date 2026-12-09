@@ -1890,14 +1890,12 @@ function envInt(name, fallback) {
   const n = Number(process.env[name]);
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
 }
-var postLimiter = createWindowLimiter({
-  max: envInt("RATE_LIMIT_POST_PER_MIN", 30),
-  windowMs: 6e4
-});
-var pinFailLimiter = createWindowLimiter({
-  max: envInt("RATE_LIMIT_PIN_FAILS", 8),
-  windowMs: 10 * 6e4
-});
+var POST_MAX = envInt("RATE_LIMIT_POST_PER_MIN", 30);
+var POST_WINDOW_MS = 6e4;
+var PIN_MAX = envInt("RATE_LIMIT_PIN_FAILS", 8);
+var PIN_WINDOW_MS = 10 * 6e4;
+var postLimiter = createWindowLimiter({ max: POST_MAX, windowMs: POST_WINDOW_MS });
+var pinFailLimiter = createWindowLimiter({ max: PIN_MAX, windowMs: PIN_WINDOW_MS });
 
 // server/vercel/httpUtil.ts
 var MAX_BODY_BYTES = 8 * 1024 * 1024;

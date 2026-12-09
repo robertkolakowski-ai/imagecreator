@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'http';
-import { checkPostRequest, getClientIp } from '../rateLimit';
+import { checkPostRequestAsync, getClientIp } from '../rateLimit';
+import type { ValidationResult } from '../validation';
 
 export type NodeReq = IncomingMessage & {
   body?: unknown;
@@ -50,7 +51,7 @@ export function sendJson(res: NodeRes, statusCode: number, payload: unknown): vo
 }
 
 /**
- * Rate limiting for POST-handlere (best effort på serverless: tilstanden er per varm instans).
+ * Rate limiting for POST-handlere (Upstash hvis konfigurert, ellers best effort per varm instans).
  * Leser og cacher body (req.body) slik at readJsonBody() senere gir samme data.
  * Returnerer true hvis forespørselen er blokkert og svar (429/400) allerede er sendt.
  */
@@ -70,11 +71,27 @@ export async function rejectIfRateLimited(req: NodeReq, res: NodeRes): Promise<b
   const pin =
     (typeof body.accessPin === 'string' && body.accessPin) ||
     (Array.isArray(hdr) ? hdr[0] : hdr);
-  const verdict = checkPostRequest(getClientIp(req.headers, req.socket?.remoteAddress), pin);
+  const verdict = await checkPostRequestAsync(getClientIp(req.headers, req.socket?.remoteAddress), pin);
   if (verdict.ok === false) {
     res.setHeader('Retry-After', String(verdict.retryAfterSec));
     sendJson(res, 429, { ok: false, errorMessage: verdict.errorMessage });
     return true;
   }
   return false;
+}
+
+/**
+ * Validerer den (allerede cachede) JSON-kroppen mot rutens validator.
+ * Returnerer true hvis forespørselen er avvist og 400 `{ ok:false, errorMessage }` allerede er sendt.
+ * Kalles etter rejectIfRateLimited(), som har lagt kroppen i req.body.
+ */
+export function rejectIfInvalid(
+  req: NodeReq,
+  res: NodeRes,
+  validate: (body: unknown) => ValidationResult
+): boolean {
+  const errorMessage = validate(req.body ?? {});
+  if (!errorMessage) return false;
+  sendJson(res, 400, { ok: false, errorMessage });
+  return true;
 }

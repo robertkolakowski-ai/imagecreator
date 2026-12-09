@@ -20,6 +20,12 @@ Prosjektet er ferdig konfigurert med `vercel.json` og Serverless Functions i `ap
 
 ---
 
+**Sikkerhet og kostnadstak:**
+- **Dagsbudsjett:** `SERVER_DAILY_BUDGET_NOK` (standard 50, `0`/`off` skrur av) setter et tak per UTC-dag for estimert forbruk på serverens betalte nøkler. Når taket er nådd, avvises betalte kall med serverens nøkler med en norsk feilmelding, mens gratis motorer og brukerens egne nøkler fortsetter å virke. `/api/health` viser `serverBudget: { limitNok, spentNok }` kun til PIN-godkjente klienter.
+- **Varig rate limiting:** Sett `UPSTASH_REDIS_REST_URL` og `UPSTASH_REDIS_REST_TOKEN` (Upstash Redis) for at rate limiting og dagsbudsjett skal holde på tvers av serverless-instanser. Uten dem, eller ved Upstash-feil, brukes minnet (best effort).
+- **Sikkerhetshoder:** Alle svar har CSP, `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy` (og HSTS i produksjon). Policyen ligger i `server/securityHeaders.ts` og speiles i `vercel.json`; legger du til nye eksterne verter i frontend må `connect-src`/`img-src` oppdateres begge steder.
+- **Inputvalidering:** Alle POST-ruter valideres i `server/validation.ts` (lengder, enum-verdier, dimensjoner, kun `data:image/...`-bilder) og gir `400 { ok:false, errorMessage }` ved ugyldig input.
+
 ## 2. Kjør på egen server / VPS (Docker eller Node.js)
 
 ### Alternativ A: Med Docker Compose (1 kommando)

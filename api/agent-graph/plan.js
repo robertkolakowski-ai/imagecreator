@@ -1306,6 +1306,140 @@ function resolveServerKey(name, providedPin) {
   return isRequestPinAuthorized(providedPin) ? value : "";
 }
 
+// server/kvStore.ts
+var UPSTASH_TIMEOUT_MS = 800;
+function getUpstashConfig() {
+  const url = process.env.UPSTASH_REDIS_REST_URL?.trim().replace(/\/+$/, "");
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+  if (!url || !token) return null;
+  return { url, token };
+}
+function upstashConfigured() {
+  return getUpstashConfig() !== null;
+}
+var warned = false;
+function warnUpstashOnce(err) {
+  if (warned) return;
+  warned = true;
+  const msg = err instanceof Error ? err.message : String(err);
+  console.warn(
+    `[kvStore] Upstash utilgjengelig (${msg}). Faller tilbake til minnebasert lagring (best effort).`
+  );
+}
+async function upstashPipeline(commands, timeoutMs = UPSTASH_TIMEOUT_MS) {
+  const cfg = getUpstashConfig();
+  if (!cfg) throw new Error("Upstash er ikke konfigurert");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${cfg.url}/pipeline`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${cfg.token}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(commands),
+      signal: controller.signal
+    });
+    if (!res.ok) throw new Error(`Upstash HTTP ${res.status}`);
+    const data = await res.json();
+    if (!Array.isArray(data) || data.length !== commands.length) {
+      throw new Error("Uventet svar fra Upstash");
+    }
+    for (const item of data) {
+      if (item && typeof item.error === "string") throw new Error(`Upstash: ${item.error}`);
+    }
+    return data.map((item) => item?.result);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function upstashIncrWindow(key, windowMs) {
+  const [count, , pttl] = await upstashPipeline([
+    ["INCR", key],
+    ["PEXPIRE", key, windowMs, "NX"],
+    ["PTTL", key]
+  ]);
+  let ttlMs = Number(pttl);
+  if (!Number.isFinite(ttlMs) || ttlMs < 0) {
+    await upstashPipeline([["PEXPIRE", key, windowMs]]);
+    ttlMs = windowMs;
+  }
+  return { count: Number(count), ttlMs };
+}
+async function upstashPeekWindow(key) {
+  const [value, pttl] = await upstashPipeline([["GET", key], ["PTTL", key]]);
+  const ttl = Number(pttl);
+  return { count: Number(value) || 0, ttlMs: Number.isFinite(ttl) && ttl > 0 ? ttl : 0 };
+}
+
+// server/budget.ts
+var DEFAULT_DAILY_BUDGET_NOK = 50;
+var COST_ESTIMATE_NOK = {
+  /** fal.ai BiRefNet (~2 øre). */
+  removeBg: 0.02,
+  /** fal.ai LTX-Video (~1,60 kr / 5 sek, jf. VideoStudioView). */
+  videoLtx: 1.6,
+  /** fal.ai Kling 2.6 Pro (~3,80 kr / 5 sek, jf. VideoStudioView). */
+  videoKling: 3.8,
+  /** Vision-kritiker (Gemini Flash / gpt-4o-mini): svært billig, men konservativt estimat. */
+  critic: 0.05,
+  /** Brukes når et betalt bildekall har nivå med kostnad 0 (f.eks. gratisnivå + eksplisitt leverandør). */
+  imageFallback: 0.42
+};
+function getBudgetLimitNok() {
+  const raw = process.env.SERVER_DAILY_BUDGET_NOK?.trim().toLowerCase();
+  if (raw === void 0 || raw === "") return DEFAULT_DAILY_BUDGET_NOK;
+  if (raw === "off" || raw === "false" || raw === "av") return 0;
+  const n = Number(raw.replace(",", "."));
+  if (!Number.isFinite(n)) return DEFAULT_DAILY_BUDGET_NOK;
+  return n > 0 ? n : 0;
+}
+function utcDayKey(now = Date.now()) {
+  return new Date(now).toISOString().slice(0, 10);
+}
+var memorySpentOre = /* @__PURE__ */ new Map();
+function memoryGet(day) {
+  for (const k of memorySpentOre.keys()) if (k !== day) memorySpentOre.delete(k);
+  return memorySpentOre.get(day) || 0;
+}
+var redisKey = (day) => `imagecreator:budget:${day}`;
+var KEY_TTL_MS = 48 * 3600 * 1e3;
+async function getSpentNok(now = Date.now()) {
+  const day = utcDayKey(now);
+  if (upstashConfigured()) {
+    try {
+      const [value] = await upstashPipeline([["GET", redisKey(day)]]);
+      return (Number(value) || 0) / 100;
+    } catch (err) {
+      warnUpstashOnce(err);
+    }
+  }
+  return memoryGet(day) / 100;
+}
+async function addSpendNok(nok, now = Date.now()) {
+  if (!(nok > 0) || getBudgetLimitNok() === 0) return;
+  const ore = Math.ceil(nok * 100);
+  const day = utcDayKey(now);
+  if (upstashConfigured()) {
+    try {
+      await upstashPipeline([
+        ["INCRBY", redisKey(day), ore],
+        ["PEXPIRE", redisKey(day), KEY_TTL_MS]
+      ]);
+      return;
+    } catch (err) {
+      warnUpstashOnce(err);
+    }
+  }
+  memorySpentOre.set(day, memoryGet(day) + ore);
+}
+async function isBudgetExhausted(now = Date.now()) {
+  const limit = getBudgetLimitNok();
+  if (limit === 0) return false;
+  return await getSpentNok(now) >= limit;
+}
+
 // server/translate.ts
 function stripNorwegianCommandPrefix(input) {
   return input.trim().replace(
@@ -1465,9 +1599,17 @@ async function interpretStudioInstructionServer(input) {
   const rawPrompt = input.rawPrompt.trim();
   const priorityNote = (input.userPriorityInstruction || "").trim();
   const baseline = parseSemanticStudioIntent(rawPrompt, priorityNote);
-  const geminiKey = input.apiKeys?.geminiKey?.trim() || resolveServerKey("gemini", input.accessPin) || "";
-  const openaiKey = input.apiKeys?.openaiKey?.trim() || resolveServerKey("openai", input.accessPin) || "";
-  const togetherKey = input.apiKeys?.togetherKey?.trim() || resolveServerKey("together", input.accessPin) || "";
+  let geminiKey = input.apiKeys?.geminiKey?.trim() || resolveServerKey("gemini", input.accessPin) || "";
+  let openaiKey = input.apiKeys?.openaiKey?.trim() || resolveServerKey("openai", input.accessPin) || "";
+  let togetherKey = input.apiKeys?.togetherKey?.trim() || resolveServerKey("together", input.accessPin) || "";
+  const geminiIsServer = Boolean(geminiKey) && !input.apiKeys?.geminiKey?.trim();
+  const openaiIsServer = Boolean(openaiKey) && !input.apiKeys?.openaiKey?.trim();
+  const togetherIsServer = Boolean(togetherKey) && !input.apiKeys?.togetherKey?.trim();
+  if ((geminiIsServer || openaiIsServer || togetherIsServer) && await isBudgetExhausted()) {
+    if (geminiIsServer) geminiKey = "";
+    if (openaiIsServer) openaiKey = "";
+    if (togetherIsServer) togetherKey = "";
+  }
   const hfToken = input.apiKeys?.hfToken?.trim() || resolveServerKey("hf", input.accessPin) || "";
   const userPayloadText = [
     `Mode: ${input.isImageEdit ? "IMAGE_EDIT (preserve subject identity unless told otherwise)" : `NEW_IMAGE (${input.genre})`}`,
@@ -1495,6 +1637,7 @@ async function interpretStudioInstructionServer(input) {
       const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
       const parsed = extractFirstJsonObject(txt);
       if (parsed) {
+        if (geminiIsServer) await addSpendNok(COST_ESTIMATE_NOK.critic);
         return mergeLlmWithBaseline(parsed, baseline, "Gemini 2.0 Flash NLU");
       }
     } catch {
@@ -1519,6 +1662,7 @@ async function interpretStudioInstructionServer(input) {
       const txt = data?.choices?.[0]?.message?.content || "";
       const parsed = extractFirstJsonObject(txt);
       if (parsed) {
+        if (openaiIsServer) await addSpendNok(COST_ESTIMATE_NOK.critic);
         return mergeLlmWithBaseline(parsed, baseline, "OpenAI GPT-4o-mini NLU");
       }
     } catch {
@@ -1542,6 +1686,7 @@ async function interpretStudioInstructionServer(input) {
       const txt = data?.choices?.[0]?.message?.content || "";
       const parsed = extractFirstJsonObject(txt);
       if (parsed) {
+        if (togetherIsServer) await addSpendNok(COST_ESTIMATE_NOK.critic);
         return mergeLlmWithBaseline(parsed, baseline, "Llama 3.3 70B NLU");
       }
     } catch {
@@ -1654,14 +1799,12 @@ function envInt(name, fallback) {
   const n = Number(process.env[name]);
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
 }
-var postLimiter = createWindowLimiter({
-  max: envInt("RATE_LIMIT_POST_PER_MIN", 30),
-  windowMs: 6e4
-});
-var pinFailLimiter = createWindowLimiter({
-  max: envInt("RATE_LIMIT_PIN_FAILS", 8),
-  windowMs: 10 * 6e4
-});
+var POST_MAX = envInt("RATE_LIMIT_POST_PER_MIN", 30);
+var POST_WINDOW_MS = 6e4;
+var PIN_MAX = envInt("RATE_LIMIT_PIN_FAILS", 8);
+var PIN_WINDOW_MS = 10 * 6e4;
+var postLimiter = createWindowLimiter({ max: POST_MAX, windowMs: POST_WINDOW_MS });
+var pinFailLimiter = createWindowLimiter({ max: PIN_MAX, windowMs: PIN_WINDOW_MS });
 function getClientIp(headers, socketAddress) {
   const xff = headers?.["x-forwarded-for"];
   const raw = Array.isArray(xff) ? xff[0] : xff;
@@ -1681,6 +1824,38 @@ function checkPostRequest(ip, pin) {
     pinFailLimiter.hit(ip);
   }
   return { ok: true };
+}
+function retryAfter(ttlMs, fallbackMs) {
+  return Math.max(1, Math.ceil((ttlMs > 0 ? ttlMs : fallbackMs) / 1e3));
+}
+function pinIsWrong(pin) {
+  return Boolean(pin && pin.trim() && isServerPinConfigured() && !pinMatches(pin));
+}
+async function checkPostRequestAsync(ip, pin) {
+  if (!upstashConfigured()) return checkPostRequest(ip, pin);
+  try {
+    const pinState = await upstashPeekWindow(`imagecreator:rl:pin:${ip}`);
+    if (pinState.count >= PIN_MAX) {
+      return {
+        ok: false,
+        retryAfterSec: retryAfter(pinState.ttlMs, PIN_WINDOW_MS),
+        errorMessage: PIN_LIMIT_MESSAGE
+      };
+    }
+    const general = await upstashIncrWindow(`imagecreator:rl:post:${ip}`, POST_WINDOW_MS);
+    if (general.count > POST_MAX) {
+      return {
+        ok: false,
+        retryAfterSec: retryAfter(general.ttlMs, POST_WINDOW_MS),
+        errorMessage: RATE_LIMIT_MESSAGE
+      };
+    }
+    if (pinIsWrong(pin)) await upstashIncrWindow(`imagecreator:rl:pin:${ip}`, PIN_WINDOW_MS);
+    return { ok: true };
+  } catch (err) {
+    warnUpstashOnce(err);
+    return checkPostRequest(ip, pin);
+  }
 }
 
 // server/vercel/httpUtil.ts
@@ -1730,13 +1905,137 @@ async function rejectIfRateLimited(req, res) {
   }
   const hdr = req.headers?.["x-studio-pin"] || req.headers?.["x-studio-access-code"];
   const pin = typeof body.accessPin === "string" && body.accessPin || (Array.isArray(hdr) ? hdr[0] : hdr);
-  const verdict = checkPostRequest(getClientIp(req.headers, req.socket?.remoteAddress), pin);
+  const verdict = await checkPostRequestAsync(getClientIp(req.headers, req.socket?.remoteAddress), pin);
   if (verdict.ok === false) {
     res.setHeader("Retry-After", String(verdict.retryAfterSec));
     sendJson(res, 429, { ok: false, errorMessage: verdict.errorMessage });
     return true;
   }
   return false;
+}
+function rejectIfInvalid(req, res, validate) {
+  const errorMessage = validate(req.body ?? {});
+  if (!errorMessage) return false;
+  sendJson(res, 400, { ok: false, errorMessage });
+  return true;
+}
+
+// server/validation.ts
+var MAX_PROMPT_CHARS = 4e3;
+var MAX_PIXELS = 4096 * 2048;
+var MAX_IMAGE_DATAURL_CHARS = 12e6;
+var MAX_PIN_CHARS = 200;
+var MAX_KEY_CHARS = 500;
+var MAX_SEED = Number.MAX_SAFE_INTEGER;
+var QUALITY_TIER_IDS = Object.keys(QUALITY_TIERS);
+var GENRE_IDS = Object.keys(GENRES);
+var ASPECT_RATIO_IDS = Object.keys(ASPECT_RATIOS);
+var LENS_IDS = Object.keys(LENSES);
+var LIGHTING_IDS = Object.keys(LIGHTING_PRESETS);
+var PROVIDER_IDS = ["builtin_free", "fal", "together", "openai", "gemini"];
+var SPECIALIST_MODEL_IDS = [
+  "auto",
+  "flux_photoreal",
+  "flux_kontext_edit",
+  "ideogram_text",
+  "recraft_vector",
+  "gpt_image",
+  "imagen3"
+];
+var ALLOWED_MODEL_IDS = [
+  .../* @__PURE__ */ new Set([
+    ...Object.values(QUALITY_TIERS).map((t) => t.modelId),
+    "fal-ai/flux/schnell",
+    "fal-ai/flux-pro/v1.1",
+    "fal-ai/flux-pro/v1.1-ultra",
+    "fal-ai/flux-pro/kontext",
+    "fal-ai/recraft-v3",
+    "fal-ai/ideogram/v3",
+    "black-forest-labs/FLUX.1-Kontext-Dev",
+    "gpt-image-1",
+    "imagen-3.0-generate-002"
+  ])
+];
+var IMAGE_DATA_URL_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=\s]+$/;
+function isPlainObject(v) {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+var absent = (v) => v === void 0 || v === null || v === "";
+function checkString(v, field, max) {
+  if (absent(v)) return null;
+  if (typeof v !== "string") return `Ugyldig verdi for \xAB${field}\xBB: m\xE5 v\xE6re tekst.`;
+  if (v.length > max) return `\xAB${field}\xBB er for lang (maks ${max} tegn).`;
+  return null;
+}
+function checkEnum(v, field, allowed) {
+  if (absent(v)) return null;
+  if (typeof v !== "string" || !allowed.includes(v)) return `Ugyldig verdi for \xAB${field}\xBB.`;
+  return null;
+}
+function checkNumber(v, field, min, max, integer = false) {
+  if (absent(v)) return null;
+  const n = typeof v === "string" && v.trim() !== "" ? Number(v) : v;
+  if (typeof n !== "number" || !Number.isFinite(n)) return `\xAB${field}\xBB m\xE5 v\xE6re et tall.`;
+  if (integer && !Number.isInteger(n)) return `\xAB${field}\xBB m\xE5 v\xE6re et heltall.`;
+  if (n < min || n > max) return `\xAB${field}\xBB m\xE5 v\xE6re mellom ${min} og ${max}.`;
+  return null;
+}
+function checkBool(v, field) {
+  if (absent(v) || typeof v === "boolean") return null;
+  return `\xAB${field}\xBB m\xE5 v\xE6re sant eller usant.`;
+}
+function checkImageDataUrl(v, field, required) {
+  if (absent(v)) return required ? `\xAB${field}\xBB mangler.` : null;
+  if (typeof v !== "string") return `\xAB${field}\xBB m\xE5 v\xE6re en bilde-dataURL.`;
+  if (v.length > MAX_IMAGE_DATAURL_CHARS) return `\xAB${field}\xBB er for stort (maks ca. 12 MB).`;
+  if (!IMAGE_DATA_URL_RE.test(v)) {
+    return `\xAB${field}\xBB m\xE5 v\xE6re en data:image/(png|jpeg|webp);base64-URL. Eksterne URL-er er ikke tillatt.`;
+  }
+  return null;
+}
+function firstError(...results) {
+  for (const r of results) if (r) return r;
+  return null;
+}
+function checkPin(body) {
+  return checkString(body.accessPin, "accessPin", MAX_PIN_CHARS);
+}
+function checkApiKeys(v) {
+  if (absent(v)) return null;
+  if (!isPlainObject(v)) return "\xABapiKeys\xBB m\xE5 v\xE6re et objekt.";
+  for (const [k, val] of Object.entries(v)) {
+    const err = checkString(val, `apiKeys.${k}`, MAX_KEY_CHARS);
+    if (err) return err;
+  }
+  return null;
+}
+function checkBodyObject(body) {
+  return isPlainObject(body) ? null : "Ugyldig foresp\xF8rsel: JSON-objekt forventet.";
+}
+function validatePlanBody(body) {
+  const objErr = checkBodyObject(body);
+  if (objErr) return objErr;
+  const b = body;
+  return firstError(
+    checkString(b.prompt, "prompt", MAX_PROMPT_CHARS),
+    checkString(b.userPriorityInstruction, "userPriorityInstruction", MAX_PROMPT_CHARS),
+    checkString(b.negativePrompt, "negativePrompt", MAX_PROMPT_CHARS),
+    checkEnum(b.genre, "genre", GENRE_IDS),
+    checkEnum(b.qualityTier, "qualityTier", QUALITY_TIER_IDS),
+    checkEnum(b.aspectRatio, "aspectRatio", ASPECT_RATIO_IDS),
+    checkEnum(b.lens, "lens", LENS_IDS),
+    checkEnum(b.lighting, "lighting", LIGHTING_IDS),
+    checkEnum(b.preferredProvider, "preferredProvider", PROVIDER_IDS),
+    checkEnum(b.specialistModel, "specialistModel", SPECIALIST_MODEL_IDS),
+    checkBool(b.magicPrompt, "magicPrompt"),
+    checkBool(b.hasReferenceImage, "hasReferenceImage"),
+    checkNumber(b.seed, "seed", -MAX_SEED, MAX_SEED),
+    checkNumber(b.creativity, "creativity", 0, 10),
+    checkNumber(b.batchCount, "batchCount", 1, 4, true),
+    checkImageDataUrl(b.referenceImageDataUrl, "referenceImageDataUrl", false),
+    checkPin(b),
+    checkApiKeys(b.apiKeys)
+  );
 }
 
 // server/vercel/plan.ts
@@ -1746,6 +2045,7 @@ async function handler(req, res) {
     return;
   }
   if (await rejectIfRateLimited(req, res)) return;
+  if (rejectIfInvalid(req, res, validatePlanBody)) return;
   try {
     const payload = await readJsonBody(req);
     const rawPrompt = String(payload.prompt || "");
