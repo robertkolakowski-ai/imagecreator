@@ -95,7 +95,8 @@ input[type='range'].studio-slider::-webkit-slider-thumb:hover {
 }
 
 @keyframes pulse-flow {
-  0%, 100% {
+  0%,
+  100% {
     stroke-dashoffset: 24;
   }
   50% {
@@ -106,4 +107,26 @@ input[type='range'].studio-slider::-webkit-slider-thumb:hover {
 .edge-animated {
   stroke-dasharray: 6 6;
   animation: pulse-flow 2.2s linear infinite;
+}
+
+/* Tilgjengelighet: synlig tastaturfokus og redusert bevegelse */
+:focus-visible {
+  outline: 2px solid #818cf8;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Programmatisk fokus på overskrift/hovedområde ved fanebytte skal ikke tegne en ramme. */
+[tabindex='-1']:focus {
+  outline: none;
 }

@@ -1,14 +1,11 @@
+import { apiErrorFromResponse, isFinalApiError, safeParseJson } from './studioApiError';
 import { Client } from '@gradio/client';
 import { GenreId } from '@agents/types';
 import { ProviderApiKeys } from '../types/studio';
 import { runStudioImageSynthesis } from './imageEngine';
 
 export type StudioBackdropId =
-  | 'transparent'
-  | 'pure_white'
-  | 'linkedin_warm_gray'
-  | 'nordic_navy'
-  | 'scandi_sand';
+  'transparent' | 'pure_white' | 'linkedin_warm_gray' | 'nordic_navy' | 'scandi_sand';
 
 export const STUDIO_BACKDROPS: Array<{
   id: StudioBackdropId;
@@ -18,8 +15,7 @@ export const STUDIO_BACKDROPS: Array<{
   {
     id: 'transparent',
     label: 'Gjennomsiktig (PNG)',
-    previewCss:
-      'repeating-conic-gradient(#1f2433 0% 25%, #121520 0% 50%) 50% / 14px 14px',
+    previewCss: 'repeating-conic-gradient(#1f2433 0% 25%, #121520 0% 50%) 50% / 14px 14px',
   },
   {
     id: 'pure_white',
@@ -88,6 +84,10 @@ export async function removeBackgroundSmart(
         accessPin: apiKeys.accessPin,
       }),
     });
+    if (!res.ok) {
+      const apiErr = apiErrorFromResponse(res, safeParseJson(await res.text()), '/api/remove-bg');
+      if (isFinalApiError(apiErr)) throw apiErr;
+    }
     if (res.ok) {
       const json = (await res.json()) as {
         ok?: boolean;
@@ -103,7 +103,8 @@ export async function removeBackgroundSmart(
         };
       }
     }
-  } catch {
+  } catch (e) {
+    if (isFinalApiError(e)) throw e;
     // Gå til direkte nettleser-utklipping
   }
 

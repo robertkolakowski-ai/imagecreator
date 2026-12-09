@@ -81,11 +81,36 @@ var APP_BUILDER_BLUEPRINT = {
     }
   ],
   edges: [
-    { id: "b1", from: "product_strategist", to: "design_system_director", label: "Krav & posisjonering" },
-    { id: "b2", from: "product_strategist", to: "ai_pipeline_engineer", label: "NOK/\xF8re modellstrategi" },
-    { id: "b3", from: "design_system_director", to: "ux_interaction_architect", label: "Obsidian tokens & typografi" },
-    { id: "b4", from: "ux_interaction_architect", to: "fullstack_builder", label: "5-visnings UX-spek" },
-    { id: "b5", from: "ai_pipeline_engineer", to: "fullstack_builder", label: "Studio Agent-motor" },
+    {
+      id: "b1",
+      from: "product_strategist",
+      to: "design_system_director",
+      label: "Krav & posisjonering"
+    },
+    {
+      id: "b2",
+      from: "product_strategist",
+      to: "ai_pipeline_engineer",
+      label: "NOK/\xF8re modellstrategi"
+    },
+    {
+      id: "b3",
+      from: "design_system_director",
+      to: "ux_interaction_architect",
+      label: "Obsidian tokens & typografi"
+    },
+    {
+      id: "b4",
+      from: "ux_interaction_architect",
+      to: "fullstack_builder",
+      label: "5-visnings UX-spek"
+    },
+    {
+      id: "b5",
+      from: "ai_pipeline_engineer",
+      to: "fullstack_builder",
+      label: "Studio Agent-motor"
+    },
     { id: "b6", from: "fullstack_builder", to: "design_qa_critic", label: "Kandidat-bygg" },
     {
       id: "b7",
@@ -188,7 +213,10 @@ var NORWEGIAN_VISUAL_LEXICON = [
   [nw("dressjakke|dress"), "suit jacket"],
   [nw("hvit\\s+skjorte"), "crisp white dress shirt"],
   [nw("skjorte"), "shirt"],
-  [nw("skandinavisk\\s+kontor(milj\xF8)?|nordisk\\s+kontor(milj\xF8)?"), "bright modern Scandinavian office"],
+  [
+    nw("skandinavisk\\s+kontor(milj\xF8)?|nordisk\\s+kontor(milj\xF8)?"),
+    "bright modern Scandinavian office"
+  ],
   [nw("lyst\\s+moderne"), "bright modern"],
   [nw("kontor(et|milj\xF8)?"), "modern office"],
   [nw("studiobakgrunn"), "clean studio backdrop"],
@@ -265,7 +293,9 @@ var NORWEGIAN_VISUAL_LEXICON = [
   [nw("denne\\s+personen"), "this person"],
   [nw("vennlig(,\\s*im\xF8tekommende)?"), "warm and approachable"],
   [
-    nw("betydelig\\s+dempede\\s+rynker,\\s*jevnere\\s+panne\\s+og\\s+uthvilt\\s+naturlig\\s+hudtekstur"),
+    nw(
+      "betydelig\\s+dempede\\s+rynker,\\s*jevnere\\s+panne\\s+og\\s+uthvilt\\s+naturlig\\s+hudtekstur"
+    ),
     "significantly softened facial wrinkles, smoother forehead, and refreshed natural skin"
   ],
   [
@@ -281,11 +311,15 @@ var NORWEGIAN_VISUAL_LEXICON = [
     "with clean eyeglass lenses free of distracting glare"
   ],
   [
-    nw("kan\\s+du\\s+fjerne\\s+(en\\s+)?(st\xF8rre\\s+del\\s+av\\s+|mange\\s+av\\s+|alle\\s+)?rynke(r|ne)?"),
+    nw(
+      "kan\\s+du\\s+fjerne\\s+(en\\s+)?(st\xF8rre\\s+del\\s+av\\s+|mange\\s+av\\s+|alle\\s+)?rynke(r|ne)?"
+    ),
     "significantly smooth and reduce facial wrinkles, forehead lines, crow\u2019s feet, and under-eye creases for a refreshed natural look"
   ],
   [
-    nw("(fjern(e)?|demp(e)?|reduser(e)?|glatt(e)?\\s+ut)\\s+(en\\s+)?(st\xF8rre\\s+del\\s+av\\s+|mange\\s+av\\s+|alle\\s+)?rynke(r|ne)?"),
+    nw(
+      "(fjern(e)?|demp(e)?|reduser(e)?|glatt(e)?\\s+ut)\\s+(en\\s+)?(st\xF8rre\\s+del\\s+av\\s+|mange\\s+av\\s+|alle\\s+)?rynke(r|ne)?"
+    ),
     "significantly smooth and reduce facial wrinkles, forehead lines, crow\u2019s feet, and under-eye creases for a refreshed natural look"
   ],
   [nw("rynke(r|ne)?"), "facial wrinkles, forehead lines, and crow\u2019s feet"],
@@ -553,14 +587,24 @@ var STUDIO_RUNTIME_BLUEPRINT = {
 };
 
 // server/auth.ts
+import { createHash, timingSafeEqual } from "crypto";
 function isServerPinConfigured() {
   return Boolean(process.env.STUDIO_ACCESS_CODE?.trim());
 }
-function isRequestPinAuthorized(providedPin) {
+function allowUnprotectedServerKeys() {
+  return process.env.ALLOW_UNPROTECTED_SERVER_KEYS?.trim().toLowerCase() === "true";
+}
+function sha256(value) {
+  return createHash("sha256").update(value, "utf8").digest();
+}
+function pinMatches(providedPin) {
   const required = process.env.STUDIO_ACCESS_CODE?.trim();
-  if (!required) return true;
-  if (!providedPin) return false;
-  return providedPin.trim() === required;
+  if (!required || !providedPin) return false;
+  return timingSafeEqual(sha256(providedPin.trim()), sha256(required));
+}
+function isRequestPinAuthorized(providedPin) {
+  if (!isServerPinConfigured()) return allowUnprotectedServerKeys();
+  return pinMatches(providedPin);
 }
 function getServerKeyConfig() {
   return {
@@ -571,11 +615,223 @@ function getServerKeyConfig() {
     gemini: Boolean(process.env.GEMINI_API_KEY)
   };
 }
-function getPublicServerKeyConfig(authorized) {
-  if (authorized || !isServerPinConfigured()) {
-    return getServerKeyConfig();
+function getPublicServerKeyConfig(providedPin) {
+  const authorized = isRequestPinAuthorized(providedPin);
+  const cfg = getServerKeyConfig();
+  if (authorized) return cfg;
+  return {
+    fal: false,
+    together: false,
+    openai: false,
+    gemini: false,
+    hf: cfg.hf && !isServerPinConfigured()
+  };
+}
+function areServerKeysVisible(providedPin) {
+  return isRequestPinAuthorized(providedPin) || !isServerPinConfigured();
+}
+
+// server/kvStore.ts
+var UPSTASH_TIMEOUT_MS = 800;
+function getUpstashConfig() {
+  const url = process.env.UPSTASH_REDIS_REST_URL?.trim().replace(/\/+$/, "");
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+  if (!url || !token) return null;
+  return { url, token };
+}
+function upstashConfigured() {
+  return getUpstashConfig() !== null;
+}
+var warned = false;
+function warnUpstashOnce(err) {
+  if (warned) return;
+  warned = true;
+  const msg = err instanceof Error ? err.message : String(err);
+  console.warn(
+    `[kvStore] Upstash utilgjengelig (${msg}). Faller tilbake til minnebasert lagring (best effort).`
+  );
+}
+async function upstashPipeline(commands, timeoutMs = UPSTASH_TIMEOUT_MS) {
+  const cfg = getUpstashConfig();
+  if (!cfg) throw new Error("Upstash er ikke konfigurert");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${cfg.url}/pipeline`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${cfg.token}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(commands),
+      signal: controller.signal
+    });
+    if (!res.ok) throw new Error(`Upstash HTTP ${res.status}`);
+    const data = await res.json();
+    if (!Array.isArray(data) || data.length !== commands.length) {
+      throw new Error("Uventet svar fra Upstash");
+    }
+    for (const item of data) {
+      if (item && typeof item.error === "string") throw new Error(`Upstash: ${item.error}`);
+    }
+    return data.map((item) => item?.result);
+  } finally {
+    clearTimeout(timer);
   }
-  return { fal: false, hf: false, together: false, openai: false, gemini: false };
+}
+async function upstashIncrWindow(key, windowMs) {
+  const [count, , pttl] = await upstashPipeline([
+    ["INCR", key],
+    ["PEXPIRE", key, windowMs, "NX"],
+    ["PTTL", key]
+  ]);
+  let ttlMs = Number(pttl);
+  if (!Number.isFinite(ttlMs) || ttlMs < 0) {
+    await upstashPipeline([["PEXPIRE", key, windowMs]]);
+    ttlMs = windowMs;
+  }
+  return { count: Number(count), ttlMs };
+}
+async function upstashPeekWindow(key) {
+  const [value, pttl] = await upstashPipeline([
+    ["GET", key],
+    ["PTTL", key]
+  ]);
+  const ttl = Number(pttl);
+  return { count: Number(value) || 0, ttlMs: Number.isFinite(ttl) && ttl > 0 ? ttl : 0 };
+}
+
+// server/budget.ts
+var DEFAULT_DAILY_BUDGET_NOK = 50;
+function getBudgetLimitNok() {
+  const raw = process.env.SERVER_DAILY_BUDGET_NOK?.trim().toLowerCase();
+  if (raw === void 0 || raw === "") return DEFAULT_DAILY_BUDGET_NOK;
+  if (raw === "off" || raw === "false" || raw === "av") return 0;
+  const n = Number(raw.replace(",", "."));
+  if (!Number.isFinite(n)) return DEFAULT_DAILY_BUDGET_NOK;
+  return n > 0 ? n : 0;
+}
+function utcDayKey(now = Date.now()) {
+  return new Date(now).toISOString().slice(0, 10);
+}
+var memorySpentOre = /* @__PURE__ */ new Map();
+function memoryGet(day) {
+  for (const k of memorySpentOre.keys()) if (k !== day) memorySpentOre.delete(k);
+  return memorySpentOre.get(day) || 0;
+}
+var redisKey = (day) => `imagecreator:budget:${day}`;
+var KEY_TTL_MS = 48 * 3600 * 1e3;
+async function getSpentNok(now = Date.now()) {
+  const day = utcDayKey(now);
+  if (upstashConfigured()) {
+    try {
+      const [value] = await upstashPipeline([["GET", redisKey(day)]]);
+      return (Number(value) || 0) / 100;
+    } catch (err) {
+      warnUpstashOnce(err);
+    }
+  }
+  return memoryGet(day) / 100;
+}
+async function getServerBudgetStatus(now = Date.now()) {
+  const spentNok = Number((await getSpentNok(now)).toFixed(2));
+  return { limitNok: getBudgetLimitNok(), spentNok };
+}
+
+// server/rateLimit.ts
+function createWindowLimiter(opts) {
+  const { max, windowMs } = opts;
+  const maxKeys = opts.maxKeys ?? 1e4;
+  const hits = /* @__PURE__ */ new Map();
+  let lastPrune = 0;
+  function prune(now) {
+    if (now - lastPrune < Math.min(windowMs, 6e4) && hits.size < maxKeys) return;
+    lastPrune = now;
+    for (const [key, stamps] of hits) {
+      const fresh = stamps.filter((t) => now - t < windowMs);
+      if (fresh.length === 0) hits.delete(key);
+      else hits.set(key, fresh);
+    }
+    while (hits.size >= maxKeys) {
+      const oldest = hits.keys().next().value;
+      if (oldest === void 0) break;
+      hits.delete(oldest);
+    }
+  }
+  function state(key, now) {
+    const stamps = (hits.get(key) || []).filter((t) => now - t < windowMs);
+    if (stamps.length >= max) {
+      const retryAfterSec = Math.max(1, Math.ceil((stamps[0] + windowMs - now) / 1e3));
+      return { stamps, result: { ok: false, retryAfterSec } };
+    }
+    return { stamps, result: { ok: true } };
+  }
+  return {
+    hit(key, now = Date.now()) {
+      prune(now);
+      const { stamps, result } = state(key, now);
+      if (!result.ok) {
+        hits.set(key, stamps);
+        return result;
+      }
+      stamps.push(now);
+      hits.set(key, stamps);
+      return result;
+    },
+    peek(key, now = Date.now()) {
+      return state(key, now).result;
+    },
+    size: () => hits.size
+  };
+}
+function envInt(name, fallback) {
+  const n = Number(process.env[name]);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
+}
+var POST_MAX = envInt("RATE_LIMIT_POST_PER_MIN", 30);
+var POST_WINDOW_MS = 6e4;
+var PIN_MAX = envInt("RATE_LIMIT_PIN_FAILS", 8);
+var PIN_WINDOW_MS = 10 * 6e4;
+var postLimiter = createWindowLimiter({ max: POST_MAX, windowMs: POST_WINDOW_MS });
+var pinFailLimiter = createWindowLimiter({ max: PIN_MAX, windowMs: PIN_WINDOW_MS });
+function getClientIp(headers, socketAddress) {
+  const xff = headers?.["x-forwarded-for"];
+  const raw = Array.isArray(xff) ? xff[0] : xff;
+  const first = raw?.split(",")[0]?.trim();
+  return first || socketAddress || "unknown";
+}
+var PIN_LIMIT_MESSAGE = "For mange feil PIN-fors\xF8k. Vent og pr\xF8v igjen senere.";
+function checkPinAttemptOnly(ip, pin) {
+  const blocked = pinFailLimiter.peek(ip);
+  if (!blocked.ok) return { ...blocked, errorMessage: PIN_LIMIT_MESSAGE };
+  if (pin && pin.trim() && isServerPinConfigured() && !pinMatches(pin)) {
+    pinFailLimiter.hit(ip);
+  }
+  return { ok: true };
+}
+function retryAfter(ttlMs, fallbackMs) {
+  return Math.max(1, Math.ceil((ttlMs > 0 ? ttlMs : fallbackMs) / 1e3));
+}
+function pinIsWrong(pin) {
+  return Boolean(pin && pin.trim() && isServerPinConfigured() && !pinMatches(pin));
+}
+async function checkPinAttemptOnlyAsync(ip, pin) {
+  if (!upstashConfigured()) return checkPinAttemptOnly(ip, pin);
+  try {
+    const pinState = await upstashPeekWindow(`imagecreator:rl:pin:${ip}`);
+    if (pinState.count >= PIN_MAX) {
+      return {
+        ok: false,
+        retryAfterSec: retryAfter(pinState.ttlMs, PIN_WINDOW_MS),
+        errorMessage: PIN_LIMIT_MESSAGE
+      };
+    }
+    if (pinIsWrong(pin)) await upstashIncrWindow(`imagecreator:rl:pin:${ip}`, PIN_WINDOW_MS);
+    return { ok: true };
+  } catch (err) {
+    warnUpstashOnce(err);
+    return checkPinAttemptOnly(ip, pin);
+  }
 }
 
 // server/vercel/httpUtil.ts
@@ -592,6 +848,15 @@ function sendJson(res, statusCode, payload) {
 async function handler(req, res) {
   const rawPin = req.headers?.["x-studio-pin"] || req.headers?.["x-studio-access-code"];
   const pinStr = Array.isArray(rawPin) ? rawPin[0] : rawPin;
+  const limited = await checkPinAttemptOnlyAsync(
+    getClientIp(req.headers, req.socket?.remoteAddress),
+    pinStr
+  );
+  if (limited.ok === false) {
+    res.setHeader("Retry-After", String(limited.retryAfterSec));
+    sendJson(res, 429, { ok: false, errorMessage: limited.errorMessage });
+    return;
+  }
   const authorized = isRequestPinAuthorized(pinStr);
   const pinProtected = isServerPinConfigured();
   sendJson(res, 200, {
@@ -604,8 +869,10 @@ async function handler(req, res) {
     pinAuthorized: authorized,
     // Backward-compat alias (older frontend builds looked for pinValid)
     pinValid: authorized,
-    serverKeysConfigured: getPublicServerKeyConfig(authorized),
-    serverKeysVisible: !pinProtected || authorized,
+    serverKeysConfigured: getPublicServerKeyConfig(pinStr),
+    serverKeysVisible: areServerKeysVisible(pinStr),
+    // Dagsbudsjett for serverens betalte nøkler (limitNok 0 = avskrudd). Kun for PIN-godkjente klienter.
+    ...authorized ? { serverBudget: await getServerBudgetStatus() } : {},
     timestamp: (/* @__PURE__ */ new Date()).toISOString()
   });
 }

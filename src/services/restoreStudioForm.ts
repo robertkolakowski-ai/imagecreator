@@ -1,8 +1,12 @@
 import type { StudioFormState } from '../components/StudioView';
 import type { StudioImageItem } from '../types/studio';
+import { isInteriorItem } from './interiorItem';
 
 /** Eldre bilder uten lagrede innstillinger faller tilbake til metadataene de har. */
-export function restoreStudioForm(previous: StudioFormState, item: StudioImageItem): StudioFormState {
+export function restoreStudioForm(
+  previous: StudioFormState,
+  item: StudioImageItem
+): StudioFormState {
   const saved = item.generationSettings;
   return {
     ...previous,
@@ -19,6 +23,7 @@ export function restoreStudioForm(previous: StudioFormState, item: StudioImageIt
     batchCount: saved?.batchCount ?? 1,
     seedLocked: saved?.seedLocked ?? false,
     seedValue: item.seed,
-    referenceImageDataUrl: saved?.hasReferenceImage ? item.compareBeforeUrl ?? null : null,
+    referenceImageDataUrl: saved?.hasReferenceImage ? (item.compareBeforeUrl ?? null) : null,
+    isInterior: isInteriorItem(item),
   };
 }

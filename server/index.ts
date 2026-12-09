@@ -3,7 +3,6 @@ import express from 'express';
 import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { createServer as createViteServer } from 'vite';
 import {
   STUDIO_RUNTIME_BLUEPRINT,
   executeStudioGraph,
@@ -12,10 +11,15 @@ import { APP_BUILDER_BLUEPRINT } from '../agents/builder-graph/blueprint';
 import { runFilesystemBuilderVerification } from '../agents/builder-graph/runVerification';
 import { StudioGenerationRequest } from '../agents/types';
 import {
+  areServerKeysVisible,
   getPublicServerKeyConfig,
   isRequestPinAuthorized,
   isServerPinConfigured,
 } from './auth';
+import { getServerBudgetStatus } from './budget';
+import { checkPinAttemptOnlyAsync, checkPostRequestAsync, getClientIp } from './rateLimit';
+import { securityHeadersMiddleware } from './securityHeaders';
+import { ROUTE_VALIDATORS } from './validation';
 import { executeServerImageSynthesis, ServerGenerateInput } from './providers';
 import {
   executeBackgroundRemoval,
@@ -37,12 +41,72 @@ async function startServer() {
   const port = Number(process.env.PORT || 5173);
   const isProd = process.env.NODE_ENV === 'production';
 
+  // Sikkerhetshoder (CSP, nosniff, Referrer-Policy, X-Frame-Options, Permissions-Policy, HSTS i prod).
+  app.use(securityHeadersMiddleware({ production: isProd, dev: !isProd }));
+
+  // Bak reverse proxy (Docker/VPS) kommer klient-IP via X-Forwarded-For; vi leser første hopp selv.
   app.use(express.json({ limit: '25mb' }));
 
-  app.get('/api/health', (req, res) => {
-    const pinHeader =
-      req.headers['x-studio-pin'] || req.headers['x-studio-access-code'];
+  // Ugyldig JSON / for stor kropp: norsk 400/413 i stedet for Expresss HTML-feilside.
+  app.use(
+    (err: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+      if (!err) return next();
+      const status = (err as { status?: number }).status === 413 ? 413 : 400;
+      res.status(status).json({
+        ok: false,
+        errorMessage:
+          status === 413
+            ? 'Forespørselen er for stor.'
+            : 'Ugyldig forespørsel: kunne ikke tolke JSON.',
+      });
+    }
+  );
+
+  // Rate limiting for alle POST /api/*-ruter (per IP; Upstash hvis konfigurert, ellers minnet)
+  // + grense for gale PIN-forsøk.
+  app.use('/api', async (req, res, next) => {
+    if (req.method !== 'POST') return next();
+    const body = (req.body || {}) as { accessPin?: unknown };
+    const pinHeader = req.headers['x-studio-pin'] || req.headers['x-studio-access-code'];
+    const pin =
+      (typeof body.accessPin === 'string' && body.accessPin) ||
+      (Array.isArray(pinHeader) ? pinHeader[0] : pinHeader);
+    const verdict = await checkPostRequestAsync(
+      getClientIp(req.headers, req.socket.remoteAddress),
+      pin
+    );
+    if (verdict.ok === false) {
+      res.setHeader('Retry-After', String(verdict.retryAfterSec));
+      res.status(429).json({ ok: false, code: 'rate_limited', errorMessage: verdict.errorMessage });
+      return;
+    }
+    next();
+  });
+
+  // Inputvalidering for alle POST-ruter (delt modul med Vercel-handlerne).
+  app.use('/api', (req, res, next) => {
+    if (req.method !== 'POST') return next();
+    const validate = ROUTE_VALIDATORS[req.baseUrl + req.path];
+    const errorMessage = validate ? validate(req.body ?? {}) : null;
+    if (errorMessage) {
+      res.status(400).json({ ok: false, code: 'validation', errorMessage });
+      return;
+    }
+    next();
+  });
+
+  app.get('/api/health', async (req, res) => {
+    const pinHeader = req.headers['x-studio-pin'] || req.headers['x-studio-access-code'];
     const pinStr = Array.isArray(pinHeader) ? pinHeader[0] : pinHeader;
+    const limited = await checkPinAttemptOnlyAsync(
+      getClientIp(req.headers, req.socket.remoteAddress),
+      pinStr
+    );
+    if (limited.ok === false) {
+      res.setHeader('Retry-After', String(limited.retryAfterSec));
+      res.status(429).json({ ok: false, code: 'rate_limited', errorMessage: limited.errorMessage });
+      return;
+    }
     const authorized = isRequestPinAuthorized(pinStr);
     const pinProtected = isServerPinConfigured();
     res.json({
@@ -55,8 +119,10 @@ async function startServer() {
       pinAuthorized: authorized,
       // Backward-compat alias (older frontend builds looked for pinValid)
       pinValid: authorized,
-      serverKeysConfigured: getPublicServerKeyConfig(authorized),
-      serverKeysVisible: !pinProtected || authorized,
+      serverKeysConfigured: getPublicServerKeyConfig(pinStr),
+      serverKeysVisible: areServerKeysVisible(pinStr),
+      // Dagsbudsjett for serverens betalte nøkler (limitNok 0 = avskrudd). Kun for PIN-godkjente klienter.
+      ...(authorized ? { serverBudget: await getServerBudgetStatus() } : {}),
       timestamp: new Date().toISOString(),
     });
   });
@@ -90,8 +156,8 @@ async function startServer() {
         : '';
       const isImageEdit = Boolean(
         payload.hasReferenceImage ||
-          payload.referenceImageDataUrl ||
-          payload.specialistModel === 'flux_kontext_edit'
+        payload.referenceImageDataUrl ||
+        payload.specialistModel === 'flux_kontext_edit'
       );
 
       const parsedIntent = await interpretStudioInstructionServer({
@@ -202,6 +268,8 @@ async function startServer() {
   });
 
   if (!isProd) {
+    // Dynamisk import: vite trengs kun i dev, så produksjonsbundelen er uavhengig av den.
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       root: ROOT,
       server: {

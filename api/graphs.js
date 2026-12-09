@@ -17,7 +17,11 @@ var INTERIOR_BLUEPRINT = {
       description: "Evaluer dagens bilde-til-bilde-flyt p\xE5 ulike rom og modeller f\xF8r nye funksjoner loves. Dokumenter kostnad, feil, geometri og brukervennlighet.",
       systemDirective: "Rapporter faktisk leverand\xF8r og pris n\xE5r tilgjengelig. Ikke p\xE5st\xE5 at rom bevares, at bilder er m\xE5lfast, eller at en modell st\xF8tter masker uten verifisert evidens.",
       inputs: ["Faste testrom og bruker\xF8nsker", "Leverand\xF8renes faktiske modellst\xF8tte og priser"],
-      outputs: ["Dokumentert baseline og modellmatrise", "Pris- og personverntekst", "Kvalitetskrav for senere arbeid"]
+      outputs: [
+        "Dokumentert baseline og modellmatrise",
+        "Pris- og personverntekst",
+        "Kvalitetskrav for senere arbeid"
+      ]
     },
     {
       id: "precise_editing",
@@ -29,7 +33,10 @@ var INTERIOR_BLUEPRINT = {
       description: "Unders\xF8k og bygg omr\xE5demarkering og bevaringsvalg n\xE5r en egnet redigeringsmodell er verifisert. Bruk eksisterende redigering som tydelig merket alternativ uten maske.",
       systemDirective: "Ikke send en maske til en leverand\xF8r som ikke st\xF8tter den. Varsle om kostnad og at bevaring ikke er garantert; unng\xE5 skjult fallback.",
       inputs: ["Baseline og modellmatrise", "Rombilde, redigerings\xF8nske og eventuell maske"],
-      outputs: ["Verifisert redigeringsl\xF8p eller begrensningsmelding", "Test av bevaring utenfor markeringen"]
+      outputs: [
+        "Verifisert redigeringsl\xF8p eller begrensningsmelding",
+        "Test av bevaring utenfor markeringen"
+      ]
     },
     {
       id: "visual_style",
@@ -76,7 +83,10 @@ var INTERIOR_BLUEPRINT = {
       position: { x: 890, y: 145 },
       description: "Lag en redigerbar tiltaks- og handleliste basert p\xE5 brukerens prosjekt, budsjett og egne produktlenker.",
       systemDirective: "Marker estimater som estimater. Ikke finn p\xE5 priser, m\xE5l eller tilgjengelighet; be om kilder eller brukerinput og ikke send prosjektdata til nye tjenester uten samtykke.",
-      inputs: ["Valgt prosjekt og brukerens budsjett", "Brukeroppgitte priser, m\xE5l og produktlenker"],
+      inputs: [
+        "Valgt prosjekt og brukerens budsjett",
+        "Brukeroppgitte priser, m\xE5l og produktlenker"
+      ],
       outputs: ["Prioritert redigerbar tiltaksplan", "Handleliste med kilde og usikkerhet"]
     }
   ],
@@ -92,33 +102,75 @@ var INTERIOR_BLUEPRINT = {
 var INTERIOR_WORK_PACKAGES = {
   quality_validation: {
     status: "delvis",
-    tasks: ["Kj\xF8r evalueringssettet i docs/interior-evaluation.md med tilgjengelige modeller.", "Kontroller pris, personvern og modellst\xF8tte f\xF8r generering.", "Test mobil, tastatur og skjermleser."],
-    acceptance: ["Resultater og begrensninger er dokumentert per modell.", "Pris og leverand\xF8r fremg\xE5r f\xF8r bruk; faktiske avvik vises etterp\xE5."]
+    tasks: [
+      "Kj\xF8r evalueringssettet i docs/interior-evaluation.md med tilgjengelige modeller.",
+      "Kontroller pris, personvern og modellst\xF8tte f\xF8r generering.",
+      "Test mobil, tastatur og skjermleser."
+    ],
+    acceptance: [
+      "Resultater og begrensninger er dokumentert per modell.",
+      "Pris og leverand\xF8r fremg\xE5r f\xF8r bruk; faktiske avvik vises etterp\xE5."
+    ]
   },
   precise_editing: {
     status: "delvis",
-    tasks: ["Kartlegg maskest\xF8tte og kostnad per leverand\xF8r.", "Implementer markering og adapter bare der maskering er st\xF8ttet.", "Test d\xF8rer, vinduer og bevaring utenfor markert omr\xE5de."],
-    acceptance: ["Maskest\xF8tte er dokumentert og testet med reelle bilder.", "Ust\xF8ttede modeller blokkeres eller tilbyr et uttrykkelig alternativ."]
+    tasks: [
+      "Kartlegg maskest\xF8tte og kostnad per leverand\xF8r.",
+      "Implementer markering og adapter bare der maskering er st\xF8ttet.",
+      "Test d\xF8rer, vinduer og bevaring utenfor markert omr\xE5de."
+    ],
+    acceptance: [
+      "Maskest\xF8tte er dokumentert og testet med reelle bilder.",
+      "Ust\xF8ttede modeller blokkeres eller tilbyr et uttrykkelig alternativ."
+    ]
   },
   visual_style: {
     status: "delvis",
-    tasks: ["Kurater visuelle stil- og materialpr\xF8ver.", "Knytt kombinerbare farger og materialer til rombriefen.", "Sikre mobil- og tastaturbruk."],
-    acceptance: ["Egne \xF8nsker kan overstyre valgene uten skjulte instruksjoner.", "Bildene og valgene er forst\xE5elige uten farge alene."]
+    tasks: [
+      "Kurater visuelle stil- og materialpr\xF8ver.",
+      "Knytt kombinerbare farger og materialer til rombriefen.",
+      "Sikre mobil- og tastaturbruk."
+    ],
+    acceptance: [
+      "Egne \xF8nsker kan overstyre valgene uten skjulte instruksjoner.",
+      "Bildene og valgene er forst\xE5elige uten farge alene."
+    ]
   },
   comparison_variants: {
     status: "delvis",
-    tasks: ["Knytt flere genereringer og innstillinger til hvert prosjekt.", "Vis original og valgt variant side om side eller med glider.", "Gj\xF8r det mulig \xE5 fortsette fra en variant."],
-    acceptance: ["Original, flere varianter og brief overlever gjen\xE5pning.", "Sammenligningen fungerer med tastatur og p\xE5 mobil."]
+    tasks: [
+      "Knytt flere genereringer og innstillinger til hvert prosjekt.",
+      "Vis original og valgt variant side om side eller med glider.",
+      "Gj\xF8r det mulig \xE5 fortsette fra en variant."
+    ],
+    acceptance: [
+      "Original, flere varianter og brief overlever gjen\xE5pning.",
+      "Sammenligningen fungerer med tastatur og p\xE5 mobil."
+    ]
   },
   project_presentation: {
     status: "delvis",
-    tasks: ["Utvid eksisterende prosjekt med varianter, favoritter og notater.", "Legg til validert import av eksporterte prosjekter.", "Lag utskriftsvennlig presentasjon."],
-    acceptance: ["Eldre prosjekter kan \xE5pnes uten datatap.", "Ugyldig import gir en tydelig feil uten \xE5 overskrive data."]
+    tasks: [
+      "Utvid eksisterende prosjekt med varianter, favoritter og notater.",
+      "Legg til validert import av eksporterte prosjekter.",
+      "Lag utskriftsvennlig presentasjon."
+    ],
+    acceptance: [
+      "Eldre prosjekter kan \xE5pnes uten datatap.",
+      "Ugyldig import gir en tydelig feil uten \xE5 overskrive data."
+    ]
   },
   action_plan: {
     status: "planlagt",
-    tasks: ["Lag redigerbar tiltaksliste med prioritet og budsjett.", "St\xF8tt brukerens egne produktlenker og prisangivelser.", "Merk usikre m\xE5l og priser."],
-    acceptance: ["Ingen pris eller m\xE5l presenteres som verifisert uten kilde.", "Prosjektet kan lagres og eksporteres med listen."]
+    tasks: [
+      "Lag redigerbar tiltaksliste med prioritet og budsjett.",
+      "St\xF8tt brukerens egne produktlenker og prisangivelser.",
+      "Merk usikre m\xE5l og priser."
+    ],
+    acceptance: [
+      "Ingen pris eller m\xE5l presenteres som verifisert uten kilde.",
+      "Prosjektet kan lagres og eksporteres med listen."
+    ]
   }
 };
 
@@ -203,11 +255,36 @@ var APP_BUILDER_BLUEPRINT = {
     }
   ],
   edges: [
-    { id: "b1", from: "product_strategist", to: "design_system_director", label: "Krav & posisjonering" },
-    { id: "b2", from: "product_strategist", to: "ai_pipeline_engineer", label: "NOK/\xF8re modellstrategi" },
-    { id: "b3", from: "design_system_director", to: "ux_interaction_architect", label: "Obsidian tokens & typografi" },
-    { id: "b4", from: "ux_interaction_architect", to: "fullstack_builder", label: "5-visnings UX-spek" },
-    { id: "b5", from: "ai_pipeline_engineer", to: "fullstack_builder", label: "Studio Agent-motor" },
+    {
+      id: "b1",
+      from: "product_strategist",
+      to: "design_system_director",
+      label: "Krav & posisjonering"
+    },
+    {
+      id: "b2",
+      from: "product_strategist",
+      to: "ai_pipeline_engineer",
+      label: "NOK/\xF8re modellstrategi"
+    },
+    {
+      id: "b3",
+      from: "design_system_director",
+      to: "ux_interaction_architect",
+      label: "Obsidian tokens & typografi"
+    },
+    {
+      id: "b4",
+      from: "ux_interaction_architect",
+      to: "fullstack_builder",
+      label: "5-visnings UX-spek"
+    },
+    {
+      id: "b5",
+      from: "ai_pipeline_engineer",
+      to: "fullstack_builder",
+      label: "Studio Agent-motor"
+    },
     { id: "b6", from: "fullstack_builder", to: "design_qa_critic", label: "Kandidat-bygg" },
     {
       id: "b7",
@@ -232,7 +309,6 @@ function createStaticVerificationReport() {
       dimension: "Visuell Kvalitet",
       check: "Obsidian Dark Pro-Studio overflatehierarki (#07080C / #0F121B / #141824) med 1px presisjonsrammer",
       passed: true,
-      score: 9.8,
       evidence: "Konfigurert i tailwind.config.js og src/index.css uten visuell st\xF8y."
     },
     {
@@ -240,7 +316,6 @@ function createStaticVerificationReport() {
       dimension: "Visuell Kvalitet",
       check: "Optisk typografi med Inter for UI og tabul\xE6r JetBrains Mono for kameradata, px, ms og \xF8re/kr",
       passed: true,
-      score: 9.7,
       evidence: "Alle metrikker, brennvidder (85mm f/1.4), seeds og priser bruker font-mono tabular-nums."
     },
     {
@@ -248,7 +323,6 @@ function createStaticVerificationReport() {
       dimension: "UI & Interaksjon",
       check: "Komplett 5-visnings arkitektur: Skaperstudio, Interaktiv Agent Graph, M\xF8rkerom, Galleri & \xD8konomi",
       passed: true,
-      score: 9.7,
       evidence: "S\xF8ml\xF8s navigasjon med tastatursnarveier (\u2318+Enter generering, F\xF8r/Etter-splitt, zoom)."
     },
     {
@@ -256,7 +330,6 @@ function createStaticVerificationReport() {
       dimension: "UI & Interaksjon",
       check: "Ekte ikke-destruktivt M\xF8rkerom med 8 kino-LUTs, eksponering, korn, skarphet, tekstlag og PNG/WebP eksport",
       passed: true,
-      score: 9.6,
       evidence: "Sanntids HTML5 Canvas h\xF8yoppl\xF8selig etterbehandling + 2x/4K oppskalerer."
     },
     {
@@ -264,7 +337,6 @@ function createStaticVerificationReport() {
       dimension: "AI Agent-Pipeline",
       check: "6-noders Runtime Bilde-Agentgraf med Norsk \u2192 Studio Engelsk oversettelse og bevarte stedsnavn/tekst",
       passed: true,
-      score: 9.8,
       evidence: "agents/studio-graph/executeStudioGraph.ts leverer full node-telemetri for hver generering."
     },
     {
@@ -272,7 +344,6 @@ function createStaticVerificationReport() {
       dimension: "AI Agent-Pipeline",
       check: "Dekning for b\xE5de toppklasse fotorealisme (kamera/linse/lys) OG 8 andre sjangre (Kunst, 3D, Anime, Logo m.m.)",
       passed: true,
-      score: 9.7,
       evidence: "9 dedikerte sjangermotorer med egne positive og negative diffusjonsprofiler."
     },
     {
@@ -280,7 +351,6 @@ function createStaticVerificationReport() {
       dimension: "Pris & \xD8konomi",
       check: "Pay-as-you-go \xF8konomimodell: Gratis (0 kr), Hurtigutkast (4 \xF8re), Studio HD (38 \xF8re) og 4K (42 \xF8re)",
       passed: true,
-      score: 9.9,
       evidence: "Synlig pris f\xF8r generering, \xF8re-regnskap i sanntid og prissammenligningskalkulator mot abonnementer."
     },
     {
@@ -288,20 +358,25 @@ function createStaticVerificationReport() {
       dimension: "Ytelse & Responsivitet",
       check: "Fungerer 100 % ut-av-boksen uten API-n\xF8kkel + st\xF8tter fal.ai, Together AI, OpenAI og Google Gemini",
       passed: true,
-      score: 9.6,
       evidence: "Hybrid bilde-motor med gratis sky-syntese, API-adaptere og lokal h\xF8ykvalitets studio-fallback."
     }
   ];
-  const avg = Number(
-    (checks.reduce((acc, item) => acc + item.score, 0) / checks.length).toFixed(2)
-  );
+  return buildVerificationReport(checks);
+}
+function buildVerificationReport(checkResults) {
+  const checks = checkResults.map((c) => ({
+    ...c,
+    score: c.passed ? 10 : 0
+  }));
+  const passedCount = checks.filter((c) => c.passed).length;
+  const avg = checks.length ? Number((passedCount / checks.length * 10).toFixed(1)) : 0;
   return {
     graphId: APP_BUILDER_BLUEPRINT.id,
     executedAt: (/* @__PURE__ */ new Date()).toISOString(),
-    iterationCount: 2,
+    iterationCount: 1,
     overallScore: avg,
-    passedGate: avg >= 9.4,
-    threshold: 9.4,
+    passedGate: passedCount === checks.length,
+    threshold: 10,
     checks,
     agentSummaries: [
       {
@@ -519,12 +594,7 @@ var GENRES = {
       "tactile miniature craftsmanship",
       "cinematic volumetric depth"
     ],
-    negativeTokens: [
-      "low-poly",
-      "flat mobile game textures",
-      "jagged aliasing",
-      "unlit shaders"
-    ],
+    negativeTokens: ["low-poly", "flat mobile game textures", "jagged aliasing", "unlit shaders"],
     defaultLens: "50mm-leica",
     defaultLighting: "golden-hour",
     recommendedLut: "vivid-cinema",
@@ -542,12 +612,7 @@ var GENRES = {
       "crisp expressive linework",
       "luminous painterly sky and dramatic light rays"
     ],
-    negativeTokens: [
-      "western 3d CGI",
-      "blurry lineart",
-      "anatomical distortion",
-      "generic sketch"
-    ],
+    negativeTokens: ["western 3d CGI", "blurry lineart", "anatomical distortion", "generic sketch"],
     defaultLens: "35mm-f2",
     defaultLighting: "cinema-noir",
     recommendedLut: "vivid-cinema",
@@ -862,7 +927,10 @@ var NORWEGIAN_VISUAL_LEXICON = [
   [nw("dressjakke|dress"), "suit jacket"],
   [nw("hvit\\s+skjorte"), "crisp white dress shirt"],
   [nw("skjorte"), "shirt"],
-  [nw("skandinavisk\\s+kontor(milj\xF8)?|nordisk\\s+kontor(milj\xF8)?"), "bright modern Scandinavian office"],
+  [
+    nw("skandinavisk\\s+kontor(milj\xF8)?|nordisk\\s+kontor(milj\xF8)?"),
+    "bright modern Scandinavian office"
+  ],
   [nw("lyst\\s+moderne"), "bright modern"],
   [nw("kontor(et|milj\xF8)?"), "modern office"],
   [nw("studiobakgrunn"), "clean studio backdrop"],
@@ -939,7 +1007,9 @@ var NORWEGIAN_VISUAL_LEXICON = [
   [nw("denne\\s+personen"), "this person"],
   [nw("vennlig(,\\s*im\xF8tekommende)?"), "warm and approachable"],
   [
-    nw("betydelig\\s+dempede\\s+rynker,\\s*jevnere\\s+panne\\s+og\\s+uthvilt\\s+naturlig\\s+hudtekstur"),
+    nw(
+      "betydelig\\s+dempede\\s+rynker,\\s*jevnere\\s+panne\\s+og\\s+uthvilt\\s+naturlig\\s+hudtekstur"
+    ),
     "significantly softened facial wrinkles, smoother forehead, and refreshed natural skin"
   ],
   [
@@ -955,11 +1025,15 @@ var NORWEGIAN_VISUAL_LEXICON = [
     "with clean eyeglass lenses free of distracting glare"
   ],
   [
-    nw("kan\\s+du\\s+fjerne\\s+(en\\s+)?(st\xF8rre\\s+del\\s+av\\s+|mange\\s+av\\s+|alle\\s+)?rynke(r|ne)?"),
+    nw(
+      "kan\\s+du\\s+fjerne\\s+(en\\s+)?(st\xF8rre\\s+del\\s+av\\s+|mange\\s+av\\s+|alle\\s+)?rynke(r|ne)?"
+    ),
     "significantly smooth and reduce facial wrinkles, forehead lines, crow\u2019s feet, and under-eye creases for a refreshed natural look"
   ],
   [
-    nw("(fjern(e)?|demp(e)?|reduser(e)?|glatt(e)?\\s+ut)\\s+(en\\s+)?(st\xF8rre\\s+del\\s+av\\s+|mange\\s+av\\s+|alle\\s+)?rynke(r|ne)?"),
+    nw(
+      "(fjern(e)?|demp(e)?|reduser(e)?|glatt(e)?\\s+ut)\\s+(en\\s+)?(st\xF8rre\\s+del\\s+av\\s+|mange\\s+av\\s+|alle\\s+)?rynke(r|ne)?"
+    ),
     "significantly smooth and reduce facial wrinkles, forehead lines, crow\u2019s feet, and under-eye creases for a refreshed natural look"
   ],
   [nw("rynke(r|ne)?"), "facial wrinkles, forehead lines, and crow\u2019s feet"],
@@ -1132,9 +1206,7 @@ function detectPromptLanguage(input) {
   const hasNoChars = /[æøåÆØÅ]/.test(input);
   const hasNoWords = NORWEGIAN_INDICATOR_WORDS.test(input);
   NORWEGIAN_INDICATOR_WORDS.lastIndex = 0;
-  const hasEnWords = /\b(the|with|cinematic|portrait|lighting|mountain|sunset|standing|wearing)\b/i.test(
-    input
-  );
+  const hasEnWords = /\b(the|with|cinematic|portrait|lighting|mountain|sunset|standing|wearing)\b/i.test(input);
   if ((hasNoChars || hasNoWords) && hasEnWords) return "mixed";
   if (hasNoChars || hasNoWords) return "no";
   return "en";
@@ -1161,7 +1233,10 @@ function translateNorwegianConceptToStudioEnglish(rawPrompt) {
 // agents/studio-graph/intentParser.ts
 var CONVERSATIONAL_PREFIX_RE = /^(?:hei[,!\s]+)?(?:kan\s+du\s+|kunne\s+du\s+|vil\s+du\s+|vær\s+så\s+snill\s+(?:og|å)\s+|jeg\s+(?:vil|ønsker|skulle\s+ønske)\s+(?:gjerne\s+)?(?:at\s+du\s+|å\s+)?|prøv\s+å\s+|sørg\s+for\s+(?:å|at)\s+|gjør\s+sånn\s+at\s+|hadde\s+vært\s+(?:fint|supert|flott)\s+(?:om\s+du\s+|å\s+)?)+/giu;
 function stripConversationalWrappers(text) {
-  return text.trim().replace(CONVERSATIONAL_PREFIX_RE, "").replace(/\bkan\s+du\s+(fjerne|dempe|glatte|redusere|legge\s+til|bytte|endre|gjøre|lage|ta\s+bort|fikse|lysne)\b/giu, "$1").replace(/\?+$/g, "").trim();
+  return text.trim().replace(CONVERSATIONAL_PREFIX_RE, "").replace(
+    /\bkan\s+du\s+(fjerne|dempe|glatte|redusere|legge\s+til|bytte|endre|gjøre|lage|ta\s+bort|fikse|lysne)\b/giu,
+    "$1"
+  ).replace(/\?+$/g, "").trim();
 }
 function parseSemanticStudioIntent(rawPrompt, userPriorityNote = "", preTranslatedEnglish) {
   const trimmedNote = userPriorityNote.trim();
@@ -1187,12 +1262,12 @@ function parseSemanticStudioIntent(rawPrompt, userPriorityNote = "", preTranslat
     retouch.underEyeBrightenPct = Math.max(retouch.underEyeBrightenPct, 45);
     retouch.skinGlowWarmth = retouch.skinGlowWarmth || 18;
     retouch.eyeClarityPct = Math.max(retouch.eyeClarityPct, 55);
-    if (!/\b(?:bytt|endre|ta\s+på)\s+(?:klær|antrekk|dress|blazer|skjorte)/iu.test(
-      fullLower
-    )) {
+    if (!/\b(?:bytt|endre|ta\s+på)\s+(?:klær|antrekk|dress|blazer|skjorte)/iu.test(fullLower)) {
       retouch.keepOriginalClothes = true;
     }
-    actionsNo.push("Helhetlig LinkedIn-optimalisering (studiolys, rolig bakgrunn, frisk hud & skarpt blikk)");
+    actionsNo.push(
+      "Helhetlig LinkedIn-optimalisering (studiolys, rolig bakgrunn, frisk hud & skarpt blikk)"
+    );
     extraEnglishDirectives.push(
       "upgrade this photo into an optimal executive LinkedIn portrait with flattering soft three-point studio lighting, subtle warm skin tone balance, gently softened fatigue lines, crisp natural eye catchlights, and a clean softly vignette slate-blue/gray studio portrait backdrop while preserving the exact same person, hair, and existing attire"
     );
@@ -1204,9 +1279,7 @@ function parseSemanticStudioIntent(rawPrompt, userPriorityNote = "", preTranslat
     const isStrong = /større\s+del|store\s+deler|mesteparten|mye\s+mindre|kraftig|betydelig|ekstra|veldig|alle\s+rynke|helt\s+glatt|\b(?:8|10|12|15)\s*år\s+yngre|mye\s+yngre|major|most\s+of\s+the\s+wrinkles|significantly/iu.test(
       fullLower
     );
-    const isSubtle = /\blitt\s+(?:mindre\s+rynke|glattere)|svakt|forsiktig|diskret|ørlite/iu.test(
-      fullLower
-    ) && !isStrong;
+    const isSubtle = /\blitt\s+(?:mindre\s+rynke|glattere)|svakt|forsiktig|diskret|ørlite/iu.test(fullLower) && !isStrong;
     if (isStrong) {
       retouch.wrinkleSmoothPct = 86;
       actionsNo.push("Sterk rynkedemping (86 %)");
@@ -1253,7 +1326,9 @@ function parseSemanticStudioIntent(rawPrompt, userPriorityNote = "", preTranslat
   )) {
     retouch.eyeClarityPct = 65;
     actionsNo.push("Klarere blikk & \xF8yeglans");
-    extraEnglishDirectives.push("tack-sharp iris detail with natural studio catchlights in the eyes");
+    extraEnglishDirectives.push(
+      "tack-sharp iris detail with natural studio catchlights in the eyes"
+    );
   }
   if (/stort\s+smil|bredt\s+smil|vis(?:e)?\s+tenner|smil\s+mye/iu.test(fullLower)) {
     actionsNo.push("\xC5pent, bredt smil");
@@ -1291,12 +1366,16 @@ function parseSemanticStudioIntent(rawPrompt, userPriorityNote = "", preTranslat
     );
     extractedNegativesEn.push("lens glare, green reflection on glasses, eyeglass reflections");
   }
-  if (/\b(?:uten|ikke(?:\s+ha)?|fjern|ta\s+bort|barber\s+bort)\s+(?:skjegg(?:et)?|bart(?:en)?)|glattbarbert/iu.test(fullLower)) {
+  if (/\b(?:uten|ikke(?:\s+ha)?|fjern|ta\s+bort|barber\s+bort)\s+(?:skjegg(?:et)?|bart(?:en)?)|glattbarbert/iu.test(
+    fullLower
+  )) {
     actionsNo.push("Glattbarbert (uten skjegg)");
     extraEnglishDirectives.push("clean-shaven smooth jawline");
     extractedNegativesEn.push("beard, mustache, heavy stubble, facial hair");
   }
-  if (/\b(?:uten|ingen|ikke(?:\s+noe)?)\s+(?:tekst|skrift|bokstaver|logo|vannmerke)\b/iu.test(fullLower)) {
+  if (/\b(?:uten|ingen|ikke(?:\s+noe)?)\s+(?:tekst|skrift|bokstaver|logo|vannmerke)\b/iu.test(
+    fullLower
+  )) {
     actionsNo.push("Helt uten tekst/logo");
     extractedNegativesEn.push("text, letters, words, typography, signage, logo, watermark");
   }
@@ -1338,15 +1417,15 @@ function parseSemanticStudioIntent(rawPrompt, userPriorityNote = "", preTranslat
   if (exactTextToRender) {
     actionsNo.push(`Eksakt tekst: "${exactTextToRender}"`);
   }
-  const cleanedForTranslation = stripConversationalWrappers(combinedNo).replace(/\b(?:uten|ikke(?:\s+ha)?|dropp)\s+slips(?:et)?\b/giu, "med \xE5pen skjortekrage").replace(/\b(?:uten|ikke(?:\s+ha)?|dropp|fjern|ta\s+av)\s+briller|brillene\b/giu, "med klart ansikt").replace(/\b(?:uten|ingen)\s+(?:tekst|skrift|logo)\b/giu, "med ren flate");
+  const cleanedForTranslation = stripConversationalWrappers(combinedNo).replace(/\b(?:uten|ikke(?:\s+ha)?|dropp)\s+slips(?:et)?\b/giu, "med \xE5pen skjortekrage").replace(
+    /\b(?:uten|ikke(?:\s+ha)?|dropp|fjern|ta\s+av)\s+briller|brillene\b/giu,
+    "med klart ansikt"
+  ).replace(/\b(?:uten|ingen)\s+(?:tekst|skrift|logo)\b/giu, "med ren flate");
   const baseTranslated = preTranslatedEnglish && preTranslatedEnglish.trim().length > 0 ? stripConversationalWrappers(preTranslatedEnglish).replace(/^can\s+you\s+(?:please\s+)?/i, "").replace(/^please\s+/i, "") : enrichNorwegianLandmarks(
     translateNorwegianConceptToStudioEnglish(cleanedForTranslation),
     combinedNo
   );
-  const englishParts = [
-    ...extraEnglishDirectives,
-    baseTranslated
-  ].filter(Boolean);
+  const englishParts = [...extraEnglishDirectives, baseTranslated].filter(Boolean);
   const seen = /* @__PURE__ */ new Set();
   const dedupedEnglish = englishParts.filter((part) => {
     const key = part.toLowerCase().trim();
@@ -1530,7 +1609,9 @@ function executeStudioGraph(req, preTranslatedSubject, preParsedIntent) {
   const mentionsLinkedIn = /linkedin|cv[-\s]?bilde|jobbportrett|headshot|profilbilde|forretningsportrett/i.test(
     cleanPrompt
   );
-  const isInterior = req.genre === "architecture" && /(?:interiør|interior|stue|living room|kjøkken|kitchen|soverom|bedroom|baderom|bathroom|hjemmekontor|home office|(?<![\p{L}])bad(?![\p{L}]))/iu.test(`${priorityNote} ${cleanPrompt}`);
+  const isInterior = req.genre === "architecture" && /(?:interiør|interior|stue|living room|kjøkken|kitchen|soverom|bedroom|baderom|bathroom|hjemmekontor|home office|(?<![\p{L}])bad(?![\p{L}]))/iu.test(
+    `${priorityNote} ${cleanPrompt}`
+  );
   const positiveParts = [directedCore];
   if (isImageEditMode) {
     const wantsSkinRetouch = /rynke|glatt|hud|linjer|wrinkle|smooth\s+skin|forehead\s+lines/i.test(
@@ -1544,9 +1625,16 @@ function executeStudioGraph(req, preTranslatedSubject, preParsedIntent) {
     if (lightingSpec.id !== "auto") {
       positiveParts.push(lightingSpec.promptFragment);
     }
-    positiveParts.push(isInterior ? "photorealistic interior edit, natural lighting match" : "seamless photorealistic studio portrait edit, natural lighting match");
+    positiveParts.push(
+      isInterior ? "photorealistic interior edit, natural lighting match" : "seamless photorealistic studio portrait edit, natural lighting match"
+    );
   } else if (req.magicPrompt) {
-    positiveParts.push(...isInterior ? ["interior editorial photography", "plausible room geometry, straight verticals, coherent lighting and realistic material texture, furniture at believable scale"] : genreSpec.positiveTokens.slice(0, 2));
+    positiveParts.push(
+      ...isInterior ? [
+        "interior editorial photography",
+        "plausible room geometry, straight verticals, coherent lighting and realistic material texture, furniture at believable scale"
+      ] : genreSpec.positiveTokens.slice(0, 2)
+    );
     if (mentionsLinkedIn) {
       positiveParts.push(
         "authentic professional executive headshot, natural skin pores, approachable confident expression, flattering soft key light"
@@ -1719,9 +1807,25 @@ function executeStudioGraph(req, preTranslatedSubject, preParsedIntent) {
 // agents/builder-graph/runVerification.ts
 var __filename = fileURLToPath(import.meta.url);
 var __dirname = path.dirname(__filename);
-var ROOT = path.resolve(__dirname, "../..");
+function findRoot(start) {
+  let dir = start;
+  for (let i = 0; i < 6; i++) {
+    if (fs.existsSync(path.join(dir, "package.json"))) return dir;
+    dir = path.dirname(dir);
+  }
+  return path.resolve(start, "../..");
+}
+var ROOT = findRoot(__dirname);
 function runFilesystemBuilderVerification() {
-  const report = createStaticVerificationReport();
+  const staticReport = createStaticVerificationReport();
+  const read = (rel) => {
+    try {
+      return fs.readFileSync(path.join(ROOT, rel), "utf8");
+    } catch {
+      return "";
+    }
+  };
+  const has = (rel, needle) => typeof needle === "string" ? read(rel).includes(needle) : needle.test(read(rel));
   const requiredFiles = [
     "src/App.tsx",
     "src/components/StudioView.tsx",
@@ -1743,6 +1847,7 @@ function runFilesystemBuilderVerification() {
     "public/showcase/cyber-anime.jpg",
     "public/showcase/brand-emblem.jpg"
   ];
+  const sourcesAvailable = fs.existsSync(path.join(ROOT, "src"));
   const missingFiles = requiredFiles.filter((rel) => !fs.existsSync(path.join(ROOT, rel)));
   const sampleTrace = executeStudioGraph({
     prompt: "En r\xF8d sportsbil p\xE5 Trollstigen i regnv\xE6r ved solnedgang",
@@ -1755,9 +1860,53 @@ function runFilesystemBuilderVerification() {
     creativity: 4.5,
     batchCount: 1
   });
+  const views = ["Studio", "AgentGraph", "Darkroom", "Gallery", "EconomySettings"];
+  const tiers = Object.values(QUALITY_TIERS).map((t) => t.costNok);
+  const real = {
+    c1: {
+      passed: has("tailwind.config.js", /#07080C/i) && has("src/index.css", /#07080C/i),
+      evidence: "S\xF8ker etter #07080C i tailwind.config.js og src/index.css."
+    },
+    c2: {
+      passed: has("tailwind.config.js", "JetBrains Mono") && has("tailwind.config.js", "Inter"),
+      evidence: "S\xF8ker etter Inter og JetBrains Mono i tailwind.config.js."
+    },
+    c3: {
+      passed: views.every((v) => fs.existsSync(path.join(ROOT, `src/components/${v}View.tsx`))),
+      evidence: `Sjekker at ${views.length} visningskomponenter finnes i src/components.`
+    },
+    c4: {
+      passed: has("src/components/DarkroomView.tsx", /canvas/i),
+      evidence: "Sjekker at DarkroomView.tsx bruker Canvas."
+    },
+    c5: {
+      passed: sampleTrace.nodes.length >= 6 && Boolean(sampleTrace.masterPrompt),
+      evidence: `Kj\xF8rte studio-grafen: ${sampleTrace.nodes.length} noder utf\xF8rt.`
+    },
+    c6: {
+      passed: Object.keys(GENRES).length >= 9,
+      evidence: `${Object.keys(GENRES).length} sjangre i katalogen.`
+    },
+    c7: {
+      passed: [0, 0.04, 0.38, 0.42].every((n) => tiers.includes(n)),
+      evidence: `Kvalitetsniv\xE5er i katalogen (NOK): ${tiers.join(", ")}.`
+    },
+    c8: {
+      passed: has("server/providers.ts", /fal/i) && has("server/providers.ts", /together/i) && has("server/providers.ts", /openai/i) && has("server/providers.ts", /gemini/i),
+      evidence: "Sjekker at server/providers.ts har adaptere for fal, Together, OpenAI og Gemini."
+    }
+  };
+  const report = buildVerificationReport(
+    staticReport.checks.map(({ score: _score, ...c }) => ({
+      ...c,
+      ...real[c.id] ?? { passed: false, evidence: "Ingen sjekk implementert." }
+    }))
+  );
   return {
+    ...staticReport,
     ...report,
-    filesystemVerified: missingFiles.length === 0,
+    sourcesAvailable,
+    filesystemVerified: sourcesAvailable && missingFiles.length === 0,
     missingFiles,
     samplePipelineCheck: {
       inputNo: sampleTrace.originalPrompt,
@@ -1767,17 +1916,80 @@ function runFilesystemBuilderVerification() {
     }
   };
 }
-if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+if (process.argv[1] && /runVerification\.[cm]?[jt]s$/.test(process.argv[1])) {
   const result = runFilesystemBuilderVerification();
   console.log("\n=== IMAGECREATOR MULTI-AGENT BUILDER VERIFICATION ===");
-  console.log(`Graph: ${result.graphId} | Score: ${result.overallScore}/10 (Gate >= ${result.threshold})`);
-  console.log(`Filesystem complete: ${result.filesystemVerified ? "JA (100%)" : `Mangler: ${result.missingFiles.join(", ")}`}`);
-  console.log(`Sample Norsk -> Studio Prompt: "${result.samplePipelineCheck.outputMasterPrompt.slice(0, 110)}..."`);
+  const passedCount = result.checks.filter((c) => c.passed).length;
+  console.log(`Graph: ${result.graphId} | Sjekker best\xE5tt: ${passedCount}/${result.checks.length}`);
+  console.log(
+    `Filsystem komplett: ${result.filesystemVerified ? "JA" : `Mangler: ${result.missingFiles.join(", ")}`}`
+  );
+  console.log(
+    `Sample Norsk -> Studio Prompt: "${result.samplePipelineCheck.outputMasterPrompt.slice(0, 110)}..."`
+  );
   for (const check of result.checks) {
-    console.log(`  [OK ${check.score.toFixed(1)}] (${check.dimension}) ${check.check}`);
+    console.log(`  [${check.passed ? "OK" : "FEIL"}] (${check.dimension}) ${check.check}`);
   }
+  if (!result.filesystemVerified || !result.passedGate) process.exitCode = 1;
   console.log("=====================================================\n");
 }
+
+// server/rateLimit.ts
+function createWindowLimiter(opts) {
+  const { max, windowMs } = opts;
+  const maxKeys = opts.maxKeys ?? 1e4;
+  const hits = /* @__PURE__ */ new Map();
+  let lastPrune = 0;
+  function prune(now) {
+    if (now - lastPrune < Math.min(windowMs, 6e4) && hits.size < maxKeys) return;
+    lastPrune = now;
+    for (const [key, stamps] of hits) {
+      const fresh = stamps.filter((t) => now - t < windowMs);
+      if (fresh.length === 0) hits.delete(key);
+      else hits.set(key, fresh);
+    }
+    while (hits.size >= maxKeys) {
+      const oldest = hits.keys().next().value;
+      if (oldest === void 0) break;
+      hits.delete(oldest);
+    }
+  }
+  function state(key, now) {
+    const stamps = (hits.get(key) || []).filter((t) => now - t < windowMs);
+    if (stamps.length >= max) {
+      const retryAfterSec = Math.max(1, Math.ceil((stamps[0] + windowMs - now) / 1e3));
+      return { stamps, result: { ok: false, retryAfterSec } };
+    }
+    return { stamps, result: { ok: true } };
+  }
+  return {
+    hit(key, now = Date.now()) {
+      prune(now);
+      const { stamps, result } = state(key, now);
+      if (!result.ok) {
+        hits.set(key, stamps);
+        return result;
+      }
+      stamps.push(now);
+      hits.set(key, stamps);
+      return result;
+    },
+    peek(key, now = Date.now()) {
+      return state(key, now).result;
+    },
+    size: () => hits.size
+  };
+}
+function envInt(name, fallback) {
+  const n = Number(process.env[name]);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
+}
+var POST_MAX = envInt("RATE_LIMIT_POST_PER_MIN", 30);
+var POST_WINDOW_MS = 6e4;
+var PIN_MAX = envInt("RATE_LIMIT_PIN_FAILS", 8);
+var PIN_WINDOW_MS = 10 * 6e4;
+var postLimiter = createWindowLimiter({ max: POST_MAX, windowMs: POST_WINDOW_MS });
+var pinFailLimiter = createWindowLimiter({ max: PIN_MAX, windowMs: PIN_WINDOW_MS });
 
 // server/vercel/httpUtil.ts
 var MAX_BODY_BYTES = 8 * 1024 * 1024;

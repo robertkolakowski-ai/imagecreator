@@ -6,23 +6,15 @@ import {
   StudioGraphExecutionResult,
   StudioGraphTraceNode,
 } from '../types';
-import {
-  ASPECT_RATIOS,
-  GENRES,
-  LENSES,
-  LIGHTING_PRESETS,
-  QUALITY_TIERS,
-} from './catalog';
-import {
-  detectPromptLanguage,
-  extractQuotedText,
-} from './dictionary';
+import { ASPECT_RATIOS, GENRES, LENSES, LIGHTING_PRESETS, QUALITY_TIERS } from './catalog';
+import { detectPromptLanguage, extractQuotedText } from './dictionary';
 import { parseSemanticStudioIntent } from './intentParser';
 
 export const STUDIO_RUNTIME_BLUEPRINT: AgentGraphBlueprint = {
   id: 'studio-runtime-graph',
   title: 'Runtime Bilde-Agentgraf (Studio Pipeline)',
-  subtitle: '6 spesialiserte AI-agenter som transformerer en kort norsk idé til et ferdig kalibrert mesterbilde',
+  subtitle:
+    '6 spesialiserte AI-agenter som transformerer en kort norsk idé til et ferdig kalibrert mesterbilde',
   version: '2.4.0',
   nodes: [
     {
@@ -152,8 +144,7 @@ export function executeStudioGraph(
   const lang = detectPromptLanguage(`${priorityNote} ${cleanPrompt}`.trim());
   const quotedText = extractQuotedText(`${priorityNote} ${cleanPrompt}`.trim());
   const resolvedIntent: ParsedStudioIntent =
-    preParsedIntent ??
-    parseSemanticStudioIntent(cleanPrompt, priorityNote, preTranslatedSubject);
+    preParsedIntent ?? parseSemanticStudioIntent(cleanPrompt, priorityNote, preTranslatedSubject);
 
   const mentionsPerson =
     /(?<![\p{L}\p{N}])(kvinne|dame|mann|person|ansikt|portrett|jente|gutt|barn|fisker|modell|woman|lady|man|girl|boy|portrait|person)(?![\p{L}\p{N}])/iu.test(
@@ -214,20 +205,24 @@ export function executeStudioGraph(
   const isImageEditMode = Boolean(
     req.hasReferenceImage || req.specialistModel === 'flux_kontext_edit'
   );
-  const mentionsLinkedIn = /linkedin|cv[-\s]?bilde|jobbportrett|headshot|profilbilde|forretningsportrett/i.test(
-    cleanPrompt
-  );
+  const mentionsLinkedIn =
+    /linkedin|cv[-\s]?bilde|jobbportrett|headshot|profilbilde|forretningsportrett/i.test(
+      cleanPrompt
+    );
 
   // Interior cues are neutral and never prescribe a style, room contents or time of day.
-  const isInterior = req.genre === 'architecture' && /(?:interiør|interior|stue|living room|kjøkken|kitchen|soverom|bedroom|baderom|bathroom|hjemmekontor|home office|(?<![\p{L}])bad(?![\p{L}]))/iu.test(`${priorityNote} ${cleanPrompt}`);
+  const isInterior =
+    req.genre === 'architecture' &&
+    /(?:interiør|interior|stue|living room|kjøkken|kitchen|soverom|bedroom|baderom|bathroom|hjemmekontor|home office|(?<![\p{L}])bad(?![\p{L}]))/iu.test(
+      `${priorityNote} ${cleanPrompt}`
+    );
   const positiveParts: string[] = [directedCore];
 
   if (isImageEditMode) {
     // I FLUX Kontext / Qwen-Image-Edit skal instruksen bevare identitet, men respektere evt. hud-/rynkeretusj!
-    const wantsSkinRetouch =
-      /rynke|glatt|hud|linjer|wrinkle|smooth\s+skin|forehead\s+lines/i.test(
-        `${cleanPrompt} ${directedCore}`
-      );
+    const wantsSkinRetouch = /rynke|glatt|hud|linjer|wrinkle|smooth\s+skin|forehead\s+lines/i.test(
+      `${cleanPrompt} ${directedCore}`
+    );
     if (
       mentionsPerson ||
       mentionsLinkedIn ||
@@ -242,11 +237,20 @@ export function executeStudioGraph(
     if (lightingSpec.id !== 'auto') {
       positiveParts.push(lightingSpec.promptFragment);
     }
-    positiveParts.push(isInterior ? 'photorealistic interior edit, natural lighting match' : 'seamless photorealistic studio portrait edit, natural lighting match');
+    positiveParts.push(
+      isInterior
+        ? 'photorealistic interior edit, natural lighting match'
+        : 'seamless photorealistic studio portrait edit, natural lighting match'
+    );
   } else if (req.magicPrompt) {
-    positiveParts.push(...(isInterior
-      ? ['interior editorial photography', 'plausible room geometry, straight verticals, coherent lighting and realistic material texture, furniture at believable scale']
-      : genreSpec.positiveTokens.slice(0, 2)));
+    positiveParts.push(
+      ...(isInterior
+        ? [
+            'interior editorial photography',
+            'plausible room geometry, straight verticals, coherent lighting and realistic material texture, furniture at believable scale',
+          ]
+        : genreSpec.positiveTokens.slice(0, 2))
+    );
     if (mentionsLinkedIn) {
       positiveParts.push(
         'authentic professional executive headshot, natural skin pores, approachable confident expression, flattering soft key light'
@@ -275,7 +279,9 @@ export function executeStudioGraph(
   const negativeList = [
     ...(req.negativePrompt ? [req.negativePrompt.trim()] : []),
     ...resolvedIntent.extractedNegativesEn,
-    ...(isInterior ? ['warped perspective', 'crooked walls', 'fisheye distortion'] : genreSpec.negativeTokens),
+    ...(isInterior
+      ? ['warped perspective', 'crooked walls', 'fisheye distortion']
+      : genreSpec.negativeTokens),
     'blurry, low quality, jpeg artifacts, watermark, signature, cropped',
   ];
   const compiledNegativePrompt = Array.from(new Set(negativeList.filter(Boolean))).join(', ');

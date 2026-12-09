@@ -1,7 +1,15 @@
 import { executeStudioGraph } from '../../agents/studio-graph/executeStudioGraph';
 import { StudioGenerationRequest } from '../../agents/types';
 import { interpretStudioInstructionServer } from '../intentInterpreter';
-import { NodeReq, NodeRes, readJsonBody, sendJson } from './httpUtil';
+import {
+  NodeReq,
+  NodeRes,
+  readJsonBody,
+  rejectIfInvalid,
+  rejectIfRateLimited,
+  sendJson,
+} from './httpUtil';
+import { validatePlanBody } from '../validation';
 
 type PlanRequestPayload = StudioGenerationRequest & {
   accessPin?: string;
@@ -19,6 +27,9 @@ export default async function handler(req: NodeReq, res: NodeRes) {
     return;
   }
 
+  if (await rejectIfRateLimited(req, res)) return;
+  if (rejectIfInvalid(req, res, validatePlanBody)) return;
+
   try {
     const payload = await readJsonBody<PlanRequestPayload>(req);
     const rawPrompt = String(payload.prompt || '');
@@ -27,8 +38,8 @@ export default async function handler(req: NodeReq, res: NodeRes) {
       : '';
     const isImageEdit = Boolean(
       payload.hasReferenceImage ||
-        payload.referenceImageDataUrl ||
-        payload.specialistModel === 'flux_kontext_edit'
+      payload.referenceImageDataUrl ||
+      payload.specialistModel === 'flux_kontext_edit'
     );
 
     const parsedIntent = await interpretStudioInstructionServer({

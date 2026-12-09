@@ -14,7 +14,24 @@ test('briefen inneholder bare valgte felt og kan nullstilles', () => {
 
 test('gjenbruk gjenoppretter innstillinger og fjerner gammel referanse', () => {
   const previous = { referenceImageDataUrl: 'old', creativity: 4 } as StudioFormState;
-  const item = { promptNo: 'Stue', genre: 'architecture', qualityTier: 'free', aspectRatio: '16:9', lens: 'auto', lighting: 'auto', seed: 42, generationSettings: { negativePrompt: 'rot', specialistModel: 'auto', magicPrompt: false, creativity: 6, batchCount: 2, seedLocked: true, hasReferenceImage: false } } as StudioImageItem;
+  const item = {
+    promptNo: 'Stue',
+    genre: 'architecture',
+    qualityTier: 'free',
+    aspectRatio: '16:9',
+    lens: 'auto',
+    lighting: 'auto',
+    seed: 42,
+    generationSettings: {
+      negativePrompt: 'rot',
+      specialistModel: 'auto',
+      magicPrompt: false,
+      creativity: 6,
+      batchCount: 2,
+      seedLocked: true,
+      hasReferenceImage: false,
+    },
+  } as StudioImageItem;
   const restored = restoreStudioForm(previous, item);
   assert.equal(restored.prompt, 'Stue');
   assert.equal(restored.negativePrompt, 'rot');
@@ -23,5 +40,12 @@ test('gjenbruk gjenoppretter innstillinger og fjerner gammel referanse', () => {
   assert.equal(restored.seedLocked, true);
   assert.equal(restored.seedValue, 42);
   assert.equal(restored.referenceImageDataUrl, null);
-  assert.equal(restoreStudioForm(previous, { ...item, compareBeforeUrl: 'reference', generationSettings: { ...item.generationSettings!, hasReferenceImage: true } }).referenceImageDataUrl, 'reference');
+  assert.equal(
+    restoreStudioForm(previous, {
+      ...item,
+      compareBeforeUrl: 'reference',
+      generationSettings: { ...item.generationSettings!, hasReferenceImage: true },
+    }).referenceImageDataUrl,
+    'reference'
+  );
 });

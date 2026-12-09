@@ -83,8 +83,7 @@ function runSeparableBilateralPass(
         const dg = src[nIdx + 1] - g0;
         const db = src[nIdx + 2] - b0;
         const colorDist2 = (dr * dr + dg * dg + db * db) * 0.3333;
-        const wgt =
-          spatialLut[nx - x + radius] * Math.exp(-colorDist2 * inv2SigmaColor2);
+        const wgt = spatialLut[nx - x + radius] * Math.exp(-colorDist2 * inv2SigmaColor2);
         sumR += src[nIdx] * wgt;
         sumG += src[nIdx + 1] * wgt;
         sumB += src[nIdx + 2] * wgt;
@@ -118,8 +117,7 @@ function runSeparableBilateralPass(
         const dg = tmp[nIdx + 1] - g0;
         const db = tmp[nIdx + 2] - b0;
         const colorDist2 = (dr * dr + dg * dg + db * db) * 0.3333;
-        const wgt =
-          spatialLut[ny - y + radius] * Math.exp(-colorDist2 * inv2SigmaColor2);
+        const wgt = spatialLut[ny - y + radius] * Math.exp(-colorDist2 * inv2SigmaColor2);
         sumR += tmp[nIdx] * wgt;
         sumG += tmp[nIdx + 1] * wgt;
         sumB += tmp[nIdx + 2] * wgt;
@@ -141,21 +139,14 @@ export async function applyPortraitSkinRetouch(
   optionsOrPct: number | PortraitRetouchOptions
 ): Promise<string> {
   const opts: PortraitRetouchOptions =
-    typeof optionsOrPct === 'number'
-      ? { wrinkleSmoothPct: optionsOrPct }
-      : optionsOrPct;
+    typeof optionsOrPct === 'number' ? { wrinkleSmoothPct: optionsOrPct } : optionsOrPct;
 
   const wrinklePct = Math.max(0, Math.min(100, opts.wrinkleSmoothPct || 0));
   const underEyePct = Math.max(0, Math.min(100, opts.underEyeBrightenPct || 0));
   const glowWarmth = Math.max(-40, Math.min(50, opts.skinGlowWarmth || 0));
   const eyeClarity = Math.max(0, Math.min(100, opts.eyeClarityPct || 0));
 
-  if (
-    wrinklePct <= 2 &&
-    underEyePct <= 2 &&
-    Math.abs(glowWarmth) <= 2 &&
-    eyeClarity <= 2
-  ) {
+  if (wrinklePct <= 2 && underEyePct <= 2 && Math.abs(glowWarmth) <= 2 && eyeClarity <= 2) {
     return sourceImageUrl;
   }
 
@@ -207,14 +198,9 @@ export async function applyPortraitSkinRetouch(
       // 1. Rynkedemping + ekstra løft i mørke rynkesøkk
       if (strength > 0) {
         const isWrinkleTrough = lumDiff > 2.0;
-        const localBlend = Math.min(
-          0.97,
-          skinW * strength * (isWrinkleTrough ? 1.24 : 0.88)
-        );
+        const localBlend = Math.min(0.97, skinW * strength * (isWrinkleTrough ? 1.24 : 0.88));
         const troughExtraLift =
-          isWrinkleTrough && wrinklePct >= 65
-            ? Math.min(14, lumDiff * 0.35 * strength * skinW)
-            : 0;
+          isWrinkleTrough && wrinklePct >= 65 ? Math.min(14, lumDiff * 0.35 * strength * skinW) : 0;
         // 1 % mikro-hudkorn så ansiktet aldri ser ut som voks/plastikk
         const grain = (((i * 2654435761) >>> 24) / 255 - 0.5) * 2.0 * localBlend;
 

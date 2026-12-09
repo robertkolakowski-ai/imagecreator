@@ -13,6 +13,8 @@ import {
   Trash2,
 } from 'lucide-react';
 import { StudioImageItem } from '../types/studio';
+import { LazyImage } from './LazyImage';
+import { Badge, Button, Chip, EmptyState, IconButton, TextInput } from './ui';
 
 interface GalleryViewProps {
   items: StudioImageItem[];
@@ -40,11 +42,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
   const filtered = useMemo(() => {
     return items.filter((item) => {
       if (genreFilter === 'favorites' && !item.isFavorite) return false;
-      if (
-        genreFilter !== 'all' &&
-        genreFilter !== 'favorites' &&
-        item.genre !== genreFilter
-      ) {
+      if (genreFilter !== 'all' && genreFilter !== 'favorites' && item.genre !== genreFilter) {
         return false;
       }
       if (query.trim()) {
@@ -67,25 +65,27 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
           <div>
             <h1 className="text-lg font-semibold text-white flex items-center gap-2">
               <span>Studio-galleri & Høykapasitets Arkiv</span>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 inline-flex items-center gap-1">
-                <Database className="w-3 h-3" />
+              <Badge variant="success" className="font-mono">
+                <Database className="w-3 h-3" aria-hidden="true" />
                 IndexedDB Lagring
-              </span>
+              </Badge>
             </h1>
             <p className="text-xs text-zinc-400">
-              Alle bilder lagres i full oppløsning i nettleserens IndexedDB. Du kan også ta sikkerhetskopi av hele biblioteket til fil (.json).
+              Alle bilder lagres i full oppløsning i nettleserens IndexedDB. Du kan også ta
+              sikkerhetskopi av hele biblioteket til fil (.json).
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {onExportLibraryJson && (
-              <button
+              <Button
+                variant="secondary"
+                size="sm"
                 onClick={onExportLibraryJson}
-                className="px-3 py-2 rounded-xl bg-[#090B11] hover:bg-white/[0.06] border border-white/10 text-xs text-zinc-200 flex items-center gap-1.5"
+                icon={<FileDown className="w-3.5 h-3.5 text-indigo-400" aria-hidden="true" />}
               >
-                <FileDown className="w-3.5 h-3.5 text-indigo-400" />
-                <span>Sikkerhetskopi (.json)</span>
-              </button>
+                Sikkerhetskopi (.json)
+              </Button>
             )}
             {onImportLibraryJson && (
               <>
@@ -99,84 +99,87 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                   }}
                   className="hidden"
                 />
-                <button
+                <Button
+                  variant="secondary"
+                  size="sm"
                   onClick={() => importRef.current?.click()}
-                  className="px-3 py-2 rounded-xl bg-[#090B11] hover:bg-white/[0.06] border border-white/10 text-xs text-zinc-200 flex items-center gap-1.5"
+                  icon={<FileUp className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />}
                 >
-                  <FileUp className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Importer (.json)</span>
-                </button>
+                  Importer (.json)
+                </Button>
               </>
             )}
 
             <div className="relative w-full sm:w-64">
-              <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
+              <Search
+                className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2"
+                aria-hidden="true"
+              />
+              <TextInput
+                type="search"
+                aria-label="Søk i galleriet"
                 placeholder="Søk i motiver, stiler eller stedsnavn..."
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                className="w-full bg-[#090B11] border border-white/[0.08] rounded-xl pl-9 pr-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-indigo-400"
+                className="pl-9 pr-3 py-2 text-xs rounded-xl"
               />
             </div>
           </div>
         </div>
 
         {/* Sjanger-piller */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-          <button
+        <div
+          className="flex items-center gap-1.5 overflow-x-auto pb-1"
+          role="group"
+          aria-label="Filtrer etter sjanger"
+        >
+          <Chip
+            pressed={genreFilter === 'all'}
             onClick={() => setGenreFilter('all')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition ${
-              genreFilter === 'all'
-                ? 'bg-indigo-500/25 text-white ring-1 ring-indigo-400/40'
-                : 'bg-[#0C0F18] text-zinc-400 hover:text-zinc-200'
-            }`}
+            className="whitespace-nowrap"
           >
-            Alle ({items.length})
-          </button>
+            Alle ({items.length}
+            {items.some((i) => i.isShowcasePreset) ? ', inkl. eksempler' : ''})
+          </Chip>
 
-          <button
+          <Chip
+            pressed={genreFilter === 'favorites'}
             onClick={() => setGenreFilter('favorites')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap flex items-center gap-1 transition ${
-              genreFilter === 'favorites'
-                ? 'bg-rose-500/25 text-rose-200 ring-1 ring-rose-400/40'
-                : 'bg-[#0C0F18] text-zinc-400 hover:text-zinc-200'
-            }`}
+            className="whitespace-nowrap"
           >
-            <Heart className="w-3 h-3 fill-current" />
+            <Heart className="w-3 h-3 fill-current" aria-hidden="true" />
             <span>Favoritter</span>
-          </button>
+          </Chip>
 
           {(Object.keys(GENRES) as GenreId[]).map((gId) => (
-            <button
+            <Chip
               key={gId}
+              pressed={genreFilter === gId}
               onClick={() => setGenreFilter(gId)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition ${
-                genreFilter === gId
-                  ? 'bg-indigo-500/25 text-white ring-1 ring-indigo-400/40'
-                  : 'bg-[#0C0F18] text-zinc-400 hover:text-zinc-200'
-              }`}
+              className="whitespace-nowrap"
             >
               {GENRES[gId].shortLabel}
-            </button>
+            </Chip>
           ))}
         </div>
       </div>
 
       {/* Bildegitter */}
       {filtered.length === 0 ? (
-        <div className="studio-surface rounded-2xl p-12 text-center">
-          <p className="text-sm text-zinc-300">Ingen bilder matchet filteret ditt.</p>
-          <button
-            onClick={() => {
-              setGenreFilter('all');
-              setQuery('');
-            }}
-            className="mt-3 px-4 py-2 rounded-xl bg-indigo-600 text-xs font-medium text-white"
-          >
-            Vis alle bilder
-          </button>
-        </div>
+        <EmptyState
+          className="studio-surface rounded-2xl"
+          title="Ingen bilder matchet filteret ditt."
+          action={
+            <Button
+              onClick={() => {
+                setGenreFilter('all');
+                setQuery('');
+              }}
+            >
+              Vis alle bilder
+            </Button>
+          }
+        />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
           {filtered.map((item) => {
@@ -186,38 +189,40 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                 key={item.id}
                 className="studio-card rounded-2xl overflow-hidden flex flex-col justify-between group"
               >
-                <div className="relative aspect-[16/10] bg-[#0B0D14] overflow-hidden">
-                  <img
+                <div className="relative">
+                  <LazyImage
                     src={item.imageUrl}
                     alt={item.title}
-                    loading="lazy"
+                    wrapperClassName="aspect-[16/10] bg-[#0B0D14]"
                     className="w-full h-full object-cover group-hover:scale-[1.03] transition duration-500"
                   />
 
                   <div className="absolute top-3 left-3 flex items-center gap-1.5">
-                    <span
-                      className="px-2 py-0.5 rounded-md text-[10px] font-mono font-medium bg-black/70 backdrop-blur-md text-white border border-white/15"
-                    >
+                    <span className="px-2 py-0.5 rounded-md text-[11px] font-mono font-medium bg-black/70 backdrop-blur-md text-white border border-white/15">
                       {g.shortLabel}
                     </span>
-                    <span className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-black/70 backdrop-blur-md text-emerald-300 border border-white/10">
-                      {item.costNok === 0
-                        ? '0 kr'
-                        : `${Math.round(item.costNok * 100)} øre`}
-                    </span>
+                    {item.isShowcasePreset ? (
+                      <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-black/70 backdrop-blur-md text-amber-200 border border-amber-400/40">
+                        Eksempel
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-md text-[11px] font-mono bg-black/70 backdrop-blur-md text-emerald-300 border border-white/10">
+                        {item.costNok === 0 ? '0 kr' : `${Math.round(item.costNok * 100)} øre`}
+                      </span>
+                    )}
                   </div>
 
                   <button
                     onClick={() => onToggleFavorite(item.id)}
-                    className={`absolute top-3 right-3 p-2 rounded-full backdrop-blur-md border transition ${
+                    aria-label={item.isFavorite ? 'Fjern fra favoritter' : 'Legg til i favoritter'}
+                    aria-pressed={Boolean(item.isFavorite)}
+                    className={`absolute top-3 right-3 p-2 [@media(pointer:coarse)]:p-3 rounded-full backdrop-blur-md border transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400 ${
                       item.isFavorite
                         ? 'bg-rose-500/80 border-rose-300/40 text-white'
                         : 'bg-black/55 border-white/15 text-zinc-300 hover:text-white'
                     }`}
                   >
-                    <Heart
-                      className={`w-3.5 h-3.5 ${item.isFavorite ? 'fill-current' : ''}`}
-                    />
+                    <Heart className={`w-3.5 h-3.5 ${item.isFavorite ? 'fill-current' : ''}`} />
                   </button>
                 </div>
 
@@ -232,7 +237,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                   </div>
 
                   <div className="space-y-3 pt-2 border-t border-white/[0.06]">
-                    <div className="flex items-center justify-between text-[10px] font-mono text-zinc-500">
+                    <div className="flex items-center justify-between text-[11px] font-mono text-zinc-400">
                       <span>{LENSES[item.lens]?.focalBadge || 'AUTO'}</span>
                       <span>
                         {item.width}×{item.height}px
@@ -241,39 +246,41 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                     </div>
 
                     <div className="flex items-center gap-1.5">
-                      <button
+                      <Button
+                        size="sm"
                         onClick={() => onUseRecipeInStudio(item)}
-                        className="flex-1 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium flex items-center justify-center gap-1.5 transition"
+                        icon={<Sparkles className="w-3.5 h-3.5" aria-hidden="true" />}
+                        className="flex-1 py-2"
                       >
-                        <Sparkles className="w-3.5 h-3.5" />
-                        <span>Bruk oppskrift</span>
-                      </button>
+                        Bruk oppskrift
+                      </Button>
 
-                      <button
+                      <IconButton
                         onClick={() => onOpenInDarkroom(item)}
-                        className="p-2 rounded-xl bg-[#141826] hover:bg-white/10 text-zinc-300 border border-white/[0.08]"
+                        className="bg-[#141826] border border-white/[0.08]"
                         title="Åpne i Mørkerom"
-                      >
-                        <SlidersHorizontal className="w-3.5 h-3.5" />
-                      </button>
+                        aria-label="Åpne i Mørkerom"
+                        icon={<SlidersHorizontal className="w-3.5 h-3.5" />}
+                      />
 
                       <a
                         href={item.imageUrl}
                         download={`imagecreator-${item.seed}.jpg`}
-                        className="p-2 rounded-xl bg-[#141826] hover:bg-white/10 text-zinc-300 border border-white/[0.08]"
+                        className="inline-flex items-center justify-center w-9 h-9 [@media(pointer:coarse)]:min-w-[44px] [@media(pointer:coarse)]:min-h-[44px] rounded-lg bg-[#141826] hover:bg-white/10 text-zinc-300 border border-white/[0.08] focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400"
                         title="Last ned bilde"
+                        aria-label="Last ned bilde"
                       >
-                        <Download className="w-3.5 h-3.5" />
+                        <Download className="w-3.5 h-3.5" aria-hidden="true" />
                       </a>
 
                       {!item.isShowcasePreset && (
-                        <button
+                        <IconButton
                           onClick={() => onDeleteItem(item.id)}
-                          className="p-2 rounded-xl bg-[#141826] hover:bg-rose-500/20 text-zinc-400 hover:text-rose-300 border border-white/[0.08]"
+                          className="bg-[#141826] border border-white/[0.08] hover:bg-rose-500/20 hover:text-rose-300"
                           title="Slett fra lokal historikk"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                          aria-label="Slett fra lokal historikk"
+                          icon={<Trash2 className="w-3.5 h-3.5" />}
+                        />
                       )}
                     </div>
                   </div>

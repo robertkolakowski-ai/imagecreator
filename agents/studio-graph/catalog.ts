@@ -1,10 +1,4 @@
-import {
-  AspectRatioId,
-  GenreId,
-  LensPresetId,
-  LightingPresetId,
-  QualityTierId,
-} from '../types';
+import { AspectRatioId, GenreId, LensPresetId, LightingPresetId, QualityTierId } from '../types';
 
 export interface GenreSpec {
   id: GenreId;
@@ -189,12 +183,7 @@ export const GENRES: Record<GenreId, GenreSpec> = {
       'tactile miniature craftsmanship',
       'cinematic volumetric depth',
     ],
-    negativeTokens: [
-      'low-poly',
-      'flat mobile game textures',
-      'jagged aliasing',
-      'unlit shaders',
-    ],
+    negativeTokens: ['low-poly', 'flat mobile game textures', 'jagged aliasing', 'unlit shaders'],
     defaultLens: '50mm-leica',
     defaultLighting: 'golden-hour',
     recommendedLut: 'vivid-cinema',
@@ -212,12 +201,7 @@ export const GENRES: Record<GenreId, GenreSpec> = {
       'crisp expressive linework',
       'luminous painterly sky and dramatic light rays',
     ],
-    negativeTokens: [
-      'western 3d CGI',
-      'blurry lineart',
-      'anatomical distortion',
-      'generic sketch',
-    ],
+    negativeTokens: ['western 3d CGI', 'blurry lineart', 'anatomical distortion', 'generic sketch'],
     defaultLens: '35mm-f2',
     defaultLighting: 'cinema-noir',
     recommendedLut: 'vivid-cinema',
@@ -270,7 +254,8 @@ export const LENSES: Record<LensPresetId, LensSpec> = {
     label: 'Portrett & Bokeh',
     focalBadge: '85mm f/1.4',
     description: 'Myk uskarp bakgrunn og flatterende ansiktsproporsjoner',
-    promptFragment: 'shot on 85mm prime lens at f/1.4, shallow depth of field, creamy background separation',
+    promptFragment:
+      'shot on 85mm prime lens at f/1.4, shallow depth of field, creamy background separation',
   },
   '35mm-f2': {
     id: '35mm-f2',
@@ -284,14 +269,16 @@ export const LENSES: Record<LensPresetId, LensSpec> = {
     label: 'Vidvinkel & Natur',
     focalBadge: '24mm f/2.8',
     description: 'Storslått dybde for landskap, fjorder og arkitektur',
-    promptFragment: 'shot on 24mm wide-angle f/2.8 lens, expansive depth and crisp edge-to-edge clarity',
+    promptFragment:
+      'shot on 24mm wide-angle f/2.8 lens, expansive depth and crisp edge-to-edge clarity',
   },
   '100mm-macro': {
     id: '100mm-macro',
     label: 'Makro & Produkt',
     focalBadge: '100mm Macro',
     description: 'Ekstrem detaljskarphet i vanndråper, stoff, mat og glass',
-    promptFragment: 'shot on 100mm f/2.8 macro lens, microscopic material detail and crisp specular highlights',
+    promptFragment:
+      'shot on 100mm f/2.8 macro lens, microscopic material detail and crisp specular highlights',
   },
   '50mm-leica': {
     id: '50mm-leica',
@@ -320,25 +307,29 @@ export const LIGHTING_PRESETS: Record<LightingPresetId, LightingSpec> = {
     id: 'golden-hour',
     label: 'Gyllen time',
     description: 'Lav, varm kveldssol med lange myke skygger',
-    promptFragment: 'warm golden hour sunlight at low angle, soft directional rim light, atmospheric warmth',
+    promptFragment:
+      'warm golden hour sunlight at low angle, soft directional rim light, atmospheric warmth',
   },
   'nordic-overcast': {
     id: 'nordic-overcast',
     label: 'Nordisk dagslys',
     description: 'Diffust, kjølig og ekstremt flatterende vindus-/skylys',
-    promptFragment: 'soft diffused Scandinavian overcast daylight, gentle tonal roll-off, authentic natural shadows',
+    promptFragment:
+      'soft diffused Scandinavian overcast daylight, gentle tonal roll-off, authentic natural shadows',
   },
   'studio-softbox': {
     id: 'studio-softbox',
     label: 'Proff Studiolys',
     description: 'Tre-punkts Profoto softboks med presis kantbelysning',
-    promptFragment: 'three-point Profoto studio softbox lighting, crisp rim light separation, controlled reflections',
+    promptFragment:
+      'three-point Profoto studio softbox lighting, crisp rim light separation, controlled reflections',
   },
   'cinema-noir': {
     id: 'cinema-noir',
     label: 'Dramatisk Kinolys',
     description: 'Dyp chiaroscuro-kontrast og stemningsfulle lyskjegler',
-    promptFragment: 'dramatic Roger Deakins inspired cinematic lighting, volumetric light beams, deep rich shadows',
+    promptFragment:
+      'dramatic Roger Deakins inspired cinematic lighting, volumetric light beams, deep rich shadows',
   },
   'blue-hour': {
     id: 'blue-hour',

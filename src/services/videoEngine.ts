@@ -1,18 +1,11 @@
+import { apiErrorFromResponse, isFinalApiError, safeParseJson } from './studioApiError';
 import { Client } from '@gradio/client';
 import { ProviderApiKeys } from '../types/studio';
 
 export type VideoMotionPresetId =
-  | 'dolly_in'
-  | 'portrait_breathe'
-  | 'nordic_pan'
-  | 'cinema_crane'
-  | 'dramatic_pullback';
+  'dolly_in' | 'portrait_breathe' | 'nordic_pan' | 'cinema_crane' | 'dramatic_pullback';
 
-export type VideoEngineChoice =
-  | 'cinema_free'
-  | 'ltx_free'
-  | 'ltx_fal'
-  | 'kling_fal';
+export type VideoEngineChoice = 'cinema_free' | 'ltx_free' | 'ltx_fal' | 'kling_fal';
 
 export type AtmosphereParticleEffect = 'none' | 'light_dust' | 'snow' | 'rain';
 
@@ -252,9 +245,7 @@ async function tryBrowserFreeLtxVideo(
   hfToken?: string
 ): Promise<string> {
   const validToken =
-    hfToken && hfToken.trim().startsWith('hf_')
-      ? (hfToken.trim() as `hf_${string}`)
-      : undefined;
+    hfToken && hfToken.trim().startsWith('hf_') ? (hfToken.trim() as `hf_${string}`) : undefined;
 
   const imgRes = await fetch(imageDataUrl);
   const blob = await imgRes.blob();
@@ -367,6 +358,10 @@ export async function generateStudioVideo(params: {
       }),
     });
 
+    if (!res.ok) {
+      const apiErr = apiErrorFromResponse(res, safeParseJson(await res.text()), '/api/video');
+      if (isFinalApiError(apiErr)) throw apiErr;
+    }
     if (res.ok) {
       const data = (await res.json()) as {
         ok?: boolean;
@@ -387,7 +382,8 @@ export async function generateStudioVideo(params: {
         };
       }
     }
-  } catch {
+  } catch (e) {
+    if (isFinalApiError(e)) throw e;
     // Gå videre til gratis nettleser-LTX eller Kino-motor
   }
 

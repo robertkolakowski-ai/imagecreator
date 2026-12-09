@@ -1,14 +1,22 @@
+import { executeServerImageSynthesis, ServerGenerateInput } from '../providers';
 import {
-  executeServerImageSynthesis,
-  ServerGenerateInput,
-} from '../providers';
-import { NodeReq, NodeRes, readJsonBody, sendJson } from './httpUtil';
+  NodeReq,
+  NodeRes,
+  readJsonBody,
+  rejectIfInvalid,
+  rejectIfRateLimited,
+  sendJson,
+} from './httpUtil';
+import { validateGenerateBody } from '../validation';
 
 export default async function handler(req: NodeReq, res: NodeRes) {
   if (req.method !== 'POST') {
     sendJson(res, 405, { ok: false, errorMessage: 'Kun POST støttes' });
     return;
   }
+
+  if (await rejectIfRateLimited(req, res)) return;
+  if (rejectIfInvalid(req, res, validateGenerateBody)) return;
 
   try {
     const body = await readJsonBody<ServerGenerateInput>(req);
@@ -35,8 +43,7 @@ export default async function handler(req: NodeReq, res: NodeRes) {
       attempts: [],
       actualCostNok: 0,
       actualCostOre: 0,
-      errorMessage:
-        error instanceof Error ? error.message : 'Serverfeil under bildegenerering',
+      errorMessage: error instanceof Error ? error.message : 'Serverfeil under bildegenerering',
     });
   }
 }

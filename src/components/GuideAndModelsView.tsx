@@ -49,18 +49,14 @@ function ScoreDots({ score }: { score: number }) {
       {[1, 2, 3, 4, 5].map((n) => (
         <span
           key={n}
-          className={`w-2 h-2 rounded-full ${
-            n <= score ? 'bg-indigo-400' : 'bg-white/10'
-          }`}
+          className={`w-2 h-2 rounded-full ${n <= score ? 'bg-indigo-400' : 'bg-white/10'}`}
         />
       ))}
     </div>
   );
 }
 
-export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
-  onApplySetupToStudio,
-}) => {
+export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({ onApplySetupToStudio }) => {
   const [section, setSection] = useState<SubSectionId>('models');
 
   const handleUsePreset = (preset: UseCasePreset) => {
@@ -88,9 +84,10 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
             Velg riktig AI-modell – og skriv prompts som treffer på første forsøk
           </h1>
           <p className="text-sm text-zinc-400 leading-relaxed">
-            Ulike bildegeneratorer er trent for helt ulike oppgaver: én modell er suveren på å tilpasse
-            ditt eget ansikt til LinkedIn, en annen staver tekst feilfritt på logoer, og noen har langt
-            strengere sensur enn andre. Klikk på enhver oppskrift under for å sende oppsettet rett til Skaperstudioet!
+            Ulike bildegeneratorer er trent for helt ulike oppgaver: én modell er suveren på å
+            tilpasse ditt eget ansikt til LinkedIn, en annen staver tekst feilfritt på logoer, og
+            noen har langt strengere sensur enn andre. Klikk på enhver oppskrift under for å sende
+            oppsettet rett til Skaperstudioet!
           </p>
         </div>
 
@@ -108,6 +105,7 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
               <button
                 key={tab.id}
                 onClick={() => setSection(tab.id as SubSectionId)}
+                aria-pressed={active}
                 className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition ${
                   active
                     ? 'bg-indigo-500/25 text-white ring-1 ring-indigo-400/40'
@@ -133,7 +131,8 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
                   1. Hva slags bilde skal du lage? (Klikk for ferdig oppsett)
                 </h2>
                 <p className="text-xs text-zinc-400">
-                  Valg av motiv avgjør både hvilken modell, linse og bildeformat som gir best resultat.
+                  Valg av motiv avgjør både hvilken modell, linse og bildeformat som gir best
+                  resultat.
                 </p>
               </div>
             </div>
@@ -146,22 +145,18 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
                 >
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">
+                      <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">
                         {uc.badge}
                       </span>
                       <span className="text-[11px] font-mono text-emerald-400">
                         {uc.aspectRatio} · {uc.lens}
                       </span>
                     </div>
-                    <h3 className="text-sm font-semibold text-zinc-100">
-                      {uc.title}
-                    </h3>
+                    <h3 className="text-sm font-semibold text-zinc-100">{uc.title}</h3>
                     <p className="text-xs text-indigo-200/90 font-medium">
                       Vinner-modell: {uc.recommendedModelName}
                     </p>
-                    <p className="text-xs text-zinc-400 leading-relaxed">
-                      {uc.whyThisModel}
-                    </p>
+                    <p className="text-xs text-zinc-400 leading-relaxed">{uc.whyThisModel}</p>
                   </div>
 
                   <button
@@ -183,7 +178,8 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
                 2. De viktigste AI-bildegeneratorene sammenlignet (2026)
               </h2>
               <p className="text-xs text-zinc-400">
-                Ærlig oversikt over styrker, svakheter, pris, moderering og hvordan du bruker dem her i appen.
+                Ærlig oversikt over styrker, svakheter, pris, moderering og hvordan du bruker dem
+                her i appen.
               </p>
             </div>
 
@@ -196,22 +192,18 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-base font-semibold text-white">
-                          {gen.name}
-                        </h3>
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
+                        <h3 className="text-base font-semibold text-white">{gen.name}</h3>
+                        <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
                           {gen.categoryBadge}
                         </span>
                       </div>
-                      <p className="text-xs text-zinc-500 mt-0.5">
+                      <p className="text-xs text-zinc-400 mt-0.5">
                         Utvikler: {gen.maker} · {gen.priceInfo} · {gen.speedInfo}
                       </p>
                     </div>
                   </div>
 
-                  <p className="text-xs text-zinc-300 leading-relaxed">
-                    {gen.tagline}
-                  </p>
+                  <p className="text-xs text-zinc-300 leading-relaxed">{gen.tagline}</p>
 
                   {/* Score-rad */}
                   <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-[#090B11] border border-white/[0.05] text-[11px]">
@@ -275,15 +267,24 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
                 Bruk FLUX.1 Kontext for å beholde ditt ekte ansikt 100 %
               </h3>
               <p className="text-xs text-zinc-300 leading-relaxed">
-                Den vanligste feilen folk gjør når de vil lage LinkedIn-bilde med AI, er å bruke en vanlig
-                tekst-til-bilde-generator – den lager en <em>fremmed person</em> som bare ligner litt.
-                Med <strong>FLUX.1 Kontext</strong> (innebygd i ImageCreator både gratis via ZeroGPU og i Pro-utgave på fal.ai)
-                laster du opp en helt vanlig mobilselﬁe med godt dagslys, og skriver kun hva som skal endres:
+                Den vanligste feilen folk gjør når de vil lage LinkedIn-bilde med AI, er å bruke en
+                vanlig tekst-til-bilde-generator – den lager en <em>fremmed person</em> som bare
+                ligner litt. Med <strong>FLUX.1 Kontext</strong> (innebygd i ImageCreator både
+                gratis via ZeroGPU og i Pro-utgave på fal.ai) laster du opp en helt vanlig
+                mobilselﬁe med godt dagslys, og skriver kun hva som skal endres:
               </p>
               <ul className="text-xs text-zinc-300 space-y-1.5">
-                <li>• <strong>Klær:</strong> «Bytt t-skjorte til marineblå blazer og hvit skjorte»</li>
-                <li>• <strong>Bakgrunn:</strong> «Bytt bakgrunn til et lyst skandinavisk kontor ute av fokus»</li>
-                <li>• <strong>Identitetslås:</strong> Skriv alltid <em>«behold personens ansikt og uttrykk uendret»</em>!</li>
+                <li>
+                  • <strong>Klær:</strong> «Bytt t-skjorte til marineblå blazer og hvit skjorte»
+                </li>
+                <li>
+                  • <strong>Bakgrunn:</strong> «Bytt bakgrunn til et lyst skandinavisk kontor ute av
+                  fokus»
+                </li>
+                <li>
+                  • <strong>Identitetslås:</strong> Skriv alltid{' '}
+                  <em>«behold personens ansikt og uttrykk uendret»</em>!
+                </li>
               </ul>
             </div>
 
@@ -297,16 +298,23 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
               </h3>
               <ul className="text-xs text-zinc-300 space-y-2 leading-relaxed">
                 <li>
-                  <strong>1. Velg 85mm f/1.4 linse (aldri vidvinkel på ansikt):</strong> Vidvinkel (24mm) gir stor nese og forvrengte ansiktstrekk. 85mm gir naturlige proporsjoner og kremet uskarp bakgrunn.
+                  <strong>1. Velg 85mm f/1.4 linse (aldri vidvinkel på ansikt):</strong> Vidvinkel
+                  (24mm) gir stor nese og forvrengte ansiktstrekk. 85mm gir naturlige proporsjoner
+                  og kremet uskarp bakgrunn.
                 </li>
                 <li>
-                  <strong>2. Velg «Nordisk dagslys» fremfor hardt lys:</strong> Mykt vinduslys fra siden gir naturlig glød i øynene (catchlights) uten harde skygger under øynene.
+                  <strong>2. Velg «Nordisk dagslys» fremfor hardt lys:</strong> Mykt vinduslys fra
+                  siden gir naturlig glød i øynene (catchlights) uten harde skygger under øynene.
                 </li>
                 <li>
-                  <strong>3. Bruk formatet 4:5 eller 1:1:</strong> I bredformat (16:9) blir personen ofte stående langt unna. 4:5 tvinger kameraet til et ekte halvnært portrettutsnitt.
+                  <strong>3. Bruk formatet 4:5 eller 1:1:</strong> I bredformat (16:9) blir personen
+                  ofte stående langt unna. 4:5 tvinger kameraet til et ekte halvnært
+                  portrettutsnitt.
                 </li>
                 <li>
-                  <strong>4. Unngå ord som «perfekt/feilfri hud»:</strong> Det får AI-en til å lage voksdukke-hud. Vår Portrett-modus legger automatisk inn <em>ekte hudporer og naturlig tekstur</em>.
+                  <strong>4. Unngå ord som «perfekt/feilfri hud»:</strong> Det får AI-en til å lage
+                  voksdukke-hud. Vår Portrett-modus legger automatisk inn{' '}
+                  <em>ekte hudporer og naturlig tekstur</em>.
                 </li>
               </ul>
             </div>
@@ -325,10 +333,8 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
                 >
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <span className="text-sm font-semibold text-white">
-                        {lp.label}
-                      </span>
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300">
+                      <span className="text-sm font-semibold text-white">{lp.label}</span>
+                      <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300">
                         {lp.mode === 'edit_uploaded' ? 'Eget foto (Kontext)' : 'Fra tekst'}
                       </span>
                     </div>
@@ -346,9 +352,7 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
                         lens: lp.lens,
                         lighting: lp.lighting,
                         specialistModel:
-                          lp.mode === 'edit_uploaded'
-                            ? 'flux_kontext_edit'
-                            : 'flux_photoreal',
+                          lp.mode === 'edit_uploaded' ? 'flux_kontext_edit' : 'flux_photoreal',
                         openUploadHint: lp.mode === 'edit_uploaded',
                       })
                     }
@@ -388,9 +392,10 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
                   OpenAI (GPT Image / DALL·E) & Google Imagen
                 </h3>
                 <p className="text-zinc-400 leading-relaxed">
-                  Har tunge automatiske filtre både på tekst-prompten og bildet etterpå. Blokkerer ofte
-                  kjente personer, politikere, beskyttede merkevarer, dramatisk filmaction/våpen, kunstnerisk akt,
-                  og nekter ofte å redigere opplastede bilder av ekte ansikter.
+                  Har tunge automatiske filtre både på tekst-prompten og bildet etterpå. Blokkerer
+                  ofte kjente personer, politikere, beskyttede merkevarer, dramatisk
+                  filmaction/våpen, kunstnerisk akt, og nekter ofte å redigere opplastede bilder av
+                  ekte ansikter.
                 </p>
               </div>
 
@@ -402,9 +407,11 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
                   fal.ai (FLUX Pro, FLUX Kontext, Ideogram, Recraft)
                 </h3>
                 <p className="text-zinc-400 leading-relaxed">
-                  Tillater profesjonell bilderedigering av ditt eget ansikt (LinkedIn), mote/badetøy,
-                  dramatiske filmscener, spenningskunst og kreativ frihet uten overivrige falske alarmer
-                  (vi har satt <code className="text-indigo-300">safety_tolerance: 4</code> som standard), samtidig som ulovlig innhold stoppes.
+                  Tillater profesjonell bilderedigering av ditt eget ansikt (LinkedIn),
+                  mote/badetøy, dramatiske filmscener, spenningskunst og kreativ frihet uten
+                  overivrige falske alarmer (vi har satt{' '}
+                  <code className="text-indigo-300">safety_tolerance: 4</code> som standard),
+                  samtidig som ulovlig innhold stoppes.
                 </p>
               </div>
 
@@ -416,9 +423,9 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
                   FLUX.1 [schnell]/[dev] & SDXL på egen server/GPU
                 </h3>
                 <p className="text-zinc-400 leading-relaxed">
-                  Selve modellvektene til Black Forest Labs (FLUX Schnell/Dev) og SDXL er åpne og har
-                  ingen politisk eller kunstnerisk sensur innebygd. Kjører du dem på egen GPU/VPS har du
-                  100 % privat kontroll og null sky-lagring av bildene dine.
+                  Selve modellvektene til Black Forest Labs (FLUX Schnell/Dev) og SDXL er åpne og
+                  har ingen politisk eller kunstnerisk sensur innebygd. Kjører du dem på egen
+                  GPU/VPS har du 100 % privat kontroll og null sky-lagring av bildene dine.
                 </p>
               </div>
             </div>
@@ -433,7 +440,8 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
                   Kan de lage video? Slik fungerer Bilde → Video arbeidsflyten
                 </h2>
                 <p className="text-xs text-zinc-400">
-                  Proff-trikset i 2026: Lag alltid et sylskarpt stillbilde her i ImageCreator først, og send bildet som «Start-Frame» til en videomodell!
+                  Proff-trikset i 2026: Lag alltid et sylskarpt stillbilde her i ImageCreator først,
+                  og send bildet som «Start-Frame» til en videomodell!
                 </p>
               </div>
             </div>
@@ -446,16 +454,14 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-sm font-semibold text-white">{vid.name}</h3>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white/[0.06] text-zinc-300">
+                    <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-white/[0.06] text-zinc-300">
                       Lyd: {vid.audioSupport}
                     </span>
                   </div>
-                  <p className="text-[11px] text-zinc-500">
+                  <p className="text-[11px] text-zinc-400">
                     {vid.maker} · Moderering: {vid.censorship}
                   </p>
-                  <p className="text-xs text-zinc-300 leading-relaxed">
-                    {vid.specialty}
-                  </p>
+                  <p className="text-xs text-zinc-300 leading-relaxed">{vid.specialty}</p>
                   <p className="text-[11px] text-indigo-300/90 pt-1 border-t border-white/[0.05]">
                     💡 {vid.tipFromImageCreator}
                   </p>
@@ -477,8 +483,9 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
               </h2>
             </div>
             <p className="text-xs text-zinc-300 leading-relaxed">
-              Moderne modeller som FLUX forstår naturlige setninger mye bedre enn løse stikkord med komma.
-              Setter du sammen disse 5 leddene i naturlig rekkefølge, får du dramatisk bedre bilder med én gang:
+              Moderne modeller som FLUX forstår naturlige setninger mye bedre enn løse stikkord med
+              komma. Setter du sammen disse 5 leddene i naturlig rekkefølge, får du dramatisk bedre
+              bilder med én gang:
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5 text-xs">
@@ -513,11 +520,9 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
                   key={step.nr}
                   className="p-3 rounded-xl bg-[#090B11] border border-indigo-500/20 space-y-1"
                 >
-                  <span className="text-[11px] font-mono text-indigo-300 block">
-                    {step.nr}
-                  </span>
+                  <span className="text-[11px] font-mono text-indigo-300 block">{step.nr}</span>
                   <p className="font-medium text-white">«{step.ex}»</p>
-                  <p className="text-[11px] text-zinc-500">{step.desc}</p>
+                  <p className="text-[11px] text-zinc-400">{step.desc}</p>
                 </div>
               ))}
             </div>
@@ -558,13 +563,13 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
                   </span>
                 </div>
                 <div className="p-2.5 rounded-lg bg-rose-950/30 border border-rose-500/20 text-xs">
-                  <span className="text-rose-300 font-mono text-[10px] uppercase block">
+                  <span className="text-rose-300 font-mono text-[11px] uppercase block">
                     Svak prompt (for vag – AI må gjette alt):
                   </span>
                   <span className="text-zinc-300">«{item.weak}»</span>
                 </div>
                 <div className="p-3 rounded-lg bg-emerald-950/30 border border-emerald-500/25 text-xs space-y-1">
-                  <span className="text-emerald-300 font-mono text-[10px] uppercase block">
+                  <span className="text-emerald-300 font-mono text-[11px] uppercase block">
                     Mester-prompt (tydelig motiv, lys, miljø og utsnitt):
                   </span>
                   <p className="text-zinc-100 leading-relaxed">«{item.strong}»</p>

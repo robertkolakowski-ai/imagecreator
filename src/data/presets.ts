@@ -162,30 +162,39 @@ export const SHOWCASE_PRESETS: StudioImageItem[] = RAW_PRESETS.map((item, idx) =
   };
 });
 
-export const QUICK_PROMPT_IDEAS: Array<{ label: string; prompt: string; genre: StudioImageItem['genre'] }> = [
+export const QUICK_PROMPT_IDEAS: Array<{
+  label: string;
+  prompt: string;
+  genre: StudioImageItem['genre'];
+}> = [
   {
     label: 'Fotorealistisk portrett',
-    prompt: 'Portrett av en eldre fisker i gul oljehyre på en trebåt i Lofoten i dramatisk morgenlys, ekte værbitt hudtekstur',
+    prompt:
+      'Portrett av en eldre fisker i gul oljehyre på en trebåt i Lofoten i dramatisk morgenlys, ekte værbitt hudtekstur',
     genre: 'portrait',
   },
   {
     label: 'Mat- & kaféfoto',
-    prompt: 'Nærbilde av nybakt kanelbolle med perlesukker på et rustikt trebord ved siden av en dampende kaffekopp i varmt morgensollys',
+    prompt:
+      'Nærbilde av nybakt kanelbolle med perlesukker på et rustikt trebord ved siden av en dampende kaffekopp i varmt morgensollys',
     genre: 'product',
   },
   {
     label: 'Nordlys & natur',
-    prompt: 'Speilblank norsk fjord omgitt av snødekte fjelltopper under intenst grønt og fiolett nordlys, lang lukkertid',
+    prompt:
+      'Speilblank norsk fjord omgitt av snødekte fjelltopper under intenst grønt og fiolett nordlys, lang lukkertid',
     genre: 'landscape',
   },
   {
     label: '3D karakter',
-    prompt: 'Søt liten robot-gartner i børstet kobber som vanner en lysende bonsai-plante på et koselig verksted, Pixar 3D-stil',
+    prompt:
+      'Søt liten robot-gartner i børstet kobber som vanner en lysende bonsai-plante på et koselig verksted, Pixar 3D-stil',
     genre: 'stylized3d',
   },
   {
     label: 'Logo med tekst',
-    prompt: 'Minimalistisk logo i skandinavisk stil med et stilisert kompass og fjell med teksten "FJORD STUDIO" på mørk bakgrunn',
+    prompt:
+      'Minimalistisk logo i skandinavisk stil med et stilisert kompass og fjell med teksten "FJORD STUDIO" på mørk bakgrunn',
     genre: 'design_logo',
   },
 ];

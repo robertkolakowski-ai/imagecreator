@@ -84,9 +84,17 @@ export interface StudioImageItem {
   createdAt: string;
   isFavorite: boolean;
   isShowcasePreset?: boolean;
+  /** Satt når bildet er laget fra en interiørbrief (Interiør-siden). */
+  isInterior?: boolean;
   upscaled4k?: boolean;
   graphTrace: StudioGraphExecutionResult;
   darkroom?: DarkroomAdjustments;
+}
+
+/** Serverens dagsbudsjett for betalte nøkler (fra /api/health, når tilgjengelig). */
+export interface ServerBudget {
+  limitNok: number;
+  spentNok: number;
 }
 
 export interface ProviderApiKeys {

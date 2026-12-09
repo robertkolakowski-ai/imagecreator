@@ -1,4 +1,10 @@
-import { isRequestPinAuthorized } from './auth';
+import { resolveServerKey } from './auth';
+import {
+  addSpendNok,
+  BUDGET_EXHAUSTED_MESSAGE,
+  COST_ESTIMATE_NOK,
+  isBudgetExhausted,
+} from './budget';
 import { translateNorwegianSubjectServer } from './translate';
 
 export interface RemoveBgInput {
@@ -33,6 +39,7 @@ export interface VideoGenerateOutput {
   translatedMotionPrompt: string;
   providerUsed?: string;
   costNok?: number;
+  code?: 'budget_exceeded';
   errorMessage?: string;
 }
 
@@ -52,6 +59,8 @@ export interface VisionCriticOutput {
   strengthsNo?: string[];
   improvementsNo?: string[];
   suggestedKontextPromptNo?: string;
+  code?: 'budget_exceeded';
+  errorMessage?: string;
 }
 
 async function fetchWithTimeout(
@@ -91,12 +100,16 @@ async function urlToDataUrl(url: string, mimeFallback = 'image/png'): Promise<st
 /**
  * 1-Klikks Bakgrunnsfjerner (fal.ai BiRefNet v2 -> Gratis HuggingFace BiRefNet ZeroGPU -> Nettleser-fallback)
  */
-export async function executeBackgroundRemoval(
-  input: RemoveBgInput
-): Promise<RemoveBgOutput> {
-  const pinOk = isRequestPinAuthorized(input.accessPin);
-  const falKey = input.falKey?.trim() || (pinOk ? process.env.FAL_KEY?.trim() : '') || '';
-  const hfToken = input.hfToken?.trim() || (pinOk ? process.env.HF_TOKEN?.trim() : '') || '';
+export async function executeBackgroundRemoval(input: RemoveBgInput): Promise<RemoveBgOutput> {
+  let falKey = input.falKey?.trim() || resolveServerKey('fal', input.accessPin) || '';
+  const hfToken = input.hfToken?.trim() || resolveServerKey('hf', input.accessPin) || '';
+  const falIsServerKey = Boolean(falKey) && !input.falKey?.trim();
+  let budgetBlocked = false;
+  if (falIsServerKey && (await isBudgetExhausted())) {
+    // Dagsbudsjettet for serverens betalte nøkler er brukt opp: hopp over fal.ai, bruk gratis motor.
+    falKey = '';
+    budgetBlocked = true;
+  }
 
   // 1. Hvis FAL_KEY er tilgjengelig (~2 øre, ekstremt presis rundt hårstrå!)
   if (falKey) {
@@ -125,6 +138,7 @@ export async function executeBackgroundRemoval(
           const pngDataUrl = data.image.url.startsWith('data:')
             ? data.image.url
             : await urlToDataUrl(data.image.url, 'image/png');
+          if (falIsServerKey) await addSpendNok(COST_ESTIMATE_NOK.removeBg);
           return {
             ok: true,
             transparentPngDataUrl: pngDataUrl,
@@ -141,15 +155,10 @@ export async function executeBackgroundRemoval(
   // 2. Gratis BiRefNet på HuggingFace ZeroGPU (not-lain/background-removal)
   try {
     const { Client } = await import('@gradio/client');
-    const validToken = hfToken.startsWith('hf_')
-      ? (hfToken as `hf_${string}`)
-      : undefined;
+    const validToken = hfToken.startsWith('hf_') ? (hfToken as `hf_${string}`) : undefined;
 
     const client = await Promise.race([
-      Client.connect(
-        'not-lain/background-removal',
-        validToken ? { token: validToken } : undefined
-      ),
+      Client.connect('not-lain/background-removal', validToken ? { token: validToken } : undefined),
       new Promise<never>((_, rej) =>
         setTimeout(() => rej(new Error('Tidsavbrudd mot BiRefNet')), 10000)
       ),
@@ -210,16 +219,16 @@ export async function executeBackgroundRemoval(
   return {
     ok: false,
     allowBrowserFallback: true,
-    errorMessage: 'Ruter bakgrunnsfjerning direkte via nettleser...',
+    errorMessage: budgetBlocked
+      ? `${BUDGET_EXHAUSTED_MESSAGE} Ruter bakgrunnsfjerning via gratis motor i nettleseren...`
+      : 'Ruter bakgrunnsfjerning direkte via nettleser...',
   };
 }
 
 /**
  * Bilde-til-Video på server (fal.ai Kling 2.6 Pro / LTX-Video -> Gratis LTX ZeroGPU -> Nettleser-fallback)
  */
-export async function executeImageToVideo(
-  input: VideoGenerateInput
-): Promise<VideoGenerateOutput> {
+export async function executeImageToVideo(input: VideoGenerateInput): Promise<VideoGenerateOutput> {
   const translatedMotionPrompt = await translateNorwegianSubjectServer(
     input.motionPrompt || 'subtle cinematic camera push-in, natural atmospheric movement'
   );
@@ -232,8 +241,23 @@ export async function executeImageToVideo(
     };
   }
 
-  const pinOk = isRequestPinAuthorized(input.accessPin);
-  const falKey = input.falKey?.trim() || (pinOk ? process.env.FAL_KEY?.trim() : '') || '';
+  const falKey = input.falKey?.trim() || resolveServerKey('fal', input.accessPin) || '';
+  const falIsServerKey = Boolean(falKey) && !input.falKey?.trim();
+
+  if (
+    falKey &&
+    falIsServerKey &&
+    (input.engine === 'kling_fal' || input.engine === 'ltx_fal') &&
+    (await isBudgetExhausted())
+  ) {
+    return {
+      ok: false,
+      allowBrowserFallback: true,
+      translatedMotionPrompt,
+      code: 'budget_exceeded',
+      errorMessage: BUDGET_EXHAUSTED_MESSAGE,
+    };
+  }
 
   if (falKey && (input.engine === 'kling_fal' || input.engine === 'ltx_fal')) {
     try {
@@ -258,6 +282,7 @@ export async function executeImageToVideo(
         if (klingRes.ok) {
           const kd = (await klingRes.json()) as { video?: { url?: string } };
           if (kd?.video?.url) {
+            if (falIsServerKey) await addSpendNok(COST_ESTIMATE_NOK.videoKling);
             return {
               ok: true,
               videoUrl: kd.video.url,
@@ -290,6 +315,7 @@ export async function executeImageToVideo(
       if (ltxRes.ok) {
         const ld = (await ltxRes.json()) as { video?: { url?: string } };
         if (ld?.video?.url) {
+          if (falIsServerKey) await addSpendNok(COST_ESTIMATE_NOK.videoLtx);
           return {
             ok: true,
             videoUrl: ld.video.url,
@@ -322,11 +348,16 @@ export async function executeImageToVideo(
 export async function executeVisionPhotoCritic(
   input: VisionCriticInput
 ): Promise<VisionCriticOutput> {
-  const pinOk = isRequestPinAuthorized(input.accessPin);
-  const geminiKey =
-    input.geminiKey?.trim() || (pinOk ? process.env.GEMINI_API_KEY?.trim() : '') || '';
-  const openaiKey =
-    input.openaiKey?.trim() || (pinOk ? process.env.OPENAI_API_KEY?.trim() : '') || '';
+  let geminiKey = input.geminiKey?.trim() || resolveServerKey('gemini', input.accessPin) || '';
+  let openaiKey = input.openaiKey?.trim() || resolveServerKey('openai', input.accessPin) || '';
+  const geminiIsServerKey = Boolean(geminiKey) && !input.geminiKey?.trim();
+  const openaiIsServerKey = Boolean(openaiKey) && !input.openaiKey?.trim();
+  let budgetBlocked = false;
+  if ((geminiIsServerKey || openaiIsServerKey) && (await isBudgetExhausted())) {
+    if (geminiIsServerKey) geminiKey = '';
+    if (openaiIsServerKey) openaiKey = '';
+    budgetBlocked = true;
+  }
 
   const systemPrompt = `Du er en prisvinnende norsk fotograf og AI-bilderegissør. Vurder dette bildet opp mot brukerens intensjon: "${input.originalPrompt}" (Sjanger: ${input.genre}).
 Svar KUN med gyldig JSON på denne formen:
@@ -350,10 +381,7 @@ Svar KUN med gyldig JSON på denne formen:
           body: JSON.stringify({
             contents: [
               {
-                parts: [
-                  { text: systemPrompt },
-                  { inlineData: { mimeType: mime, data: b64 } },
-                ],
+                parts: [{ text: systemPrompt }, { inlineData: { mimeType: mime, data: b64 } }],
               },
             ],
             generationConfig: { responseMimeType: 'application/json' },
@@ -367,6 +395,7 @@ Svar KUN med gyldig JSON på denne formen:
         };
         const rawTxt = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
         const parsed = JSON.parse(rawTxt) as VisionCriticOutput;
+        if (geminiIsServerKey) await addSpendNok(COST_ESTIMATE_NOK.critic);
         return { ...parsed, ok: true, usedVisionLlm: true };
       }
     } catch {
@@ -406,6 +435,7 @@ Svar KUN med gyldig JSON på denne formen:
         };
         const rawTxt = data?.choices?.[0]?.message?.content || '';
         const parsed = JSON.parse(rawTxt) as VisionCriticOutput;
+        if (openaiIsServerKey) await addSpendNok(COST_ESTIMATE_NOK.critic);
         return { ...parsed, ok: true, usedVisionLlm: true };
       }
     } catch {
@@ -413,5 +443,12 @@ Svar KUN med gyldig JSON på denne formen:
     }
   }
 
-  return { ok: false, usedVisionLlm: false };
+  return budgetBlocked
+    ? {
+        ok: false,
+        usedVisionLlm: false,
+        code: 'budget_exceeded',
+        errorMessage: BUDGET_EXHAUSTED_MESSAGE,
+      }
+    : { ok: false, usedVisionLlm: false };
 }

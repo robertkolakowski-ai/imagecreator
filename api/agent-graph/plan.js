@@ -170,12 +170,7 @@ var GENRES = {
       "tactile miniature craftsmanship",
       "cinematic volumetric depth"
     ],
-    negativeTokens: [
-      "low-poly",
-      "flat mobile game textures",
-      "jagged aliasing",
-      "unlit shaders"
-    ],
+    negativeTokens: ["low-poly", "flat mobile game textures", "jagged aliasing", "unlit shaders"],
     defaultLens: "50mm-leica",
     defaultLighting: "golden-hour",
     recommendedLut: "vivid-cinema",
@@ -193,12 +188,7 @@ var GENRES = {
       "crisp expressive linework",
       "luminous painterly sky and dramatic light rays"
     ],
-    negativeTokens: [
-      "western 3d CGI",
-      "blurry lineart",
-      "anatomical distortion",
-      "generic sketch"
-    ],
+    negativeTokens: ["western 3d CGI", "blurry lineart", "anatomical distortion", "generic sketch"],
     defaultLens: "35mm-f2",
     defaultLighting: "cinema-noir",
     recommendedLut: "vivid-cinema",
@@ -513,7 +503,10 @@ var NORWEGIAN_VISUAL_LEXICON = [
   [nw("dressjakke|dress"), "suit jacket"],
   [nw("hvit\\s+skjorte"), "crisp white dress shirt"],
   [nw("skjorte"), "shirt"],
-  [nw("skandinavisk\\s+kontor(milj\xF8)?|nordisk\\s+kontor(milj\xF8)?"), "bright modern Scandinavian office"],
+  [
+    nw("skandinavisk\\s+kontor(milj\xF8)?|nordisk\\s+kontor(milj\xF8)?"),
+    "bright modern Scandinavian office"
+  ],
   [nw("lyst\\s+moderne"), "bright modern"],
   [nw("kontor(et|milj\xF8)?"), "modern office"],
   [nw("studiobakgrunn"), "clean studio backdrop"],
@@ -590,7 +583,9 @@ var NORWEGIAN_VISUAL_LEXICON = [
   [nw("denne\\s+personen"), "this person"],
   [nw("vennlig(,\\s*im\xF8tekommende)?"), "warm and approachable"],
   [
-    nw("betydelig\\s+dempede\\s+rynker,\\s*jevnere\\s+panne\\s+og\\s+uthvilt\\s+naturlig\\s+hudtekstur"),
+    nw(
+      "betydelig\\s+dempede\\s+rynker,\\s*jevnere\\s+panne\\s+og\\s+uthvilt\\s+naturlig\\s+hudtekstur"
+    ),
     "significantly softened facial wrinkles, smoother forehead, and refreshed natural skin"
   ],
   [
@@ -606,11 +601,15 @@ var NORWEGIAN_VISUAL_LEXICON = [
     "with clean eyeglass lenses free of distracting glare"
   ],
   [
-    nw("kan\\s+du\\s+fjerne\\s+(en\\s+)?(st\xF8rre\\s+del\\s+av\\s+|mange\\s+av\\s+|alle\\s+)?rynke(r|ne)?"),
+    nw(
+      "kan\\s+du\\s+fjerne\\s+(en\\s+)?(st\xF8rre\\s+del\\s+av\\s+|mange\\s+av\\s+|alle\\s+)?rynke(r|ne)?"
+    ),
     "significantly smooth and reduce facial wrinkles, forehead lines, crow\u2019s feet, and under-eye creases for a refreshed natural look"
   ],
   [
-    nw("(fjern(e)?|demp(e)?|reduser(e)?|glatt(e)?\\s+ut)\\s+(en\\s+)?(st\xF8rre\\s+del\\s+av\\s+|mange\\s+av\\s+|alle\\s+)?rynke(r|ne)?"),
+    nw(
+      "(fjern(e)?|demp(e)?|reduser(e)?|glatt(e)?\\s+ut)\\s+(en\\s+)?(st\xF8rre\\s+del\\s+av\\s+|mange\\s+av\\s+|alle\\s+)?rynke(r|ne)?"
+    ),
     "significantly smooth and reduce facial wrinkles, forehead lines, crow\u2019s feet, and under-eye creases for a refreshed natural look"
   ],
   [nw("rynke(r|ne)?"), "facial wrinkles, forehead lines, and crow\u2019s feet"],
@@ -783,9 +782,7 @@ function detectPromptLanguage(input) {
   const hasNoChars = /[æøåÆØÅ]/.test(input);
   const hasNoWords = NORWEGIAN_INDICATOR_WORDS.test(input);
   NORWEGIAN_INDICATOR_WORDS.lastIndex = 0;
-  const hasEnWords = /\b(the|with|cinematic|portrait|lighting|mountain|sunset|standing|wearing)\b/i.test(
-    input
-  );
+  const hasEnWords = /\b(the|with|cinematic|portrait|lighting|mountain|sunset|standing|wearing)\b/i.test(input);
   if ((hasNoChars || hasNoWords) && hasEnWords) return "mixed";
   if (hasNoChars || hasNoWords) return "no";
   return "en";
@@ -812,7 +809,10 @@ function translateNorwegianConceptToStudioEnglish(rawPrompt) {
 // agents/studio-graph/intentParser.ts
 var CONVERSATIONAL_PREFIX_RE = /^(?:hei[,!\s]+)?(?:kan\s+du\s+|kunne\s+du\s+|vil\s+du\s+|vær\s+så\s+snill\s+(?:og|å)\s+|jeg\s+(?:vil|ønsker|skulle\s+ønske)\s+(?:gjerne\s+)?(?:at\s+du\s+|å\s+)?|prøv\s+å\s+|sørg\s+for\s+(?:å|at)\s+|gjør\s+sånn\s+at\s+|hadde\s+vært\s+(?:fint|supert|flott)\s+(?:om\s+du\s+|å\s+)?)+/giu;
 function stripConversationalWrappers(text) {
-  return text.trim().replace(CONVERSATIONAL_PREFIX_RE, "").replace(/\bkan\s+du\s+(fjerne|dempe|glatte|redusere|legge\s+til|bytte|endre|gjøre|lage|ta\s+bort|fikse|lysne)\b/giu, "$1").replace(/\?+$/g, "").trim();
+  return text.trim().replace(CONVERSATIONAL_PREFIX_RE, "").replace(
+    /\bkan\s+du\s+(fjerne|dempe|glatte|redusere|legge\s+til|bytte|endre|gjøre|lage|ta\s+bort|fikse|lysne)\b/giu,
+    "$1"
+  ).replace(/\?+$/g, "").trim();
 }
 function parseSemanticStudioIntent(rawPrompt, userPriorityNote = "", preTranslatedEnglish) {
   const trimmedNote = userPriorityNote.trim();
@@ -838,12 +838,12 @@ function parseSemanticStudioIntent(rawPrompt, userPriorityNote = "", preTranslat
     retouch.underEyeBrightenPct = Math.max(retouch.underEyeBrightenPct, 45);
     retouch.skinGlowWarmth = retouch.skinGlowWarmth || 18;
     retouch.eyeClarityPct = Math.max(retouch.eyeClarityPct, 55);
-    if (!/\b(?:bytt|endre|ta\s+på)\s+(?:klær|antrekk|dress|blazer|skjorte)/iu.test(
-      fullLower
-    )) {
+    if (!/\b(?:bytt|endre|ta\s+på)\s+(?:klær|antrekk|dress|blazer|skjorte)/iu.test(fullLower)) {
       retouch.keepOriginalClothes = true;
     }
-    actionsNo.push("Helhetlig LinkedIn-optimalisering (studiolys, rolig bakgrunn, frisk hud & skarpt blikk)");
+    actionsNo.push(
+      "Helhetlig LinkedIn-optimalisering (studiolys, rolig bakgrunn, frisk hud & skarpt blikk)"
+    );
     extraEnglishDirectives.push(
       "upgrade this photo into an optimal executive LinkedIn portrait with flattering soft three-point studio lighting, subtle warm skin tone balance, gently softened fatigue lines, crisp natural eye catchlights, and a clean softly vignette slate-blue/gray studio portrait backdrop while preserving the exact same person, hair, and existing attire"
     );
@@ -855,9 +855,7 @@ function parseSemanticStudioIntent(rawPrompt, userPriorityNote = "", preTranslat
     const isStrong = /større\s+del|store\s+deler|mesteparten|mye\s+mindre|kraftig|betydelig|ekstra|veldig|alle\s+rynke|helt\s+glatt|\b(?:8|10|12|15)\s*år\s+yngre|mye\s+yngre|major|most\s+of\s+the\s+wrinkles|significantly/iu.test(
       fullLower
     );
-    const isSubtle = /\blitt\s+(?:mindre\s+rynke|glattere)|svakt|forsiktig|diskret|ørlite/iu.test(
-      fullLower
-    ) && !isStrong;
+    const isSubtle = /\blitt\s+(?:mindre\s+rynke|glattere)|svakt|forsiktig|diskret|ørlite/iu.test(fullLower) && !isStrong;
     if (isStrong) {
       retouch.wrinkleSmoothPct = 86;
       actionsNo.push("Sterk rynkedemping (86 %)");
@@ -904,7 +902,9 @@ function parseSemanticStudioIntent(rawPrompt, userPriorityNote = "", preTranslat
   )) {
     retouch.eyeClarityPct = 65;
     actionsNo.push("Klarere blikk & \xF8yeglans");
-    extraEnglishDirectives.push("tack-sharp iris detail with natural studio catchlights in the eyes");
+    extraEnglishDirectives.push(
+      "tack-sharp iris detail with natural studio catchlights in the eyes"
+    );
   }
   if (/stort\s+smil|bredt\s+smil|vis(?:e)?\s+tenner|smil\s+mye/iu.test(fullLower)) {
     actionsNo.push("\xC5pent, bredt smil");
@@ -942,12 +942,16 @@ function parseSemanticStudioIntent(rawPrompt, userPriorityNote = "", preTranslat
     );
     extractedNegativesEn.push("lens glare, green reflection on glasses, eyeglass reflections");
   }
-  if (/\b(?:uten|ikke(?:\s+ha)?|fjern|ta\s+bort|barber\s+bort)\s+(?:skjegg(?:et)?|bart(?:en)?)|glattbarbert/iu.test(fullLower)) {
+  if (/\b(?:uten|ikke(?:\s+ha)?|fjern|ta\s+bort|barber\s+bort)\s+(?:skjegg(?:et)?|bart(?:en)?)|glattbarbert/iu.test(
+    fullLower
+  )) {
     actionsNo.push("Glattbarbert (uten skjegg)");
     extraEnglishDirectives.push("clean-shaven smooth jawline");
     extractedNegativesEn.push("beard, mustache, heavy stubble, facial hair");
   }
-  if (/\b(?:uten|ingen|ikke(?:\s+noe)?)\s+(?:tekst|skrift|bokstaver|logo|vannmerke)\b/iu.test(fullLower)) {
+  if (/\b(?:uten|ingen|ikke(?:\s+noe)?)\s+(?:tekst|skrift|bokstaver|logo|vannmerke)\b/iu.test(
+    fullLower
+  )) {
     actionsNo.push("Helt uten tekst/logo");
     extractedNegativesEn.push("text, letters, words, typography, signage, logo, watermark");
   }
@@ -989,15 +993,15 @@ function parseSemanticStudioIntent(rawPrompt, userPriorityNote = "", preTranslat
   if (exactTextToRender) {
     actionsNo.push(`Eksakt tekst: "${exactTextToRender}"`);
   }
-  const cleanedForTranslation = stripConversationalWrappers(combinedNo).replace(/\b(?:uten|ikke(?:\s+ha)?|dropp)\s+slips(?:et)?\b/giu, "med \xE5pen skjortekrage").replace(/\b(?:uten|ikke(?:\s+ha)?|dropp|fjern|ta\s+av)\s+briller|brillene\b/giu, "med klart ansikt").replace(/\b(?:uten|ingen)\s+(?:tekst|skrift|logo)\b/giu, "med ren flate");
+  const cleanedForTranslation = stripConversationalWrappers(combinedNo).replace(/\b(?:uten|ikke(?:\s+ha)?|dropp)\s+slips(?:et)?\b/giu, "med \xE5pen skjortekrage").replace(
+    /\b(?:uten|ikke(?:\s+ha)?|dropp|fjern|ta\s+av)\s+briller|brillene\b/giu,
+    "med klart ansikt"
+  ).replace(/\b(?:uten|ingen)\s+(?:tekst|skrift|logo)\b/giu, "med ren flate");
   const baseTranslated = preTranslatedEnglish && preTranslatedEnglish.trim().length > 0 ? stripConversationalWrappers(preTranslatedEnglish).replace(/^can\s+you\s+(?:please\s+)?/i, "").replace(/^please\s+/i, "") : enrichNorwegianLandmarks(
     translateNorwegianConceptToStudioEnglish(cleanedForTranslation),
     combinedNo
   );
-  const englishParts = [
-    ...extraEnglishDirectives,
-    baseTranslated
-  ].filter(Boolean);
+  const englishParts = [...extraEnglishDirectives, baseTranslated].filter(Boolean);
   const seen = /* @__PURE__ */ new Set();
   const dedupedEnglish = englishParts.filter((part) => {
     const key = part.toLowerCase().trim();
@@ -1086,7 +1090,9 @@ function executeStudioGraph(req, preTranslatedSubject, preParsedIntent) {
   const mentionsLinkedIn = /linkedin|cv[-\s]?bilde|jobbportrett|headshot|profilbilde|forretningsportrett/i.test(
     cleanPrompt
   );
-  const isInterior = req.genre === "architecture" && /(?:interiør|interior|stue|living room|kjøkken|kitchen|soverom|bedroom|baderom|bathroom|hjemmekontor|home office|(?<![\p{L}])bad(?![\p{L}]))/iu.test(`${priorityNote} ${cleanPrompt}`);
+  const isInterior = req.genre === "architecture" && /(?:interiør|interior|stue|living room|kjøkken|kitchen|soverom|bedroom|baderom|bathroom|hjemmekontor|home office|(?<![\p{L}])bad(?![\p{L}]))/iu.test(
+    `${priorityNote} ${cleanPrompt}`
+  );
   const positiveParts = [directedCore];
   if (isImageEditMode) {
     const wantsSkinRetouch = /rynke|glatt|hud|linjer|wrinkle|smooth\s+skin|forehead\s+lines/i.test(
@@ -1100,9 +1106,16 @@ function executeStudioGraph(req, preTranslatedSubject, preParsedIntent) {
     if (lightingSpec.id !== "auto") {
       positiveParts.push(lightingSpec.promptFragment);
     }
-    positiveParts.push(isInterior ? "photorealistic interior edit, natural lighting match" : "seamless photorealistic studio portrait edit, natural lighting match");
+    positiveParts.push(
+      isInterior ? "photorealistic interior edit, natural lighting match" : "seamless photorealistic studio portrait edit, natural lighting match"
+    );
   } else if (req.magicPrompt) {
-    positiveParts.push(...isInterior ? ["interior editorial photography", "plausible room geometry, straight verticals, coherent lighting and realistic material texture, furniture at believable scale"] : genreSpec.positiveTokens.slice(0, 2));
+    positiveParts.push(
+      ...isInterior ? [
+        "interior editorial photography",
+        "plausible room geometry, straight verticals, coherent lighting and realistic material texture, furniture at believable scale"
+      ] : genreSpec.positiveTokens.slice(0, 2)
+    );
     if (mentionsLinkedIn) {
       positiveParts.push(
         "authentic professional executive headshot, natural skin pores, approachable confident expression, flattering soft key light"
@@ -1273,11 +1286,174 @@ function executeStudioGraph(req, preTranslatedSubject, preParsedIntent) {
 }
 
 // server/auth.ts
-function isRequestPinAuthorized(providedPin) {
+import { createHash, timingSafeEqual } from "crypto";
+function isServerPinConfigured() {
+  return Boolean(process.env.STUDIO_ACCESS_CODE?.trim());
+}
+function allowUnprotectedServerKeys() {
+  return process.env.ALLOW_UNPROTECTED_SERVER_KEYS?.trim().toLowerCase() === "true";
+}
+function sha256(value) {
+  return createHash("sha256").update(value, "utf8").digest();
+}
+function pinMatches(providedPin) {
   const required = process.env.STUDIO_ACCESS_CODE?.trim();
-  if (!required) return true;
-  if (!providedPin) return false;
-  return providedPin.trim() === required;
+  if (!required || !providedPin) return false;
+  return timingSafeEqual(sha256(providedPin.trim()), sha256(required));
+}
+function isRequestPinAuthorized(providedPin) {
+  if (!isServerPinConfigured()) return allowUnprotectedServerKeys();
+  return pinMatches(providedPin);
+}
+var SERVER_KEY_ENV = {
+  fal: "FAL_KEY",
+  hf: "HF_TOKEN",
+  together: "TOGETHER_API_KEY",
+  openai: "OPENAI_API_KEY",
+  gemini: "GEMINI_API_KEY"
+};
+function resolveServerKey(name, providedPin) {
+  const value = process.env[SERVER_KEY_ENV[name]]?.trim() || "";
+  if (!value) return "";
+  if (name === "hf" && !isServerPinConfigured()) return value;
+  return isRequestPinAuthorized(providedPin) ? value : "";
+}
+
+// server/kvStore.ts
+var UPSTASH_TIMEOUT_MS = 800;
+function getUpstashConfig() {
+  const url = process.env.UPSTASH_REDIS_REST_URL?.trim().replace(/\/+$/, "");
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+  if (!url || !token) return null;
+  return { url, token };
+}
+function upstashConfigured() {
+  return getUpstashConfig() !== null;
+}
+var warned = false;
+function warnUpstashOnce(err) {
+  if (warned) return;
+  warned = true;
+  const msg = err instanceof Error ? err.message : String(err);
+  console.warn(
+    `[kvStore] Upstash utilgjengelig (${msg}). Faller tilbake til minnebasert lagring (best effort).`
+  );
+}
+async function upstashPipeline(commands, timeoutMs = UPSTASH_TIMEOUT_MS) {
+  const cfg = getUpstashConfig();
+  if (!cfg) throw new Error("Upstash er ikke konfigurert");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${cfg.url}/pipeline`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${cfg.token}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(commands),
+      signal: controller.signal
+    });
+    if (!res.ok) throw new Error(`Upstash HTTP ${res.status}`);
+    const data = await res.json();
+    if (!Array.isArray(data) || data.length !== commands.length) {
+      throw new Error("Uventet svar fra Upstash");
+    }
+    for (const item of data) {
+      if (item && typeof item.error === "string") throw new Error(`Upstash: ${item.error}`);
+    }
+    return data.map((item) => item?.result);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function upstashIncrWindow(key, windowMs) {
+  const [count, , pttl] = await upstashPipeline([
+    ["INCR", key],
+    ["PEXPIRE", key, windowMs, "NX"],
+    ["PTTL", key]
+  ]);
+  let ttlMs = Number(pttl);
+  if (!Number.isFinite(ttlMs) || ttlMs < 0) {
+    await upstashPipeline([["PEXPIRE", key, windowMs]]);
+    ttlMs = windowMs;
+  }
+  return { count: Number(count), ttlMs };
+}
+async function upstashPeekWindow(key) {
+  const [value, pttl] = await upstashPipeline([
+    ["GET", key],
+    ["PTTL", key]
+  ]);
+  const ttl = Number(pttl);
+  return { count: Number(value) || 0, ttlMs: Number.isFinite(ttl) && ttl > 0 ? ttl : 0 };
+}
+
+// server/budget.ts
+var DEFAULT_DAILY_BUDGET_NOK = 50;
+var COST_ESTIMATE_NOK = {
+  /** fal.ai BiRefNet (~2 øre). */
+  removeBg: 0.02,
+  /** fal.ai LTX-Video (~1,60 kr / 5 sek, jf. VideoStudioView). */
+  videoLtx: 1.6,
+  /** fal.ai Kling 2.6 Pro (~3,80 kr / 5 sek, jf. VideoStudioView). */
+  videoKling: 3.8,
+  /** Vision-kritiker (Gemini Flash / gpt-4o-mini): svært billig, men konservativt estimat. */
+  critic: 0.05,
+  /** Brukes når et betalt bildekall har nivå med kostnad 0 (f.eks. gratisnivå + eksplisitt leverandør). */
+  imageFallback: 0.42
+};
+function getBudgetLimitNok() {
+  const raw = process.env.SERVER_DAILY_BUDGET_NOK?.trim().toLowerCase();
+  if (raw === void 0 || raw === "") return DEFAULT_DAILY_BUDGET_NOK;
+  if (raw === "off" || raw === "false" || raw === "av") return 0;
+  const n = Number(raw.replace(",", "."));
+  if (!Number.isFinite(n)) return DEFAULT_DAILY_BUDGET_NOK;
+  return n > 0 ? n : 0;
+}
+function utcDayKey(now = Date.now()) {
+  return new Date(now).toISOString().slice(0, 10);
+}
+var memorySpentOre = /* @__PURE__ */ new Map();
+function memoryGet(day) {
+  for (const k of memorySpentOre.keys()) if (k !== day) memorySpentOre.delete(k);
+  return memorySpentOre.get(day) || 0;
+}
+var redisKey = (day) => `imagecreator:budget:${day}`;
+var KEY_TTL_MS = 48 * 3600 * 1e3;
+async function getSpentNok(now = Date.now()) {
+  const day = utcDayKey(now);
+  if (upstashConfigured()) {
+    try {
+      const [value] = await upstashPipeline([["GET", redisKey(day)]]);
+      return (Number(value) || 0) / 100;
+    } catch (err) {
+      warnUpstashOnce(err);
+    }
+  }
+  return memoryGet(day) / 100;
+}
+async function addSpendNok(nok, now = Date.now()) {
+  if (!(nok > 0) || getBudgetLimitNok() === 0) return;
+  const ore = Math.ceil(nok * 100);
+  const day = utcDayKey(now);
+  if (upstashConfigured()) {
+    try {
+      await upstashPipeline([
+        ["INCRBY", redisKey(day), ore],
+        ["PEXPIRE", redisKey(day), KEY_TTL_MS]
+      ]);
+      return;
+    } catch (err) {
+      warnUpstashOnce(err);
+    }
+  }
+  memorySpentOre.set(day, memoryGet(day) + ore);
+}
+async function isBudgetExhausted(now = Date.now()) {
+  const limit = getBudgetLimitNok();
+  if (limit === 0) return false;
+  return await getSpentNok(now) >= limit;
 }
 
 // server/translate.ts
@@ -1415,16 +1591,11 @@ function mergeLlmWithBaseline(llmObj, baseline, engineLabel) {
     understoodSummaryNo: summaryNo,
     detectedActionsNo: mergedActions,
     englishVisualDirective: eng,
-    extractedNegativesEn: Array.from(
-      /* @__PURE__ */ new Set([...baseline.extractedNegativesEn, ...llmNegs])
-    ),
+    extractedNegativesEn: Array.from(/* @__PURE__ */ new Set([...baseline.extractedNegativesEn, ...llmNegs])),
     exactTextToRender: baseline.exactTextToRender,
     retouchDirectives: {
       wrinkleSmoothPct: Math.max(baseline.retouchDirectives.wrinkleSmoothPct, llmWrinkle),
-      underEyeBrightenPct: Math.max(
-        baseline.retouchDirectives.underEyeBrightenPct,
-        llmUnderEye
-      ),
+      underEyeBrightenPct: Math.max(baseline.retouchDirectives.underEyeBrightenPct, llmUnderEye),
       skinGlowWarmth: baseline.retouchDirectives.skinGlowWarmth !== 0 ? baseline.retouchDirectives.skinGlowWarmth : llmGlow,
       eyeClarityPct: Math.max(baseline.retouchDirectives.eyeClarityPct, llmEye),
       keepOriginalClothes: baseline.retouchDirectives.keepOriginalClothes || Boolean(llmObj.keepOriginalClothes),
@@ -1439,11 +1610,18 @@ async function interpretStudioInstructionServer(input) {
   const rawPrompt = input.rawPrompt.trim();
   const priorityNote = (input.userPriorityInstruction || "").trim();
   const baseline = parseSemanticStudioIntent(rawPrompt, priorityNote);
-  const pinOk = isRequestPinAuthorized(input.accessPin);
-  const geminiKey = input.apiKeys?.geminiKey?.trim() || (pinOk ? process.env.GEMINI_API_KEY?.trim() : "") || "";
-  const openaiKey = input.apiKeys?.openaiKey?.trim() || (pinOk ? process.env.OPENAI_API_KEY?.trim() : "") || "";
-  const togetherKey = input.apiKeys?.togetherKey?.trim() || (pinOk ? process.env.TOGETHER_API_KEY?.trim() : "") || "";
-  const hfToken = input.apiKeys?.hfToken?.trim() || (pinOk ? process.env.HF_TOKEN?.trim() : "") || "";
+  let geminiKey = input.apiKeys?.geminiKey?.trim() || resolveServerKey("gemini", input.accessPin) || "";
+  let openaiKey = input.apiKeys?.openaiKey?.trim() || resolveServerKey("openai", input.accessPin) || "";
+  let togetherKey = input.apiKeys?.togetherKey?.trim() || resolveServerKey("together", input.accessPin) || "";
+  const geminiIsServer = Boolean(geminiKey) && !input.apiKeys?.geminiKey?.trim();
+  const openaiIsServer = Boolean(openaiKey) && !input.apiKeys?.openaiKey?.trim();
+  const togetherIsServer = Boolean(togetherKey) && !input.apiKeys?.togetherKey?.trim();
+  if ((geminiIsServer || openaiIsServer || togetherIsServer) && await isBudgetExhausted()) {
+    if (geminiIsServer) geminiKey = "";
+    if (openaiIsServer) openaiKey = "";
+    if (togetherIsServer) togetherKey = "";
+  }
+  const hfToken = input.apiKeys?.hfToken?.trim() || resolveServerKey("hf", input.accessPin) || "";
   const userPayloadText = [
     `Mode: ${input.isImageEdit ? "IMAGE_EDIT (preserve subject identity unless told otherwise)" : `NEW_IMAGE (${input.genre})`}`,
     priorityNote ? `USER PRIORITY INSTRUCTION (MUST BE OBEYED #1): "${priorityNote}"` : "",
@@ -1470,6 +1648,7 @@ async function interpretStudioInstructionServer(input) {
       const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
       const parsed = extractFirstJsonObject(txt);
       if (parsed) {
+        if (geminiIsServer) await addSpendNok(COST_ESTIMATE_NOK.critic);
         return mergeLlmWithBaseline(parsed, baseline, "Gemini 2.0 Flash NLU");
       }
     } catch {
@@ -1494,6 +1673,7 @@ async function interpretStudioInstructionServer(input) {
       const txt = data?.choices?.[0]?.message?.content || "";
       const parsed = extractFirstJsonObject(txt);
       if (parsed) {
+        if (openaiIsServer) await addSpendNok(COST_ESTIMATE_NOK.critic);
         return mergeLlmWithBaseline(parsed, baseline, "OpenAI GPT-4o-mini NLU");
       }
     } catch {
@@ -1517,6 +1697,7 @@ async function interpretStudioInstructionServer(input) {
       const txt = data?.choices?.[0]?.message?.content || "";
       const parsed = extractFirstJsonObject(txt);
       if (parsed) {
+        if (togetherIsServer) await addSpendNok(COST_ESTIMATE_NOK.critic);
         return mergeLlmWithBaseline(parsed, baseline, "Llama 3.3 70B NLU");
       }
     } catch {
@@ -1579,6 +1760,115 @@ async function interpretStudioInstructionServer(input) {
   };
 }
 
+// server/rateLimit.ts
+function createWindowLimiter(opts) {
+  const { max, windowMs } = opts;
+  const maxKeys = opts.maxKeys ?? 1e4;
+  const hits = /* @__PURE__ */ new Map();
+  let lastPrune = 0;
+  function prune(now) {
+    if (now - lastPrune < Math.min(windowMs, 6e4) && hits.size < maxKeys) return;
+    lastPrune = now;
+    for (const [key, stamps] of hits) {
+      const fresh = stamps.filter((t) => now - t < windowMs);
+      if (fresh.length === 0) hits.delete(key);
+      else hits.set(key, fresh);
+    }
+    while (hits.size >= maxKeys) {
+      const oldest = hits.keys().next().value;
+      if (oldest === void 0) break;
+      hits.delete(oldest);
+    }
+  }
+  function state(key, now) {
+    const stamps = (hits.get(key) || []).filter((t) => now - t < windowMs);
+    if (stamps.length >= max) {
+      const retryAfterSec = Math.max(1, Math.ceil((stamps[0] + windowMs - now) / 1e3));
+      return { stamps, result: { ok: false, retryAfterSec } };
+    }
+    return { stamps, result: { ok: true } };
+  }
+  return {
+    hit(key, now = Date.now()) {
+      prune(now);
+      const { stamps, result } = state(key, now);
+      if (!result.ok) {
+        hits.set(key, stamps);
+        return result;
+      }
+      stamps.push(now);
+      hits.set(key, stamps);
+      return result;
+    },
+    peek(key, now = Date.now()) {
+      return state(key, now).result;
+    },
+    size: () => hits.size
+  };
+}
+function envInt(name, fallback) {
+  const n = Number(process.env[name]);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
+}
+var POST_MAX = envInt("RATE_LIMIT_POST_PER_MIN", 30);
+var POST_WINDOW_MS = 6e4;
+var PIN_MAX = envInt("RATE_LIMIT_PIN_FAILS", 8);
+var PIN_WINDOW_MS = 10 * 6e4;
+var postLimiter = createWindowLimiter({ max: POST_MAX, windowMs: POST_WINDOW_MS });
+var pinFailLimiter = createWindowLimiter({ max: PIN_MAX, windowMs: PIN_WINDOW_MS });
+function getClientIp(headers, socketAddress) {
+  const xff = headers?.["x-forwarded-for"];
+  const raw = Array.isArray(xff) ? xff[0] : xff;
+  const first = raw?.split(",")[0]?.trim();
+  return first || socketAddress || "unknown";
+}
+var RATE_LIMIT_MESSAGE = "For mange foresp\xF8rsler. Vent litt og pr\xF8v igjen.";
+var PIN_LIMIT_MESSAGE = "For mange feil PIN-fors\xF8k. Vent og pr\xF8v igjen senere.";
+function checkPostRequest(ip, pin) {
+  const pinBlocked = pinFailLimiter.peek(ip);
+  if (!pinBlocked.ok) {
+    return { ...pinBlocked, errorMessage: PIN_LIMIT_MESSAGE };
+  }
+  const general = postLimiter.hit(ip);
+  if (!general.ok) return { ...general, errorMessage: RATE_LIMIT_MESSAGE };
+  if (pin && pin.trim() && isServerPinConfigured() && !pinMatches(pin)) {
+    pinFailLimiter.hit(ip);
+  }
+  return { ok: true };
+}
+function retryAfter(ttlMs, fallbackMs) {
+  return Math.max(1, Math.ceil((ttlMs > 0 ? ttlMs : fallbackMs) / 1e3));
+}
+function pinIsWrong(pin) {
+  return Boolean(pin && pin.trim() && isServerPinConfigured() && !pinMatches(pin));
+}
+async function checkPostRequestAsync(ip, pin) {
+  if (!upstashConfigured()) return checkPostRequest(ip, pin);
+  try {
+    const pinState = await upstashPeekWindow(`imagecreator:rl:pin:${ip}`);
+    if (pinState.count >= PIN_MAX) {
+      return {
+        ok: false,
+        retryAfterSec: retryAfter(pinState.ttlMs, PIN_WINDOW_MS),
+        errorMessage: PIN_LIMIT_MESSAGE
+      };
+    }
+    const general = await upstashIncrWindow(`imagecreator:rl:post:${ip}`, POST_WINDOW_MS);
+    if (general.count > POST_MAX) {
+      return {
+        ok: false,
+        retryAfterSec: retryAfter(general.ttlMs, POST_WINDOW_MS),
+        errorMessage: RATE_LIMIT_MESSAGE
+      };
+    }
+    if (pinIsWrong(pin)) await upstashIncrWindow(`imagecreator:rl:pin:${ip}`, PIN_WINDOW_MS);
+    return { ok: true };
+  } catch (err) {
+    warnUpstashOnce(err);
+    return checkPostRequest(ip, pin);
+  }
+}
+
 // server/vercel/httpUtil.ts
 var MAX_BODY_BYTES = 8 * 1024 * 1024;
 async function readJsonBody(req) {
@@ -1612,6 +1902,161 @@ function sendJson(res, statusCode, payload) {
   res.setHeader("Cache-Control", "no-store");
   res.end(jsonStr);
 }
+async function rejectIfRateLimited(req, res) {
+  let body = {};
+  try {
+    body = await readJsonBody(req);
+    req.body = body;
+  } catch (error) {
+    sendJson(res, 400, {
+      ok: false,
+      errorMessage: error instanceof Error ? error.message : "Ugyldig foresp\xF8rsel"
+    });
+    return true;
+  }
+  const hdr = req.headers?.["x-studio-pin"] || req.headers?.["x-studio-access-code"];
+  const pin = typeof body.accessPin === "string" && body.accessPin || (Array.isArray(hdr) ? hdr[0] : hdr);
+  const verdict = await checkPostRequestAsync(
+    getClientIp(req.headers, req.socket?.remoteAddress),
+    pin
+  );
+  if (verdict.ok === false) {
+    res.setHeader("Retry-After", String(verdict.retryAfterSec));
+    sendJson(res, 429, { ok: false, code: "rate_limited", errorMessage: verdict.errorMessage });
+    return true;
+  }
+  return false;
+}
+function rejectIfInvalid(req, res, validate) {
+  const errorMessage = validate(req.body ?? {});
+  if (!errorMessage) return false;
+  sendJson(res, 400, { ok: false, code: "validation", errorMessage });
+  return true;
+}
+
+// server/validation.ts
+var MAX_PROMPT_CHARS = 4e3;
+var MAX_PIXELS = 4096 * 2048;
+var MAX_IMAGE_DATAURL_CHARS = 12e6;
+var MAX_PIN_CHARS = 200;
+var MAX_KEY_CHARS = 500;
+var MAX_SEED = Number.MAX_SAFE_INTEGER;
+var QUALITY_TIER_IDS = Object.keys(QUALITY_TIERS);
+var GENRE_IDS = Object.keys(GENRES);
+var ASPECT_RATIO_IDS = Object.keys(ASPECT_RATIOS);
+var LENS_IDS = Object.keys(LENSES);
+var LIGHTING_IDS = Object.keys(LIGHTING_PRESETS);
+var PROVIDER_IDS = [
+  "builtin_free",
+  "fal",
+  "together",
+  "openai",
+  "gemini"
+];
+var SPECIALIST_MODEL_IDS = [
+  "auto",
+  "flux_photoreal",
+  "flux_kontext_edit",
+  "ideogram_text",
+  "recraft_vector",
+  "gpt_image",
+  "imagen3"
+];
+var ALLOWED_MODEL_IDS = [
+  .../* @__PURE__ */ new Set([
+    ...Object.values(QUALITY_TIERS).map((t) => t.modelId),
+    "fal-ai/flux/schnell",
+    "fal-ai/flux-pro/v1.1",
+    "fal-ai/flux-pro/v1.1-ultra",
+    "fal-ai/flux-pro/kontext",
+    "fal-ai/recraft-v3",
+    "fal-ai/ideogram/v3",
+    "black-forest-labs/FLUX.1-Kontext-Dev",
+    "gpt-image-1",
+    "imagen-3.0-generate-002"
+  ])
+];
+var IMAGE_DATA_URL_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=\s]+$/;
+function isPlainObject(v) {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+var absent = (v) => v === void 0 || v === null || v === "";
+function checkString(v, field, max) {
+  if (absent(v)) return null;
+  if (typeof v !== "string") return `Ugyldig verdi for \xAB${field}\xBB: m\xE5 v\xE6re tekst.`;
+  if (v.length > max) return `\xAB${field}\xBB er for lang (maks ${max} tegn).`;
+  return null;
+}
+function checkEnum(v, field, allowed) {
+  if (absent(v)) return null;
+  if (typeof v !== "string" || !allowed.includes(v)) return `Ugyldig verdi for \xAB${field}\xBB.`;
+  return null;
+}
+function checkNumber(v, field, min, max, integer = false) {
+  if (absent(v)) return null;
+  const n = typeof v === "string" && v.trim() !== "" ? Number(v) : v;
+  if (typeof n !== "number" || !Number.isFinite(n)) return `\xAB${field}\xBB m\xE5 v\xE6re et tall.`;
+  if (integer && !Number.isInteger(n)) return `\xAB${field}\xBB m\xE5 v\xE6re et heltall.`;
+  if (n < min || n > max) return `\xAB${field}\xBB m\xE5 v\xE6re mellom ${min} og ${max}.`;
+  return null;
+}
+function checkBool(v, field) {
+  if (absent(v) || typeof v === "boolean") return null;
+  return `\xAB${field}\xBB m\xE5 v\xE6re sant eller usant.`;
+}
+function checkImageDataUrl(v, field, required) {
+  if (absent(v)) return required ? `\xAB${field}\xBB mangler.` : null;
+  if (typeof v !== "string") return `\xAB${field}\xBB m\xE5 v\xE6re en bilde-dataURL.`;
+  if (v.length > MAX_IMAGE_DATAURL_CHARS) return `\xAB${field}\xBB er for stort (maks ca. 12 MB).`;
+  if (!IMAGE_DATA_URL_RE.test(v)) {
+    return `\xAB${field}\xBB m\xE5 v\xE6re en data:image/(png|jpeg|webp);base64-URL. Eksterne URL-er er ikke tillatt.`;
+  }
+  return null;
+}
+function firstError(...results) {
+  for (const r of results) if (r) return r;
+  return null;
+}
+function checkPin(body) {
+  return checkString(body.accessPin, "accessPin", MAX_PIN_CHARS);
+}
+function checkApiKeys(v) {
+  if (absent(v)) return null;
+  if (!isPlainObject(v)) return "\xABapiKeys\xBB m\xE5 v\xE6re et objekt.";
+  for (const [k, val] of Object.entries(v)) {
+    const err = checkString(val, `apiKeys.${k}`, MAX_KEY_CHARS);
+    if (err) return err;
+  }
+  return null;
+}
+function checkBodyObject(body) {
+  return isPlainObject(body) ? null : "Ugyldig foresp\xF8rsel: JSON-objekt forventet.";
+}
+function validatePlanBody(body) {
+  const objErr = checkBodyObject(body);
+  if (objErr) return objErr;
+  const b = body;
+  return firstError(
+    checkString(b.prompt, "prompt", MAX_PROMPT_CHARS),
+    checkString(b.userPriorityInstruction, "userPriorityInstruction", MAX_PROMPT_CHARS),
+    checkString(b.negativePrompt, "negativePrompt", MAX_PROMPT_CHARS),
+    checkEnum(b.genre, "genre", GENRE_IDS),
+    checkEnum(b.qualityTier, "qualityTier", QUALITY_TIER_IDS),
+    checkEnum(b.aspectRatio, "aspectRatio", ASPECT_RATIO_IDS),
+    checkEnum(b.lens, "lens", LENS_IDS),
+    checkEnum(b.lighting, "lighting", LIGHTING_IDS),
+    checkEnum(b.preferredProvider, "preferredProvider", PROVIDER_IDS),
+    checkEnum(b.specialistModel, "specialistModel", SPECIALIST_MODEL_IDS),
+    checkBool(b.magicPrompt, "magicPrompt"),
+    checkBool(b.hasReferenceImage, "hasReferenceImage"),
+    checkNumber(b.seed, "seed", -MAX_SEED, MAX_SEED),
+    checkNumber(b.creativity, "creativity", 0, 10),
+    checkNumber(b.batchCount, "batchCount", 1, 4, true),
+    checkImageDataUrl(b.referenceImageDataUrl, "referenceImageDataUrl", false),
+    checkPin(b),
+    checkApiKeys(b.apiKeys)
+  );
+}
 
 // server/vercel/plan.ts
 async function handler(req, res) {
@@ -1619,6 +2064,8 @@ async function handler(req, res) {
     sendJson(res, 405, { error: "Kun POST st\xF8ttes" });
     return;
   }
+  if (await rejectIfRateLimited(req, res)) return;
+  if (rejectIfInvalid(req, res, validatePlanBody)) return;
   try {
     const payload = await readJsonBody(req);
     const rawPrompt = String(payload.prompt || "");

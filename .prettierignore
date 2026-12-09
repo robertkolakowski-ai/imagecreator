@@ -1,0 +1,11 @@
+dist
+dist-server
+api
+public
+node_modules
+package-lock.json
+*.md
+src/data/promptLibrary/image
+src/data/promptLibrary/video
+test-results
+playwright-report

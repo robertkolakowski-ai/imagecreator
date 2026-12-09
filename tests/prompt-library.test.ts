@@ -69,7 +69,8 @@ test('applyPromptVariables substitutes placeholders in NO and EN', () => {
 
 test('every category has a local preview and prompts can override it', async () => {
   const { existsSync } = await import('node:fs');
-  const { getCategoryPreviewPath, getPromptPreviewPath, PROMPT_PREVIEW_IDS } = await import('../src/data/promptLibrary/previews');
+  const { getCategoryPreviewPath, getPromptPreviewPath, PROMPT_PREVIEW_IDS } =
+    await import('../src/data/promptLibrary/previews');
   for (const category of PROMPT_CATEGORIES) {
     const path = getCategoryPreviewPath(category.id);
     assert.ok(path, `Missing preview for ${category.id}`);
@@ -80,17 +81,40 @@ test('every category has a local preview and prompts can override it', async () 
     assert.ok(prompt, `Unknown prompt ${id}`);
     assert.ok(existsSync(`public/${getPromptPreviewPath(prompt)}`), `Missing preview for ${id}`);
   }
-  const item = PROMPT_LIBRARY.find((p) => !PROMPT_PREVIEW_IDS.includes(p.id as typeof PROMPT_PREVIEW_IDS[number]))!;
+  const item = PROMPT_LIBRARY.find(
+    (p) => !PROMPT_PREVIEW_IDS.includes(p.id as (typeof PROMPT_PREVIEW_IDS)[number])
+  )!;
   assert.equal(getPromptPreviewPath(item), getCategoryPreviewPath(item.categoryId));
   assert.equal(getPromptPreviewPath({ ...item, previewImageUrl: '/example.jpg' }), '/example.jpg');
 });
 
 test('interiør er oppdagbart i begge språk og dekker fem rom', () => {
-  for (const query of ['stue', 'living room', 'kjøkken', 'kitchen', 'soverom', 'bedroom', 'bad', 'bathroom', 'hjemmekontor', 'home office']) {
-    const hits = searchPromptLibrary(PROMPT_LIBRARY, { query, mediaType: 'image', categoryId: 'architecture' });
-    assert.ok(hits.some((item) => item.id.startsWith('img-interior-room-')), query);
+  for (const query of [
+    'stue',
+    'living room',
+    'kjøkken',
+    'kitchen',
+    'soverom',
+    'bedroom',
+    'bad',
+    'bathroom',
+    'hjemmekontor',
+    'home office',
+  ]) {
+    const hits = searchPromptLibrary(PROMPT_LIBRARY, {
+      query,
+      mediaType: 'image',
+      categoryId: 'architecture',
+    });
+    assert.ok(
+      hits.some((item) => item.id.startsWith('img-interior-room-')),
+      query
+    );
   }
-  const hits = searchPromptLibrary(PROMPT_LIBRARY, { query: 'interiør', categoryId: 'architecture' });
+  const hits = searchPromptLibrary(PROMPT_LIBRARY, {
+    query: 'interiør',
+    categoryId: 'architecture',
+  });
   assert.ok(hits.some((item) => item.id === 'img-interior-room-001'));
   assert.ok(!hits.some((item) => item.id === 'img-arch-exterior-006'));
 });
