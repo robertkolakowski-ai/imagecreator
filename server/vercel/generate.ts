@@ -33,6 +33,8 @@ export default async function handler(req: NodeReq, res: NodeRes) {
       ok: false,
       allowBrowserFallback: true,
       attempts: [],
+      actualCostNok: 0,
+      actualCostOre: 0,
       errorMessage:
         error instanceof Error ? error.message : 'Serverfeil under bildegenerering',
     });

@@ -369,7 +369,7 @@ async function fetchWithTimeout(url, init = {}, timeoutMs = 35e3) {
     clearTimeout(timer);
   }
 }
-function dataUrlToBlob(dataUrl) {
+function parseImageDataUrl(dataUrl) {
   const commaIdx = dataUrl.indexOf(",");
   if (commaIdx === -1) throw new Error("Ugyldig bilde-dataURL");
   const header = dataUrl.slice(0, commaIdx);
@@ -393,7 +393,7 @@ Svar KUN med gyldig JSON p\xE5 denne formen:
 }`;
   if (geminiKey) {
     try {
-      const { mime, b64 } = dataUrlToBlob(input.imageDataUrl);
+      const { mime, b64 } = parseImageDataUrl(input.imageDataUrl);
       const res = await fetchWithTimeout(
         `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(
           geminiKey
@@ -463,16 +463,26 @@ Svar KUN med gyldig JSON p\xE5 denne formen:
 }
 
 // server/vercel/httpUtil.ts
+var MAX_BODY_BYTES = 8 * 1024 * 1024;
 async function readJsonBody(req) {
   if (req.body && typeof req.body === "object") {
     return req.body;
   }
   if (typeof req.body === "string" && req.body.trim().length > 0) {
+    if (Buffer.byteLength(req.body, "utf8") > MAX_BODY_BYTES) {
+      throw new Error("Request body er for stor.");
+    }
     return JSON.parse(req.body);
   }
   const chunks = [];
+  let total = 0;
   for await (const chunk of req) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+    total += buf.byteLength;
+    if (total > MAX_BODY_BYTES) {
+      throw new Error("Request body er for stor.");
+    }
+    chunks.push(buf);
   }
   const raw = Buffer.concat(chunks).toString("utf8").trim();
   if (!raw) return {};

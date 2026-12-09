@@ -385,29 +385,31 @@ export function executeStudioGraph(
     },
   };
 
-  // --- AGENT 5: Syntese- & Diffusjonsmotor ---
+  // --- AGENT 5: Syntese- & Diffusjonsmotor (planlagt, fullføres av runtime-motoren) ---
   const node5: StudioGraphTraceNode = {
     nodeId: 'synthesis_worker',
     name: 'Syntese- & Diffusjonsmotor',
     role: 'Bildegenerering',
-    status: 'completed',
-    durationMs: req.qualityTier === 'draft' ? 980 : req.qualityTier === 'free' ? 1420 : 2350,
-    summary: `Klargjort for ${resolvedModelLabel} (Seed #${resolvedSeed})`,
+    status: 'pending',
+    durationMs: 0,
+    summary: `Klar for syntese via ${resolvedModelLabel} (Seed #${resolvedSeed})`,
     highlights: [
       `Seed låst til #${resolvedSeed} for reproduserbar oppgradering`,
       `Guidance / Kreativitet: ${req.creativity.toFixed(1)}`,
       isImageEditMode
-        ? 'FLUX Kontext bilde-til-bilde redigering (bevarer identitet)'
+        ? 'FLUX Kontext / Qwen bilde-til-bilde redigering (bevarer identitet)'
         : 'Tekst-til-bilde diffusjon',
     ],
     payload: {
       seed: resolvedSeed,
       guidanceScale: req.creativity,
       batchCount,
+      plannedModel: resolvedModelLabel,
+      plannedProvider: selectedProvider,
     },
   };
 
-  // --- AGENT 6: Kvalitetskritiker & Mørkerom ---
+  // --- AGENT 6: Kvalitetskritiker & Mørkerom (planlagt) ---
   const baseQuality =
     req.qualityTier === 'master_4k'
       ? 9.8
@@ -424,9 +426,9 @@ export function executeStudioGraph(
     nodeId: 'quality_critic',
     name: 'Kvalitetskritiker & Mørkerom',
     role: 'Kvalitetssjekk & etterarbeid',
-    status: 'completed',
-    durationMs: 22,
-    summary: `Est. kvalitetsscore ${qualityScoreEstimate}/10 · Mørkerom-LUT: ${genreSpec.recommendedLut}`,
+    status: 'pending',
+    durationMs: 0,
+    summary: `Planlagt kvalitetskontroll · målscore ${qualityScoreEstimate}/10 · LUT: ${genreSpec.recommendedLut}`,
     highlights: [
       `Anbefalt fargeprofil: ${genreSpec.recommendedLut}`,
       req.qualityTier === 'draft' || req.qualityTier === 'free'

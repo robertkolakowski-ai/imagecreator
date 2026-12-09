@@ -68,7 +68,7 @@ async function fetchWithTimeout(
   }
 }
 
-function dataUrlToBlob(dataUrl: string): { blob: Blob; mime: string; b64: string } {
+function parseImageDataUrl(dataUrl: string): { blob: Blob; mime: string; b64: string } {
   const commaIdx = dataUrl.indexOf(',');
   if (commaIdx === -1) throw new Error('Ugyldig bilde-dataURL');
   const header = dataUrl.slice(0, commaIdx);
@@ -96,7 +96,7 @@ export async function executeBackgroundRemoval(
 ): Promise<RemoveBgOutput> {
   const pinOk = isRequestPinAuthorized(input.accessPin);
   const falKey = input.falKey?.trim() || (pinOk ? process.env.FAL_KEY?.trim() : '') || '';
-  const hfToken = input.hfToken?.trim() || process.env.HF_TOKEN?.trim() || '';
+  const hfToken = input.hfToken?.trim() || (pinOk ? process.env.HF_TOKEN?.trim() : '') || '';
 
   // 1. Hvis FAL_KEY er tilgjengelig (~2 øre, ekstremt presis rundt hårstrå!)
   if (falKey) {
@@ -156,7 +156,7 @@ export async function executeBackgroundRemoval(
     ]);
 
     try {
-      const { blob } = dataUrlToBlob(input.imageDataUrl);
+      const { blob } = parseImageDataUrl(input.imageDataUrl);
       const result = await Promise.race([
         client.predict('/image', { image: blob }),
         new Promise<never>((_, rej) =>
@@ -339,7 +339,7 @@ Svar KUN med gyldig JSON på denne formen:
 
   if (geminiKey) {
     try {
-      const { mime, b64 } = dataUrlToBlob(input.imageDataUrl);
+      const { mime, b64 } = parseImageDataUrl(input.imageDataUrl);
       const res = await fetchWithTimeout(
         `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(
           geminiKey

@@ -10,6 +10,8 @@ export type NodeRes = ServerResponse & {
   json?: (body: unknown) => void;
 };
 
+const MAX_BODY_BYTES = 8 * 1024 * 1024; // 8 MB (base64-bilder kan være store, men vi komprimerer klient-side)
+
 export async function readJsonBody<T = Record<string, unknown>>(
   req: NodeReq
 ): Promise<Partial<T>> {
@@ -17,12 +19,21 @@ export async function readJsonBody<T = Record<string, unknown>>(
     return req.body as Partial<T>;
   }
   if (typeof req.body === 'string' && req.body.trim().length > 0) {
+    if (Buffer.byteLength(req.body, 'utf8') > MAX_BODY_BYTES) {
+      throw new Error('Request body er for stor.');
+    }
     return JSON.parse(req.body) as Partial<T>;
   }
 
   const chunks: Buffer[] = [];
+  let total = 0;
   for await (const chunk of req) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+    total += buf.byteLength;
+    if (total > MAX_BODY_BYTES) {
+      throw new Error('Request body er for stor.');
+    }
+    chunks.push(buf);
   }
   const raw = Buffer.concat(chunks).toString('utf8').trim();
   if (!raw) return {};

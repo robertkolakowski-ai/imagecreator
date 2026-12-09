@@ -177,14 +177,26 @@ export function parseSemanticStudioIntent(
     extraEnglishDirectives.push('wearing a classic silk necktie');
   }
 
-  if (/\b(?:uten|ikke(?:\s+ha)?|dropp|fjern|ta\s+(?:av|bort|vekk))\s+briller|brillene\b/iu.test(fullLower)) {
+  const wantsGlassesRemoved =
+    /\b(?:uten|ikke(?:\s+ha)?|dropp|ta\s+(?:av|bort|vekk))\s+(?:briller|brillene|brilleglass(?:ene)?)\b/iu.test(
+      fullLower
+    ) || /\bfjern\s+(?:briller|brillene|brilleglass(?:ene)?)\b/iu.test(fullLower);
+  const wantsGlassesKept = /\b(?:med|behold|ha\s+på)\s+(?:briller|brillene)\b/iu.test(fullLower);
+  const mentionsGlare =
+    /gjenskinn\s+i\s+(?:brille(?:ne|r|glass(?:ene)?)?|glass(?:ene)?)|lysrefleks(?:er)?\s+i\s+(?:eventuelle\s+)?(?:brille(?:ne|r|glass(?:ene)?)?|glass(?:ene)?)/iu.test(
+      fullLower
+    );
+
+  if (wantsGlassesRemoved && !wantsGlassesKept && !mentionsGlare) {
     actionsNo.push('Uten briller');
     extraEnglishDirectives.push('clear bare face with unobstructed eyes and no eyewear');
     extractedNegativesEn.push('eyeglasses, spectacles, glasses, sunglasses, frames');
-  } else if (/gjenskinn\s+i\s+brille|lysrefleks(?:er)?\s+i\s+(?:eventuelle\s+)?brille/iu.test(fullLower)) {
+  } else if (mentionsGlare) {
     actionsNo.push('Fjerner brillegjenskinn');
-    extraEnglishDirectives.push('crystal-clear anti-reflective eyeglass lenses with zero glare');
-    extractedNegativesEn.push('lens glare, green reflection on glasses');
+    extraEnglishDirectives.push(
+      'keep eyeglasses but with crystal-clear anti-reflective lenses and zero glare or reflections'
+    );
+    extractedNegativesEn.push('lens glare, green reflection on glasses, eyeglass reflections');
   }
 
   if (/\b(?:uten|ikke(?:\s+ha)?|fjern|ta\s+bort|barber\s+bort)\s+(?:skjegg(?:et)?|bart(?:en)?)|glattbarbert/iu.test(fullLower)) {

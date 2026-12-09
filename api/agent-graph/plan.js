@@ -924,14 +924,23 @@ function parseSemanticStudioIntent(rawPrompt, userPriorityNote = "", preTranslat
     actionsNo.push("Med slips");
     extraEnglishDirectives.push("wearing a classic silk necktie");
   }
-  if (/\b(?:uten|ikke(?:\s+ha)?|dropp|fjern|ta\s+(?:av|bort|vekk))\s+briller|brillene\b/iu.test(fullLower)) {
+  const wantsGlassesRemoved = /\b(?:uten|ikke(?:\s+ha)?|dropp|ta\s+(?:av|bort|vekk))\s+(?:briller|brillene|brilleglass(?:ene)?)\b/iu.test(
+    fullLower
+  ) || /\bfjern\s+(?:briller|brillene|brilleglass(?:ene)?)\b/iu.test(fullLower);
+  const wantsGlassesKept = /\b(?:med|behold|ha\s+på)\s+(?:briller|brillene)\b/iu.test(fullLower);
+  const mentionsGlare = /gjenskinn\s+i\s+(?:brille(?:ne|r|glass(?:ene)?)?|glass(?:ene)?)|lysrefleks(?:er)?\s+i\s+(?:eventuelle\s+)?(?:brille(?:ne|r|glass(?:ene)?)?|glass(?:ene)?)/iu.test(
+    fullLower
+  );
+  if (wantsGlassesRemoved && !wantsGlassesKept && !mentionsGlare) {
     actionsNo.push("Uten briller");
     extraEnglishDirectives.push("clear bare face with unobstructed eyes and no eyewear");
     extractedNegativesEn.push("eyeglasses, spectacles, glasses, sunglasses, frames");
-  } else if (/gjenskinn\s+i\s+brille|lysrefleks(?:er)?\s+i\s+(?:eventuelle\s+)?brille/iu.test(fullLower)) {
+  } else if (mentionsGlare) {
     actionsNo.push("Fjerner brillegjenskinn");
-    extraEnglishDirectives.push("crystal-clear anti-reflective eyeglass lenses with zero glare");
-    extractedNegativesEn.push("lens glare, green reflection on glasses");
+    extraEnglishDirectives.push(
+      "keep eyeglasses but with crystal-clear anti-reflective lenses and zero glare or reflections"
+    );
+    extractedNegativesEn.push("lens glare, green reflection on glasses, eyeglass reflections");
   }
   if (/\b(?:uten|ikke(?:\s+ha)?|fjern|ta\s+bort|barber\s+bort)\s+(?:skjegg(?:et)?|bart(?:en)?)|glattbarbert/iu.test(fullLower)) {
     actionsNo.push("Glattbarbert (uten skjegg)");
@@ -1202,18 +1211,20 @@ function executeStudioGraph(req, preTranslatedSubject, preParsedIntent) {
     nodeId: "synthesis_worker",
     name: "Syntese- & Diffusjonsmotor",
     role: "Bildegenerering",
-    status: "completed",
-    durationMs: req.qualityTier === "draft" ? 980 : req.qualityTier === "free" ? 1420 : 2350,
-    summary: `Klargjort for ${resolvedModelLabel} (Seed #${resolvedSeed})`,
+    status: "pending",
+    durationMs: 0,
+    summary: `Klar for syntese via ${resolvedModelLabel} (Seed #${resolvedSeed})`,
     highlights: [
       `Seed l\xE5st til #${resolvedSeed} for reproduserbar oppgradering`,
       `Guidance / Kreativitet: ${req.creativity.toFixed(1)}`,
-      isImageEditMode ? "FLUX Kontext bilde-til-bilde redigering (bevarer identitet)" : "Tekst-til-bilde diffusjon"
+      isImageEditMode ? "FLUX Kontext / Qwen bilde-til-bilde redigering (bevarer identitet)" : "Tekst-til-bilde diffusjon"
     ],
     payload: {
       seed: resolvedSeed,
       guidanceScale: req.creativity,
-      batchCount
+      batchCount,
+      plannedModel: resolvedModelLabel,
+      plannedProvider: selectedProvider
     }
   };
   const baseQuality = req.qualityTier === "master_4k" ? 9.8 : req.qualityTier === "studio_hd" ? 9.6 : req.qualityTier === "draft" ? 8.9 : 9.1;
@@ -1224,9 +1235,9 @@ function executeStudioGraph(req, preTranslatedSubject, preParsedIntent) {
     nodeId: "quality_critic",
     name: "Kvalitetskritiker & M\xF8rkerom",
     role: "Kvalitetssjekk & etterarbeid",
-    status: "completed",
-    durationMs: 22,
-    summary: `Est. kvalitetsscore ${qualityScoreEstimate}/10 \xB7 M\xF8rkerom-LUT: ${genreSpec.recommendedLut}`,
+    status: "pending",
+    durationMs: 0,
+    summary: `Planlagt kvalitetskontroll \xB7 m\xE5lscore ${qualityScoreEstimate}/10 \xB7 LUT: ${genreSpec.recommendedLut}`,
     highlights: [
       `Anbefalt fargeprofil: ${genreSpec.recommendedLut}`,
       req.qualityTier === "draft" || req.qualityTier === "free" ? "1-klikks oppgradering til Studio HD / 4K med samme Seed er klar" : "Master-oppl\xF8sning aktiv \u2013 klar for tapsfri PNG/WebP eksport"
@@ -1431,7 +1442,7 @@ async function interpretStudioInstructionServer(input) {
   const geminiKey = input.apiKeys?.geminiKey?.trim() || (pinOk ? process.env.GEMINI_API_KEY?.trim() : "") || "";
   const openaiKey = input.apiKeys?.openaiKey?.trim() || (pinOk ? process.env.OPENAI_API_KEY?.trim() : "") || "";
   const togetherKey = input.apiKeys?.togetherKey?.trim() || (pinOk ? process.env.TOGETHER_API_KEY?.trim() : "") || "";
-  const hfToken = input.apiKeys?.hfToken?.trim() || process.env.HF_TOKEN?.trim() || "";
+  const hfToken = input.apiKeys?.hfToken?.trim() || (pinOk ? process.env.HF_TOKEN?.trim() : "") || "";
   const userPayloadText = [
     `Mode: ${input.isImageEdit ? "IMAGE_EDIT (preserve subject identity unless told otherwise)" : `NEW_IMAGE (${input.genre})`}`,
     priorityNote ? `USER PRIORITY INSTRUCTION (MUST BE OBEYED #1): "${priorityNote}"` : "",
@@ -1568,16 +1579,26 @@ async function interpretStudioInstructionServer(input) {
 }
 
 // server/vercel/httpUtil.ts
+var MAX_BODY_BYTES = 8 * 1024 * 1024;
 async function readJsonBody(req) {
   if (req.body && typeof req.body === "object") {
     return req.body;
   }
   if (typeof req.body === "string" && req.body.trim().length > 0) {
+    if (Buffer.byteLength(req.body, "utf8") > MAX_BODY_BYTES) {
+      throw new Error("Request body er for stor.");
+    }
     return JSON.parse(req.body);
   }
   const chunks = [];
+  let total = 0;
   for await (const chunk of req) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+    total += buf.byteLength;
+    if (total > MAX_BODY_BYTES) {
+      throw new Error("Request body er for stor.");
+    }
+    chunks.push(buf);
   }
   const raw = Buffer.concat(chunks).toString("utf8").trim();
   if (!raw) return {};

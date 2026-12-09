@@ -570,16 +570,26 @@ async function executeImageToVideo(input) {
 }
 
 // server/vercel/httpUtil.ts
+var MAX_BODY_BYTES = 8 * 1024 * 1024;
 async function readJsonBody(req) {
   if (req.body && typeof req.body === "object") {
     return req.body;
   }
   if (typeof req.body === "string" && req.body.trim().length > 0) {
+    if (Buffer.byteLength(req.body, "utf8") > MAX_BODY_BYTES) {
+      throw new Error("Request body er for stor.");
+    }
     return JSON.parse(req.body);
   }
   const chunks = [];
+  let total = 0;
   for await (const chunk of req) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+    total += buf.byteLength;
+    if (total > MAX_BODY_BYTES) {
+      throw new Error("Request body er for stor.");
+    }
+    chunks.push(buf);
   }
   const raw = Buffer.concat(chunks).toString("utf8").trim();
   if (!raw) return {};

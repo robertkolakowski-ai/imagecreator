@@ -1,3 +1,4 @@
+import { QUALITY_TIERS } from '../agents/studio-graph/catalog';
 import { QualityTierId } from '../agents/types';
 import { isRequestPinAuthorized } from './auth';
 
@@ -35,6 +36,8 @@ export interface ServerGenerateOutput {
   imageUrl?: string;
   providerUsed?: string;
   paidUsed?: boolean;
+  actualCostNok?: number;
+  actualCostOre?: number;
   attempts: ProviderAttempt[];
   errorMessage?: string;
 }
@@ -492,7 +495,7 @@ async function generateViaAiHorde(
   throw new Error('AI Horde tidsavbrudd (kø for lang)');
 }
 
-function dataUrlToBlob(dataUrl: string): Blob {
+function dataUrlToImageBlob(dataUrl: string): Blob {
   const commaIdx = dataUrl.indexOf(',');
   if (commaIdx === -1) {
     throw new Error('Ugyldig bilde-dataURL');
@@ -535,7 +538,7 @@ async function generateViaGradioQwenFastEdit(
 
   try {
     const safeSeed = Math.abs(Math.floor(input.seed)) % 2147483647;
-    const imageBlob = dataUrlToBlob(input.referenceImageDataUrl);
+    const imageBlob = dataUrlToImageBlob(input.referenceImageDataUrl);
     const predictTimeout = Math.max(9000, maxWaitMs - connectTimeout);
     const promptText = input.masterPrompt.slice(0, 750);
 
@@ -671,7 +674,7 @@ async function generateViaGradioKontextEdit(
 
   try {
     const safeSeed = Math.abs(Math.floor(input.seed)) % 2147483647;
-    const imageBlob = dataUrlToBlob(input.referenceImageDataUrl);
+    const imageBlob = dataUrlToImageBlob(input.referenceImageDataUrl);
     const predictTimeout = Math.max(12000, maxWaitMs - connectTimeout);
 
     const result = await Promise.race([
@@ -800,7 +803,10 @@ async function generateViaFalServer(
   const endpoint =
     input.qualityTier === 'draft'
       ? 'https://fal.run/fal-ai/flux/schnell'
-      : 'https://fal.run/fal-ai/flux-pro/v1.1';
+      : input.qualityTier === 'master_4k' ||
+          input.selectedModelId === 'fal-ai/flux-pro/v1.1-ultra'
+        ? 'https://fal.run/fal-ai/flux-pro/v1.1-ultra'
+        : 'https://fal.run/fal-ai/flux-pro/v1.1';
 
   const res = await fetchWithTimeout(
     endpoint,
@@ -818,7 +824,7 @@ async function generateViaFalServer(
         safety_tolerance: '4',
       }),
     },
-    40000
+    45000
   );
 
   if (!res.ok) {
@@ -954,7 +960,7 @@ async function generateViaGeminiServer(
 }
 
 function isNetworkSandboxBlockedError(msg: string): boolean {
-  return /Space metadata could not be loaded|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|fetch failed/i.test(
+  return /Space metadata could not be loaded|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|fetch failed|Failed to fetch/i.test(
     msg
   );
 }
@@ -966,16 +972,26 @@ async function isServerOutboundSandboxed(): Promise<boolean> {
       { method: 'HEAD' },
       2500
     );
-    return !res.ok && res.status === 0;
+    // Vanlig HTTP-respons betyr at utgående nettverk fungerer (selv ved 4xx/5xx fra tjenesten).
+    return false;
   } catch (err) {
-    const msg = err instanceof Error ? `${err.message} ${(err as { cause?: { code?: string } }).cause?.code || ''}` : String(err);
+    const msg =
+      err instanceof Error
+        ? `${err.message} ${(err as { cause?: { code?: string } }).cause?.code || ''}`
+        : String(err);
     return /ENOTFOUND|EAI_AGAIN|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|fetch failed/i.test(msg);
   }
 }
 
+function computeTierCost(qualityTier: QualityTierId): { nok: number; ore: number } {
+  const spec = QUALITY_TIERS[qualityTier] ?? QUALITY_TIERS.free;
+  return { nok: spec.costNok, ore: spec.costOre };
+}
+
 /**
- * Hoved-orkestrator på serveren: prøver konfigurerte nøkler først, og kjører
- * ellers 4 ekte gratis AI-motorer i rekkefølge til vi har et gyldig bilde.
+ * Hoved-orkestrator på serveren: respekterer valgt kvalitetsnivå/leverandør.
+ * - Free-tier bruker KUN gratis motorer (ingen skjult bruk av betalte nøkler).
+ * - Betalte nivåer bruker betalte nøkler når de er tilgjengelige.
  */
 export async function executeServerImageSynthesis(
   input: ServerGenerateInput
@@ -986,7 +1002,9 @@ export async function executeServerImageSynthesis(
 
   const keys = {
     falKey: rawKeys.falKey?.trim() || (pinOk ? process.env.FAL_KEY?.trim() : '') || '',
-    hfToken: rawKeys.hfToken?.trim() || process.env.HF_TOKEN?.trim() || '',
+    // HF-token er gratis-kvote (ikke betalt per generering), men serverens env-token
+    // låses bak PIN når STUDIO_ACCESS_CODE er aktivert.
+    hfToken: rawKeys.hfToken?.trim() || (pinOk ? process.env.HF_TOKEN?.trim() : '') || '',
     togetherKey:
       rawKeys.togetherKey?.trim() ||
       (pinOk ? process.env.TOGETHER_API_KEY?.trim() : '') ||
@@ -1000,15 +1018,17 @@ export async function executeServerImageSynthesis(
       (pinOk ? process.env.GEMINI_API_KEY?.trim() : '') ||
       '',
   };
-  const wantsPaid =
-    input.qualityTier !== 'free' ||
-    Boolean(
-      pinOk &&
-        (process.env.FAL_KEY ||
-          process.env.TOGETHER_API_KEY ||
-          process.env.OPENAI_API_KEY ||
-          process.env.GEMINI_API_KEY)
-    );
+
+  const tierCost = computeTierCost(input.qualityTier);
+  const explicitPaidProvider =
+    input.activeProvider === 'fal' ||
+    input.activeProvider === 'together' ||
+    input.activeProvider === 'openai' ||
+    input.activeProvider === 'gemini';
+  const wantsPaid = input.qualityTier !== 'free' || explicitPaidProvider;
+  const hasPaidKey = Boolean(
+    keys.falKey || keys.togetherKey || keys.openaiKey || keys.geminiKey
+  );
 
   if (await isServerOutboundSandboxed()) {
     return {
@@ -1041,6 +1061,8 @@ export async function executeServerImageSynthesis(
         imageUrl,
         providerUsed: label,
         paidUsed: paid,
+        actualCostNok: paid ? tierCost.nok : 0,
+        actualCostOre: paid ? tierCost.ore : 0,
         attempts,
       };
     } catch (err) {
@@ -1067,26 +1089,29 @@ export async function executeServerImageSynthesis(
     }
   };
 
-  // 1. Hvis bruker har lagt inn FAL_KEY (enten valgt Pro-nivå ELLER redigerer opplastet bilde)
-  if (
-    keys.falKey?.trim() &&
-    (wantsPaid || Boolean(input.referenceImageDataUrl) || input.activeProvider === 'fal')
-  ) {
+  // 1. Betalt FAL-sti (kun når nivået/leverandøren faktisk er betalt).
+  if (keys.falKey?.trim() && (wantsPaid || input.activeProvider === 'fal')) {
     const falLabel = input.referenceImageDataUrl
-      ? 'fal.ai · FLUX.1 Kontext [Pro] (Bilderedigering)'
+      ? wantsPaid
+        ? 'fal.ai · FLUX.1 Kontext [Pro] (Bilderedigering)'
+        : 'fal.ai · FLUX.1 Kontext (Bilderedigering)'
       : input.selectedModelId === 'fal-ai/ideogram/v3'
         ? 'fal.ai · Ideogram V3'
         : input.selectedModelId === 'fal-ai/recraft-v3'
           ? 'fal.ai · Recraft V3'
-          : 'fal.ai · FLUX Pro';
+          : input.qualityTier === 'draft'
+            ? 'fal.ai · FLUX.1 [schnell]'
+            : input.qualityTier === 'master_4k'
+              ? 'fal.ai · FLUX 1.1 [pro] Ultra (4K)'
+              : 'fal.ai · FLUX 1.1 [pro] HD';
     const hit = await runStep(falLabel, true, () =>
       generateViaFalServer(input, keys.falKey!)
     );
     if (hit) return hit;
   }
 
-  // Hvis referansebilde er lastet opp i gratismodus -> prøv først lynrask 8-stegs Qwen-Image-Edit-Fast,
-  // deretter FLUX.1 Kontext [Dev], og gi ellers stafettpinnen raskt til brukerens egen nettleser-IP!
+  // Hvis referansebilde er lastet opp i gratismodus -> prøv gratis bilde-til-bilde først,
+  // deretter la nettleseren ta over fra brukerens egen IP/kvote.
   if (input.referenceImageDataUrl) {
     const isVercel = Boolean(process.env.VERCEL);
 
@@ -1116,12 +1141,13 @@ export async function executeServerImageSynthesis(
       if (hitKontextFree) return hitKontextFree;
     }
 
-    // Hvis serverens delte sky-IP ble avvist på ZeroGPU, lar vi nettleseren kjøre fra brukerens egen IP + garantert BiRefNet-fallback!
+    // Serveren har prøvd gratis edit-motorer. La nettleseren fortsette (egen IP + BiRefNet-fallback).
     return {
       ok: false,
       allowBrowserFallback: true,
       attempts,
-      errorMessage: 'Ruter bilderedigering via din personlige nettleser-kvote...',
+      errorMessage:
+        'Gratis server-redigering er opptatt akkurat nå. Ruter bilderedigering via din nettleser-kvote...',
     };
   }
 
@@ -1146,12 +1172,26 @@ export async function executeServerImageSynthesis(
     if (hit) return hit;
   }
 
-  // Hvis bruker har gratis Hugging Face Token (hf_...)
+  // Hvis bruker har gratis Hugging Face Token (hf_...) eller server har PIN-autorisert HF-token.
   if (keys.hfToken?.trim()) {
     const hit = await runStep('Hugging Face · FLUX.1 [schnell]', false, () =>
       generateViaHuggingFaceRouter(input, keys.hfToken!)
     );
     if (hit) return hit;
+  }
+
+  // Hvis brukeren eksplisitt ba om et betalt nivå/leverandør men vi mangler gyldig nøkkel,
+  // ikke bruk betalte nøkler "i skjul" og ikke gi misvisende gratis-fallback.
+  if (wantsPaid && !hasPaidKey) {
+    return {
+      ok: false,
+      allowBrowserFallback: false,
+      actualCostNok: 0,
+      actualCostOre: 0,
+      attempts,
+      errorMessage:
+        'Betalt nivå er valgt, men ingen gyldig betalt API-nøkkel er tilgjengelig. Legg inn nøkkel i Økonomi & Motorer, eller bytt til Gratis Studio.',
+    };
   }
 
   // 2. EKTE GRATIS AI-MOTORER (Krever INGEN API-nøkkel eller registrering!)
@@ -1227,18 +1267,19 @@ export async function executeServerImageSynthesis(
     isNetworkSandboxBlockedError(a.error || '')
   );
 
-  // Tillat alltid sømløs nettleser-fallback i gratismodus (brukerens egen IP har personlig ZeroGPU-kvote!)
-  const hadPaidKeyAttempt = Boolean(
-    wantsPaid &&
-      (keys.falKey || keys.togetherKey || keys.openaiKey || keys.geminiKey)
-  );
+  // Nettleser-fallback er trygt i gratis-modus. For betalte nivåer tillater vi kun fallback
+  // hvis det ikke finnes betalte nøkler (for å unngå skjult gratis-resultat der bruker forventet betalt motor).
+  const allowBrowserFallback = wantsPaid ? !hasPaidKey : true;
 
   return {
     ok: false,
     sandboxRestricted: allBlocked,
-    allowBrowserFallback: !hadPaidKeyAttempt,
+    allowBrowserFallback,
+    actualCostNok: 0,
+    actualCostOre: 0,
     attempts,
-    errorMessage:
-      'Alle gratis AI-motorer på serveren er i kø akkurat nå. Prøv igjen eller legg inn gratis HF_TOKEN / FAL_KEY.',
+    errorMessage: wantsPaid
+      ? 'Kunne ikke fullføre betalt generering med tilgjengelige nøkler. Sjekk nøkkel/kvote eller bytt nivå.'
+      : 'Alle gratis AI-motorer på serveren er i kø akkurat nå. Prøv igjen eller legg inn gratis HF_TOKEN / FAL_KEY.',
   };
 }
