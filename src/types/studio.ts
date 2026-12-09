@@ -15,6 +15,7 @@ export type MainTabId =
   | 'linkedin'
   | 'video'
   | 'prompts'
+  | 'interior'
   | 'guide'
   | 'graph'
   | 'darkroom'
