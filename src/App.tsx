@@ -56,6 +56,11 @@ const LinkedInStudioView = lazy(() =>
     default: m.LinkedInStudioView,
   }))
 );
+const PromptLibraryView = lazy(() =>
+  import('./components/PromptLibraryView').then((m) => ({
+    default: m.PromptLibraryView,
+  }))
+);
 const VideoStudioView = lazy(() =>
   import('./components/VideoStudioView').then((m) => ({ default: m.VideoStudioView }))
 );
@@ -76,6 +81,7 @@ const DEFAULT_API_KEYS: ProviderApiKeys = {
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<MainTabId>('studio');
+  const [videoExternalPrompt, setVideoExternalPrompt] = useState<string | null>(null);
   const [darkroomTool, setDarkroomTool] = useState<DarkroomToolTab>('grade');
   const [dbHydrated, setDbHydrated] = useState(false);
 
@@ -585,6 +591,31 @@ export const App: React.FC = () => {
             onRecordCostNok={(nok) =>
               setTotalSpentNok((prev) => Number((prev + nok).toFixed(2)))
             }
+            externalMotionPrompt={videoExternalPrompt}
+          />
+        )}
+
+        {activeTab === 'prompts' && (
+          <PromptLibraryView
+            onUseInStudio={(item, filledPrompt) => {
+              setStudioForm((prev) => ({
+                ...prev,
+                prompt: filledPrompt,
+                negativePrompt:
+                  item.negativePromptNo || item.negativePromptEn || '',
+                genre: item.genre,
+                qualityTier: item.recommendedTier || prev.qualityTier,
+                aspectRatio: item.aspectRatio || prev.aspectRatio,
+                lens: item.lens || prev.lens,
+                lighting: item.lighting || prev.lighting,
+                specialistModel: item.specialistModel || prev.specialistModel,
+              }));
+              setActiveTab('studio');
+            }}
+            onUseInVideo={(_item, filledPrompt) => {
+              setVideoExternalPrompt(filledPrompt);
+              setActiveTab('video');
+            }}
           />
         )}
 
