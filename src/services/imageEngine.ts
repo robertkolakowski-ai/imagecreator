@@ -16,6 +16,12 @@ import {
   ProviderApiKeys,
 } from '../types/studio';
 import { applyPortraitSkinRetouch } from './portraitRetouch';
+import {
+  StudioApiError,
+  apiErrorFromResponse,
+  isFinalApiError,
+  safeParseJson,
+} from './studioApiError';
 
 export interface SynthesisProgressEvent {
   stepIndex: number; // 0..5 matching the 6 Agent Graph nodes
@@ -87,6 +93,7 @@ export async function planWithAgentGraph(
     hasReferenceImage: Boolean(request.hasReferenceImage || request.referenceImageDataUrl),
     referenceImageDataUrl: undefined,
   };
+  let planFinalError: StudioApiError | null = null;
   try {
     const res = await fetch('/api/agent-graph/plan', {
       method: 'POST',
@@ -108,9 +115,12 @@ export async function planWithAgentGraph(
       const text = await res.text();
       return JSON.parse(text) as StudioGraphExecutionResult;
     }
+    const apiErr = apiErrorFromResponse(res, safeParseJson(await res.text()), '/api/agent-graph/plan');
+    if (isFinalApiError(apiErr)) planFinalError = apiErr;
   } catch {
     // Fallback til lokal semantisk tolk + nettleser-oversettelse
   }
+  if (planFinalError) throw planFinalError;
   const combinedNo = [
     lightReq.userPriorityInstruction || '',
     lightReq.prompt,
@@ -788,6 +798,7 @@ export async function runStudioImageSynthesis(
 
   // 1. Kjør via Node/Vercel-backend (/api/generate) med sikker JSON-lesing
   let serverHttpOk = false;
+  let finalServerError: StudioApiError | null = null;
   let serverData: ServerGenerateResponse = {
     ok: false,
     allowBrowserFallback: true,
@@ -832,8 +843,15 @@ export async function runStudioImageSynthesis(
 
     serverHttpOk = serverRes.ok;
     const rawText = await serverRes.text();
+    const parsedBody = safeParseJson(rawText);
+    if (!serverRes.ok) {
+      const apiErr = apiErrorFromResponse(serverRes, parsedBody, '/api/generate');
+      // 429, 400, 401/403 og budsjett er endelige svar fra serveren: aldri omgå dem med direkte leverandørkall.
+      if (isFinalApiError(apiErr)) finalServerError = apiErr;
+    }
     try {
-      serverData = JSON.parse(rawText) as ServerGenerateResponse;
+      if (parsedBody === undefined) throw new Error('not json');
+      serverData = parsedBody as ServerGenerateResponse;
     } catch {
       // Hvis sky-gateway (f.eks. Vercel 504/500) returnerte ren tekst fremfor JSON:
       // unngå krasj og ruter sømløst videre til nettleser-direkte FLUX!
@@ -849,6 +867,21 @@ export async function runStudioImageSynthesis(
       allowBrowserFallback: true,
       errorMessage: 'Nettverksavbrudd mot /api/generate',
     };
+  }
+
+  if (finalServerError) throw finalServerError;
+  if (
+    !serverData.ok &&
+    serverData.allowBrowserFallback === false &&
+    serverData.errorMessage &&
+    /budsjett/i.test(serverData.errorMessage)
+  ) {
+    throw new StudioApiError({
+      status: 200,
+      code: 'budget_exceeded',
+      errorMessage: serverData.errorMessage,
+      endpoint: '/api/generate',
+    });
   }
 
   let imageUrl = '';

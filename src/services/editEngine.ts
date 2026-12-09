@@ -1,3 +1,4 @@
+import { apiErrorFromResponse, isFinalApiError, safeParseJson } from './studioApiError';
 import { Client } from '@gradio/client';
 import { GenreId } from '@agents/types';
 import { ProviderApiKeys } from '../types/studio';
@@ -88,6 +89,10 @@ export async function removeBackgroundSmart(
         accessPin: apiKeys.accessPin,
       }),
     });
+    if (!res.ok) {
+      const apiErr = apiErrorFromResponse(res, safeParseJson(await res.text()), '/api/remove-bg');
+      if (isFinalApiError(apiErr)) throw apiErr;
+    }
     if (res.ok) {
       const json = (await res.json()) as {
         ok?: boolean;
@@ -103,7 +108,8 @@ export async function removeBackgroundSmart(
         };
       }
     }
-  } catch {
+  } catch (e) {
+    if (isFinalApiError(e)) throw e;
     // Gå til direkte nettleser-utklipping
   }
 

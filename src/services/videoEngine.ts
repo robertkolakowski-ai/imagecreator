@@ -1,3 +1,4 @@
+import { apiErrorFromResponse, isFinalApiError, safeParseJson } from './studioApiError';
 import { Client } from '@gradio/client';
 import { ProviderApiKeys } from '../types/studio';
 
@@ -367,6 +368,10 @@ export async function generateStudioVideo(params: {
       }),
     });
 
+    if (!res.ok) {
+      const apiErr = apiErrorFromResponse(res, safeParseJson(await res.text()), '/api/video');
+      if (isFinalApiError(apiErr)) throw apiErr;
+    }
     if (res.ok) {
       const data = (await res.json()) as {
         ok?: boolean;
@@ -387,7 +392,8 @@ export async function generateStudioVideo(params: {
         };
       }
     }
-  } catch {
+  } catch (e) {
+    if (isFinalApiError(e)) throw e;
     // Gå videre til gratis nettleser-LTX eller Kino-motor
   }
 

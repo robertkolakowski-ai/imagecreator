@@ -7,6 +7,9 @@ import { TopNav } from './components/TopNav';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { friendlyGenerationError } from './components/errorMessages';
 import { restoreStudioForm } from './services/restoreStudioForm';
+import { useApiKeyStorage } from './services/useApiKeyStorage';
+import { KeyUnlockBanner } from './components/KeyUnlockBanner';
+import type { ServerBudget } from './types/studio';
 import { SHOWCASE_PRESETS } from './data/presets';
 import { BUILT_IN_PRO_RECIPES } from './data/recipes';
 import {
@@ -72,7 +75,6 @@ const VideoStudioView = lazy(() =>
 );
 
 const STORAGE_ITEMS_KEY = 'imagecreator_user_items_v1';
-const STORAGE_KEYS_KEY = 'imagecreator_api_keys_v1';
 const STORAGE_SPENT_KEY = 'imagecreator_spent_nok_v1';
 
 const DEFAULT_API_KEYS: ProviderApiKeys = {
@@ -84,6 +86,12 @@ const DEFAULT_API_KEYS: ProviderApiKeys = {
   geminiKey: '',
   accessPin: '',
 };
+
+interface HealthResponse {
+  pinProtected?: boolean;
+  pinAuthorized?: boolean;
+  serverBudget?: { limitNok: number; spentNok: number };
+}
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<MainTabId>('studio');
@@ -109,19 +117,12 @@ export const App: React.FC = () => {
   const [userRecipes, setUserRecipes] = useState<StudioRecipe[]>([]);
   const [recipesHydrated, setRecipesHydrated] = useState(false);
 
-  const [apiKeys, setApiKeys] = useState<ProviderApiKeys>(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEYS_KEY);
-      return raw
-        ? { ...DEFAULT_API_KEYS, ...(JSON.parse(raw) as Partial<ProviderApiKeys>) }
-        : DEFAULT_API_KEYS;
-    } catch {
-      return DEFAULT_API_KEYS;
-    }
-  });
+  const keyStorage = useApiKeyStorage(DEFAULT_API_KEYS);
+  const { apiKeys, setApiKeys } = keyStorage;
 
   const [serverPinProtected, setServerPinProtected] = useState(false);
   const [serverPinUnlocked, setServerPinUnlocked] = useState(true);
+  const [serverBudget, setServerBudget] = useState<ServerBudget | null>(null);
 
   const [totalSpentNok, setTotalSpentNok] = useState<number>(() => {
     try {
@@ -176,22 +177,22 @@ export const App: React.FC = () => {
 
   // 3. Sjekk serverens PIN-status (/api/health) når nøkler/PIN endres
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS_KEY, JSON.stringify(apiKeys));
-    } catch {
-      // Ignorer
-    }
-
     fetch('/api/health', {
       headers: apiKeys.accessPin
         ? { 'x-studio-pin': apiKeys.accessPin }
         : undefined,
     })
       .then((r) => (r.ok ? r.json() : null))
-      .then((data: { pinProtected?: boolean; pinAuthorized?: boolean } | null) => {
+      .then((data: HealthResponse | null) => {
         if (data) {
           setServerPinProtected(Boolean(data.pinProtected));
           setServerPinUnlocked(Boolean(data.pinAuthorized));
+          const b = data.serverBudget;
+          setServerBudget(
+            b && Number.isFinite(b.limitNok) && Number.isFinite(b.spentNok)
+              ? { limitNok: b.limitNok, spentNok: b.spentNok }
+              : null
+          );
         }
       })
       .catch(() => {});
@@ -309,6 +310,9 @@ export const App: React.FC = () => {
           createdAt: new Date().toISOString(),
           isFavorite: false,
           graphTrace: result.trace,
+          ...(studioForm.isInterior && request.genre === 'architecture'
+            ? { isInterior: true }
+            : {}),
         };
 
         createdBatch.push(newItem);
@@ -340,6 +344,11 @@ export const App: React.FC = () => {
       setIsGenerating(false);
       setProgressEvent(null);
     }
+  };
+
+  /** Kjører den siste genereringen på nytt (Studio og LinkedIn Studio deler samme forespørsel). */
+  const retryLastGeneration = () => {
+    if (lastRequestRef.current) void handleGenerate(lastRequestRef.current);
   };
 
   const handleToggleFavorite = (id: string) => {
@@ -434,6 +443,7 @@ export const App: React.FC = () => {
       lighting: recipe.lighting,
       specialistModel: recipe.specialistModel,
       creativity: recipe.creativity,
+      isInterior: false,
     }));
     setActiveTab('studio');
   };
@@ -493,6 +503,8 @@ export const App: React.FC = () => {
         serverPinProtected={serverPinProtected}
         serverPinUnlocked={serverPinUnlocked}
       />
+
+      <KeyUnlockBanner keyStorage={keyStorage} />
 
       <div className="flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0">
         {(activeTab === 'overview' ||
@@ -569,9 +581,7 @@ export const App: React.FC = () => {
             progressEvent={progressEvent}
             generationError={generationError}
             generationErrorDetail={generationErrorDetail}
-            onRetryGeneration={() => {
-              if (lastRequestRef.current) void handleGenerate(lastRequestRef.current);
-            }}
+            onRetryGeneration={retryLastGeneration}
             onClearError={() => {
               setGenerationError(null);
               setGenerationErrorDetail(null);
@@ -593,7 +603,7 @@ export const App: React.FC = () => {
           <LinkedInStudioView
             selectedItem={selectedItem}
             apiKeys={apiKeys}
-            onSaveApiKeys={(next) => setApiKeys(next)}
+            onSaveApiKeys={setApiKeys}
             onGeneratePortrait={handleGenerate}
             isGenerating={isGenerating}
             progressMessage={progressEvent?.message}
@@ -603,6 +613,7 @@ export const App: React.FC = () => {
               setGenerationErrorDetail(null);
             }}
             lastEngineNotice={lastEngineNotice}
+            onRetryGeneration={retryLastGeneration}
           />
         )}
 
@@ -624,7 +635,7 @@ export const App: React.FC = () => {
             setStudioForm((prev) => ({
               ...prev, prompt, referenceImageDataUrl: image, genre: 'architecture',
               specialistModel: image ? 'flux_kontext_edit' : 'auto',
-              lens: 'auto', lighting: 'auto',
+              lens: 'auto', lighting: 'auto', isInterior: true,
             }));
             setActiveTab('studio');
           }} />
@@ -644,6 +655,7 @@ export const App: React.FC = () => {
                 lens: item.lens || prev.lens,
                 lighting: item.lighting || prev.lighting,
                 specialistModel: item.specialistModel || prev.specialistModel,
+                isInterior: false,
               }));
               setActiveTab('studio');
             }}
@@ -665,6 +677,7 @@ export const App: React.FC = () => {
                 lens: setup.lens,
                 lighting: setup.lighting,
                 specialistModel: setup.specialistModel,
+                isInterior: false,
               }));
               setUploadPromptBanner(Boolean(setup.openUploadHint));
               setActiveTab('studio');
@@ -676,7 +689,7 @@ export const App: React.FC = () => {
           <AgentGraphView
             selectedItem={selectedItem}
             onSendPromptToStudio={(prompt) => {
-              setStudioForm((prev) => ({ ...prev, prompt }));
+              setStudioForm((prev) => ({ ...prev, prompt, isInterior: false }));
               setActiveTab('studio');
             }}
           />
@@ -709,12 +722,14 @@ export const App: React.FC = () => {
         {activeTab === 'economy' && (
           <EconomySettingsView
             apiKeys={apiKeys}
-            onSaveApiKeys={(next) => setApiKeys(next)}
+            onSaveApiKeys={setApiKeys}
             totalSpentNok={totalSpentNok}
             sessionGenerations={userItems.length}
             onResetLedger={() => setTotalSpentNok(0)}
             serverPinProtected={serverPinProtected}
             serverPinUnlocked={serverPinUnlocked}
+            serverBudget={serverBudget}
+            keyStorage={keyStorage}
           />
         )}
         </Suspense>

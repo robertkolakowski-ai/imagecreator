@@ -59,7 +59,8 @@ test.describe('Innstillinger', () => {
     await openApp(page);
     await goToView(page, 'Innstillinger & Nøkler');
     await expect(page.getByText(/Lagres kun lokalt/).first()).toBeVisible();
-    await expect(page.locator('body')).not.toContainText(/kryptert/i);
+    await expect(page.locator('body')).not.toContainText('Kryptert med passfrase');
+    await expect(page.getByRole('radio', { name: /Husk nøklene på denne enheten/ })).toBeChecked();
 
     const key = page.getByLabel(/Hugging Face Token/);
     await key.fill('hf_e2e_test_token');
@@ -76,13 +77,10 @@ test.describe('PIN', () => {
   test('låsindikator vises når serveren er PIN-beskyttet, og låses opp med riktig PIN', async ({ page, mocks }) => {
     mocks.health = { pinProtected: true, pinAuthorized: false };
     await openApp(page);
-    // Låsindikatoren i toppfeltet er kun synlig fra xl-bredde (skjult på mobil).
-    const desktop = !isMobile(page);
-    if (desktop) {
-      const lock = page.getByRole('button', { name: /^PIN$/ });
-      await expect(lock).toBeVisible();
-      await expect(lock).toHaveAttribute('title', 'Server-API er beskyttet med PIN');
-    }
+    // Låsindikatoren i toppfeltet er synlig på alle skjermbredder (også mobil).
+    const lock = page.getByRole('button', { name: /^PIN$/ });
+    await expect(lock).toBeVisible();
+    await expect(lock).toHaveAttribute('title', 'Server-API er beskyttet med PIN');
 
     await goToView(page, 'Innstillinger & Nøkler');
     await expect(page.getByText('Server krever PIN for betalte nøkler')).toBeVisible();
@@ -91,7 +89,72 @@ test.describe('PIN', () => {
     await page.getByLabel(/Tilgangskode \/ PIN/).fill('1234');
     await page.getByRole('button', { name: 'Lagre motor-innstillinger' }).click();
 
-    if (desktop) await expect(page.getByRole('button', { name: 'PIN OK' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'PIN OK' })).toBeVisible();
     await expect(page.getByText('Server-PIN aktiv & låst opp')).toBeVisible();
+  });
+});
+
+test.describe('Lagring av API-nøkler', () => {
+  test('«Bare denne økten» fjerner kopien på enheten og viser sann status', async ({ page }) => {
+    await openApp(page);
+    await goToView(page, 'Innstillinger & Nøkler');
+    await page.getByLabel(/Hugging Face Token/).fill('hf_session_token');
+    await page.getByRole('button', { name: 'Lagre motor-innstillinger' }).click();
+    await expect(page.getByText('Innstillinger lagret!')).toBeVisible();
+
+    await page.getByRole('radio', { name: /Bare denne økten/ }).check();
+    await expect(page.getByText('Bare denne økten').first()).toBeVisible();
+
+    const stored = await page.evaluate(() => ({
+      local: localStorage.getItem('imagecreator_api_keys_v1'),
+      session: sessionStorage.getItem('imagecreator_api_keys_v1'),
+    }));
+    expect(stored.local).toBeNull();
+    expect(stored.session).toContain('hf_session_token');
+
+    // Samme fane etter reload: sessionStorage består
+    await page.reload();
+    await goToView(page, 'Innstillinger & Nøkler');
+    await expect(page.getByLabel(/Hugging Face Token/)).toHaveValue('hf_session_token');
+  });
+
+  test('passfrase: nøklene krypteres, låses opp med riktig passfrase og kan glemmes', async ({ page }) => {
+    await openApp(page);
+    await goToView(page, 'Innstillinger & Nøkler');
+    await page.getByLabel(/Hugging Face Token/).fill('hf_secret_for_vault');
+    await page.getByRole('button', { name: 'Lagre motor-innstillinger' }).click();
+    await expect(page.getByText('Innstillinger lagret!')).toBeVisible();
+
+    await page.getByRole('button', { name: /Beskytt den lagrede kopien med passfrase/ }).click();
+    await page.getByLabel(/Ny passfrase/).fill('min lange passfrase');
+    await page.getByLabel('Gjenta passfrasen').fill('min lange passfrase');
+    await page.getByRole('button', { name: 'Slå på passfrase' }).click();
+    await expect(page.getByText('Kryptert med passfrase').first()).toBeVisible();
+
+    const raw = await page.evaluate(() => ({
+      plain: localStorage.getItem('imagecreator_api_keys_v1'),
+      vault: localStorage.getItem('imagecreator_api_keys_vault_v1'),
+    }));
+    expect(raw.plain).toBeNull();
+    expect(raw.vault).not.toContain('hf_secret_for_vault');
+
+    await page.reload();
+    const unlock = page.getByRole('region', { name: 'Lås opp lagrede nøkler' });
+    await expect(unlock).toBeVisible();
+    await unlock.getByLabel('Passfrase').fill('feil passfrase her');
+    await unlock.getByRole('button', { name: 'Lås opp' }).click();
+    await expect(unlock.getByRole('alert')).toContainText('Feil passfrase');
+
+    await unlock.getByLabel('Passfrase').fill('min lange passfrase');
+    await unlock.getByRole('button', { name: 'Lås opp' }).click();
+    await expect(unlock).toHaveCount(0);
+    await goToView(page, 'Innstillinger & Nøkler');
+    await expect(page.getByLabel(/Hugging Face Token/)).toHaveValue('hf_secret_for_vault');
+
+    await page.getByRole('button', { name: 'Glem nøklene' }).click();
+    await page.getByRole('button', { name: 'Ja, glem nøklene' }).click();
+    await expect(page.getByLabel(/Hugging Face Token/)).toHaveValue('');
+    const after = await page.evaluate(() => localStorage.getItem('imagecreator_api_keys_vault_v1'));
+    expect(after).toBeNull();
   });
 });

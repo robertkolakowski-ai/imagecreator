@@ -9,7 +9,10 @@ import {
   TrendingDown,
   Zap,
 } from 'lucide-react';
-import { ProviderApiKeys } from '../types/studio';
+import { keyStorageStatusLabel } from '../services/apiKeyStorage';
+import type { ApiKeyStorage } from '../services/useApiKeyStorage';
+import { ProviderApiKeys, ServerBudget } from '../types/studio';
+import { KeyStoragePanel } from './KeyStoragePanel';
 import { ApiKeySetupGuide } from './ApiKeySetupGuide';
 
 interface EconomySettingsViewProps {
@@ -20,6 +23,43 @@ interface EconomySettingsViewProps {
   onResetLedger: () => void;
   serverPinProtected?: boolean;
   serverPinUnlocked?: boolean;
+  /** Serverens dagsbudsjett (fra /api/health), når tilgjengelig. */
+  serverBudget?: ServerBudget | null;
+  keyStorage: ApiKeyStorage;
+}
+
+function ServerBudgetMeter({ budget }: { budget: ServerBudget }) {
+  const unlimited = budget.limitNok <= 0;
+  const pct = unlimited ? 0 : Math.min(100, Math.round((budget.spentNok / budget.limitNok) * 100));
+  const fmt = (n: number) => n.toFixed(2).replace('.', ',');
+  return (
+    <div className="p-4 rounded-2xl bg-[#090B11] border border-white/[0.08] space-y-2" data-testid="server-budget">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs font-semibold text-white">Serverens dagsbudsjett (betalte nøkler)</span>
+        <span className="text-[11px] font-mono text-zinc-300">
+          {unlimited
+            ? `${fmt(budget.spentNok)} kr brukt i dag (ingen grense)`
+            : `${fmt(budget.spentNok)} av ${fmt(budget.limitNok)} kr brukt i dag`}
+        </span>
+      </div>
+      {!unlimited && (
+        <div
+          role="progressbar"
+          aria-label="Brukt av serverens dagsbudsjett"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={pct}
+          className="h-2 rounded-full bg-white/[0.07] overflow-hidden"
+        >
+          <div
+            className={`h-full rounded-full ${pct >= 90 ? 'bg-rose-400' : pct >= 70 ? 'bg-amber-400' : 'bg-emerald-400'}`}
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+      )}
+      <p className="text-[11px] text-zinc-500">Nullstilles ved midnatt UTC. Når budsjettet er brukt opp, bruker appen gratis motorer eller dine egne nøkler.</p>
+    </div>
+  );
 }
 
 export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
@@ -30,7 +70,10 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
   onResetLedger,
   serverPinProtected = false,
   serverPinUnlocked = true,
+  serverBudget = null,
+  keyStorage,
 }) => {
+  const storageStatus = keyStorageStatusLabel(keyStorage.mode, keyStorage.encrypted);
   const [draftKeys, setDraftKeys] = useState<ProviderApiKeys>(apiKeys);
   const [monthlyImages, setMonthlyImages] = useState<number>(120);
   const [hdSharePercent, setHdSharePercent] = useState<number>(25);
@@ -77,7 +120,7 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
         </div>
         <div className="flex items-center gap-2 text-[11px] font-mono text-zinc-400">
           <ShieldCheck className="w-4 h-4 text-emerald-400" />
-          <span>Lagres kun lokalt i denne nettleseren</span>
+          <span>{storageStatus}</span>
         </div>
       </header>
 
@@ -275,7 +318,7 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
           </div>
           <span className="flex items-center gap-1.5 text-[11px] text-zinc-400 font-mono">
             <Lock className="w-3.5 h-3.5 text-emerald-400" />
-            Lagres kun lokalt i nettleseren din
+            {storageStatus}
           </span>
         </div>
 
@@ -395,6 +438,8 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
           </div>
         </div>
 
+        <KeyStoragePanel keyStorage={keyStorage} />
+
         {/* Sikkerhets-PIN for Vercel-servernøkler */}
         <div className="p-4 rounded-2xl bg-[#090B11] border border-indigo-400/25 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -434,6 +479,10 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
           />
         </div>
 
+        {serverBudget && (!serverPinProtected || serverPinUnlocked) && (
+          <ServerBudgetMeter budget={serverBudget} />
+        )}
+
         <div className="flex items-center justify-end gap-3 pt-2">
           {savedBanner && (
             <span className="text-xs text-emerald-400 flex items-center gap-1">
@@ -442,7 +491,9 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
           )}
           <button
             type="submit"
-            className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-2 transition"
+            disabled={keyStorage.locked}
+            title={keyStorage.locked ? 'Lås opp nøklene før du lagrer nye' : undefined}
+            className="disabled:opacity-50 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-2 transition"
           >
             <Zap className="w-3.5 h-3.5" />
             <span>Lagre motor-innstillinger</span>

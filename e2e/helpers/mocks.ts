@@ -15,8 +15,8 @@ export interface MockState {
   generateCalls: number;
 }
 
-const json = (route: Route, body: unknown, status = 200) =>
-  route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+const json = (route: Route, body: unknown, status = 200, headers?: Record<string, string>) =>
+  route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body), headers });
 
 /**
  * Mocker alle API-kall og blokkerer alt annet eksternt (unntatt skrifttyper).
@@ -72,7 +72,8 @@ export async function mockBackend(page: Page): Promise<MockState> {
       return json(
         route,
         { ok: false, errorMessage: 'For mange forespørsler – vent litt og prøv igjen.' },
-        429
+        429,
+        { 'Retry-After': '7' }
       );
     }
     if (state.generate === 'fail') {

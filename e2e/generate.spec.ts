@@ -51,10 +51,6 @@ test.describe('Generering', () => {
   });
 
   test('429 fra serveren gir en vennlig norsk melding', async ({ page, mocks }) => {
-    // APP-BUG: ved HTTP 429 faller klienten videre til direkte leverandørkall fra nettleseren
-    // (imageEngine.ts: `!serverHttpOk` -> browserDirect*). Når de feiler, vises «Failed to fetch»-meldingen
-    // («Får ikke kontakt med serveren») i stedet for «For mange forespørsler». Fjern fixme når 429 respekteres.
-    test.fixme(true, 'Bug: 429 maskeres av nettleser-fallback; riktig melding vises ikke');
     mocks.generate = 'rate';
     await openApp(page);
     await typePrompt(page);
@@ -62,7 +58,7 @@ test.describe('Generering', () => {
 
     const alert = page.getByRole('alert').filter({ hasText: 'Generering feilet' });
     await expect(alert).toContainText(/For mange forespørsler/);
-    await expect(alert).toContainText(/prøv igjen/i);
+    await expect(alert).toContainText(/prøv igjen om 7 sekunder/i);
     expect(mocks.blocked).toEqual([]);
   });
 });

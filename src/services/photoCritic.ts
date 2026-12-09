@@ -1,3 +1,4 @@
+import { apiErrorFromResponse, isFinalApiError, safeParseJson } from './studioApiError';
 import {
   DarkroomAdjustments,
   DEFAULT_DARKROOM,
@@ -200,6 +201,10 @@ export async function analyzeImageWithDirector(
         accessPin: apiKeys.accessPin,
       }),
     });
+    if (!res.ok) {
+      const apiErr = apiErrorFromResponse(res, safeParseJson(await res.text()), '/api/critic');
+      if (isFinalApiError(apiErr)) throw apiErr;
+    }
     if (res.ok) {
       const vData = (await res.json()) as {
         ok?: boolean;
@@ -223,7 +228,8 @@ export async function analyzeImageWithDirector(
         }
       }
     }
-  } catch {
+  } catch (e) {
+    if (isFinalApiError(e)) throw e;
     // Bruk vår presise optiske piksel-rapport
   }
 

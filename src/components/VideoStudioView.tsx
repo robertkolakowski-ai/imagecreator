@@ -113,9 +113,9 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 lg:px-8 py-6 grid grid-cols-1 lg:grid-cols-[400px_minmax(0,1fr)] gap-6">
+    <div className="max-w-7xl mx-auto px-4 lg:px-8 py-6 flex flex-col gap-6 lg:grid lg:grid-cols-[400px_minmax(0,1fr)]">
       {/* VENSTRE: Videomotor, Kamerabevegelse & Atmosfære */}
-      <div className="space-y-4">
+      <div className="space-y-4 max-lg:order-2">
         <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-4 space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-white flex items-center gap-1.5">
@@ -169,7 +169,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold">{opt.title}</span>
                     <span
-                      className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
+                      className={`text-[11px] font-mono px-1.5 py-0.5 rounded ${
                         opt.id.includes('free')
                           ? 'bg-emerald-500/15 text-emerald-300'
                           : 'bg-indigo-500/20 text-indigo-200'
@@ -279,9 +279,10 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
         </div>
       </div>
 
-      {/* HØYRE: Videospiller / Startbilde & Filmrull-velger */}
-      <div className="space-y-5">
-        <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-5 space-y-4">
+      {/* HØYRE: Videospiller / Startbilde & Filmrull-velger.
+          På mobil (contents) ligger forhåndsvisningen øverst og er klistret mens kontrollene scroller under. */}
+      <div className="space-y-5 max-lg:contents">
+        <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-3 lg:p-5 space-y-3 lg:space-y-4 max-lg:order-1 max-lg:sticky max-lg:top-14 max-lg:z-30 max-lg:shadow-[0_12px_24px_-8px_rgba(0,0,0,0.8)]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-semibold text-white flex items-center gap-2">
@@ -290,7 +291,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
                   {videoOutput ? 'Ferdig generert video (Loop)' : 'Startbilde (Start-Frame)'}
                 </span>
               </h2>
-              <p className="text-xs text-zinc-400">
+              <p className="text-xs text-zinc-400 max-lg:hidden">
                 {videoOutput
                   ? `Produsert med ${videoOutput.provider}`
                   : 'Velg et bilde fra filmrullen under eller last opp eget startbilde'}
@@ -333,7 +334,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
             </div>
           )}
 
-          <div className="relative rounded-2xl overflow-hidden bg-[#07090F] border border-white/10 min-h-[340px] flex items-center justify-center">
+          <div className="relative rounded-2xl overflow-hidden bg-[#07090F] border border-white/10 min-h-0 lg:min-h-[340px] flex items-center justify-center">
             {videoOutput ? (
               <video
                 key={videoOutput.url}
@@ -342,13 +343,13 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
                 autoPlay
                 loop
                 playsInline
-                className="max-h-[58vh] w-full object-contain"
+                className="max-h-[26vh] lg:max-h-[58vh] w-full object-contain"
               />
             ) : (
               <img
                 src={activeSourceUrl}
                 alt="Startbilde for video"
-                className="max-h-[58vh] w-full object-contain"
+                className="max-h-[26vh] lg:max-h-[58vh] w-full object-contain"
               />
             )}
 
@@ -377,7 +378,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
         </div>
 
         {/* Hurtigvelger fra eksisterende Studio-bilder */}
-        <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-4 space-y-2.5">
+        <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-4 space-y-2.5 max-lg:order-3">
           <span className="text-xs font-semibold text-zinc-300 block">
             Velg startbilde fra Studio-filmrullen:
           </span>

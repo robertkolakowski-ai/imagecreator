@@ -192,7 +192,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                 ? 'Server-API er låst opp med PIN'
                 : 'Server-API er beskyttet med PIN'
             }
-            className={`hidden xl:flex items-center gap-1 px-2 py-1.5 rounded-lg border text-[11px] font-mono transition ${focusRing} ${
+            className={`flex items-center gap-1 px-2 py-1.5 rounded-lg border text-[11px] font-mono transition ${focusRing} ${
               serverPinUnlocked
                 ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
                 : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
