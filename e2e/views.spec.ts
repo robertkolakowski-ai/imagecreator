@@ -1,8 +1,10 @@
 import { FIXTURE_PATH } from './helpers/mocks';
-import { expect, goToView, isMobile, openApp, test } from './helpers/app';
+import { expect, goToView, openApp, test } from './helpers/app';
 
 test.describe('Promptbibliotek', () => {
-  test('viser 305 prompter, søk filtrerer og «Bruk i Studio» fyller promptfeltet', async ({ page }) => {
+  test('viser 305 prompter, søk filtrerer og «Bruk i Studio» fyller promptfeltet', async ({
+    page,
+  }) => {
     await openApp(page);
     await goToView(page, 'Promptbibliotek');
     await expect(page.getByText('305 / 305')).toBeVisible();
@@ -26,12 +28,18 @@ test.describe('Mørkerom', () => {
   test('starter på «Original Master», og eksport utløser nedlasting', async ({ page }) => {
     await openApp(page);
     await goToView(page, 'Mørkerom & Pensel');
-    await expect(page.getByRole('button', { name: /Original Master/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: /Original Master/ })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
 
     const slider = page.getByRole('slider', { name: 'Eksponering' });
     await slider.fill('15');
     await expect(slider).toHaveValue('15');
-    await expect(page.getByRole('button', { name: /Original Master/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: /Original Master/ })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
 
     const downloadPromise = page.waitForEvent('download');
     await page.getByRole('button', { name: /Last ned Master/ }).click();
@@ -55,7 +63,9 @@ test.describe('LinkedIn Studio', () => {
 });
 
 test.describe('Innstillinger', () => {
-  test('sier at nøkler lagres lokalt (ikke kryptert) og lagrer API-nøkkel på tvers av reload', async ({ page }) => {
+  test('sier at nøkler lagres lokalt (ikke kryptert) og lagrer API-nøkkel på tvers av reload', async ({
+    page,
+  }) => {
     await openApp(page);
     await goToView(page, 'Innstillinger & Nøkler');
     await expect(page.getByText(/Lagres kun lokalt/).first()).toBeVisible();
@@ -74,7 +84,10 @@ test.describe('Innstillinger', () => {
 });
 
 test.describe('PIN', () => {
-  test('låsindikator vises når serveren er PIN-beskyttet, og låses opp med riktig PIN', async ({ page, mocks }) => {
+  test('låsindikator vises når serveren er PIN-beskyttet, og låses opp med riktig PIN', async ({
+    page,
+    mocks,
+  }) => {
     mocks.health = { pinProtected: true, pinAuthorized: false };
     await openApp(page);
     // Låsindikatoren i toppfeltet er synlig på alle skjermbredder (også mobil).
@@ -118,7 +131,9 @@ test.describe('Lagring av API-nøkler', () => {
     await expect(page.getByLabel(/Hugging Face Token/)).toHaveValue('hf_session_token');
   });
 
-  test('passfrase: nøklene krypteres, låses opp med riktig passfrase og kan glemmes', async ({ page }) => {
+  test('passfrase: nøklene krypteres, låses opp med riktig passfrase og kan glemmes', async ({
+    page,
+  }) => {
     await openApp(page);
     await goToView(page, 'Innstillinger & Nøkler');
     await page.getByLabel(/Hugging Face Token/).fill('hf_secret_for_vault');

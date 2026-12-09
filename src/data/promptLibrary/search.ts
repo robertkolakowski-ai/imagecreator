@@ -14,17 +14,17 @@ export interface PromptSearchOptions {
 }
 
 const NO_CHAR_MAP: Record<string, string> = {
-  'æ': 'ae',
-  'ø': 'o',
-  'å': 'a',
-  'é': 'e',
-  'è': 'e',
-  'ê': 'e',
-  'á': 'a',
-  'à': 'a',
-  'ä': 'a',
-  'ö': 'o',
-  'ü': 'u',
+  æ: 'ae',
+  ø: 'o',
+  å: 'a',
+  é: 'e',
+  è: 'e',
+  ê: 'e',
+  á: 'a',
+  à: 'a',
+  ä: 'a',
+  ö: 'o',
+  ü: 'u',
 };
 
 function foldChar(ch: string): string {
@@ -103,7 +103,13 @@ export function buildPromptSearchHaystack(item: PromptCatalogItem): string {
     item.lens || '',
     item.lighting || '',
     item.specialistModel || '',
-    ...(item.variables || []).flatMap((v) => [v.key, v.labelNo, v.labelEn, v.exampleNo, v.exampleEn]),
+    ...(item.variables || []).flatMap((v) => [
+      v.key,
+      v.labelNo,
+      v.labelEn,
+      v.exampleNo,
+      v.exampleEn,
+    ]),
     item.notesNo || '',
     item.notesEn || '',
   ].join(' ');
@@ -129,7 +135,12 @@ function scorePrompt(item: PromptCatalogItem, haystack: string, query: string): 
   let score = 0;
   const title = normalizeSearchText(`${item.titleNo} ${item.titleEn}`);
   const tags = normalizeSearchText(
-    [...(item.tagsNo || []), ...(item.tagsEn || []), ...(item.useCasesNo || []), ...(item.useCasesEn || [])].join(' ')
+    [
+      ...(item.tagsNo || []),
+      ...(item.tagsEn || []),
+      ...(item.useCasesNo || []),
+      ...(item.useCasesEn || []),
+    ].join(' ')
   );
   const category = normalizeSearchText(
     `${item.categoryNo} ${item.categoryEn} ${item.subcategoryNo} ${item.subcategoryEn}`
@@ -167,25 +178,18 @@ function sortItems(
   scored?: Array<{ item: PromptCatalogItem; score: number }>
 ): PromptCatalogItem[] {
   if (sort === 'title') {
-    return [...items].sort((a, b) =>
-      a.titleNo.localeCompare(b.titleNo, 'nb')
-    );
+    return [...items].sort((a, b) => a.titleNo.localeCompare(b.titleNo, 'nb'));
   }
   if (sort === 'difficulty') {
     return [...items].sort(
       (a, b) =>
-        (DIFFICULTY_RANK[a.difficulty] ?? 1) -
-          (DIFFICULTY_RANK[b.difficulty] ?? 1) ||
+        (DIFFICULTY_RANK[a.difficulty] ?? 1) - (DIFFICULTY_RANK[b.difficulty] ?? 1) ||
         a.titleNo.localeCompare(b.titleNo, 'nb')
     );
   }
   if (scored) {
     return scored
-      .sort(
-        (a, b) =>
-          b.score - a.score ||
-          a.item.titleNo.localeCompare(b.item.titleNo, 'nb')
-      )
+      .sort((a, b) => b.score - a.score || a.item.titleNo.localeCompare(b.item.titleNo, 'nb'))
       .map((x) => x.item);
   }
   return items;
@@ -249,7 +253,9 @@ export function getPromptLibraryStats(items: PromptCatalogItem[]): {
   };
 }
 
-export function getPromptCategories(items: PromptCatalogItem[]): Array<{ id: string; labelNo: string; labelEn: string; count: number }> {
+export function getPromptCategories(
+  items: PromptCatalogItem[]
+): Array<{ id: string; labelNo: string; labelEn: string; count: number }> {
   const map = new Map<string, { id: string; labelNo: string; labelEn: string; count: number }>();
   for (const item of items) {
     const existing = map.get(item.categoryId);

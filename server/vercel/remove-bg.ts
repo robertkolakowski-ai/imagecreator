@@ -1,5 +1,12 @@
 import { executeBackgroundRemoval, RemoveBgInput } from '../studioTools';
-import { NodeReq, NodeRes, readJsonBody, rejectIfInvalid, rejectIfRateLimited, sendJson } from './httpUtil';
+import {
+  NodeReq,
+  NodeRes,
+  readJsonBody,
+  rejectIfInvalid,
+  rejectIfRateLimited,
+  sendJson,
+} from './httpUtil';
 import { validateRemoveBgBody } from '../validation';
 
 export default async function handler(req: NodeReq, res: NodeRes) {
@@ -24,8 +31,7 @@ export default async function handler(req: NodeReq, res: NodeRes) {
     sendJson(res, 200, {
       ok: false,
       allowBrowserFallback: true,
-      errorMessage:
-        error instanceof Error ? error.message : 'Feil under bakgrunnsfjerning',
+      errorMessage: error instanceof Error ? error.message : 'Feil under bakgrunnsfjerning',
     });
   }
 }

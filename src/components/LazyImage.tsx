@@ -1,7 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Skeleton } from './ui';
 
-interface LazyImageProps extends Omit<React.ImgHTMLAttributes<HTMLImageElement>, 'src' | 'alt' | 'onLoad'> {
+interface LazyImageProps extends Omit<
+  React.ImgHTMLAttributes<HTMLImageElement>,
+  'src' | 'alt' | 'onLoad'
+> {
   src: string;
   alt: string;
   /** Klasser for den ytre boksen (sett fast høyde/aspekt her så siden ikke hopper). */

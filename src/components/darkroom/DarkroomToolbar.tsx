@@ -10,7 +10,12 @@ interface Props {
 }
 
 /** Verktøyfaner øverst, samt «Hold for Original» og «Nullstill» i fargegraderingsmodus. */
-export const DarkroomToolbar: React.FC<Props> = ({ toolTab, onToolTabChange, onHoldOriginal, onReset }) => {
+export const DarkroomToolbar: React.FC<Props> = ({
+  toolTab,
+  onToolTabChange,
+  onHoldOriginal,
+  onReset,
+}) => {
   return (
     <div className="w-full max-w-4xl flex flex-wrap items-center justify-between gap-3 mb-4">
       <div className="flex items-center gap-1 p-1 rounded-xl bg-[#0D101A] border border-white/10">
@@ -27,9 +32,7 @@ export const DarkroomToolbar: React.FC<Props> = ({ toolTab, onToolTabChange, onH
               onClick={() => onToolTabChange(tb.id)}
               aria-pressed={active}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition ${
-                active
-                  ? 'bg-indigo-600 text-white shadow'
-                  : 'text-zinc-400 hover:text-zinc-200'
+                active ? 'bg-indigo-600 text-white shadow' : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />

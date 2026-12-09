@@ -121,16 +121,35 @@ export const STEP_BY_STEP_BUILDER: StepBuilderCategory[] = [
   {
     id: 'subject',
     stepTitle: '1. Hvem eller hva er hovedmotivet?',
-    helpText: 'Start alltid med selve hovedmotivet først i setningen – bilde-AI vektlegger de første ordene tyngst!',
+    helpText:
+      'Start alltid med selve hovedmotivet først i setningen – bilde-AI vektlegger de første ordene tyngst!',
     options: [
-      { label: 'Ung kvinne (portrett)', text: 'Ung skandinavisk kvinne med naturlig varmt uttrykk' },
-      { label: 'Mann i blazer (LinkedIn)', text: 'Profesjonell mann i 40-årene i mørkeblå blazer med trygt smil' },
-      { label: 'Eldre kystfisker', text: 'Værbitt norsk fisker med karakteristisk skjegg og gul oljehyre' },
+      {
+        label: 'Ung kvinne (portrett)',
+        text: 'Ung skandinavisk kvinne med naturlig varmt uttrykk',
+      },
+      {
+        label: 'Mann i blazer (LinkedIn)',
+        text: 'Profesjonell mann i 40-årene i mørkeblå blazer med trygt smil',
+      },
+      {
+        label: 'Eldre kystfisker',
+        text: 'Værbitt norsk fisker med karakteristisk skjegg og gul oljehyre',
+      },
       { label: 'Familie / Venner', text: 'To gode venner i turklær som ler naturlig sammen' },
       { label: 'Dyr i natur', text: 'Majestetisk fjellrev med tykk hvit vinterpels' },
-      { label: 'Produkt / Emballasje', text: 'Eksklusiv parfymeflaske i klart glass med børstet messinglokk' },
-      { label: 'Mat & Kaffe', text: 'Nybakt norsk kanelbolle med perlesukker ved siden av en dampende kaffekopp' },
-      { label: 'Moderne arkitektur', text: 'Arkitekttegnet norsk tømmerhytte med store panoramavinduer' },
+      {
+        label: 'Produkt / Emballasje',
+        text: 'Eksklusiv parfymeflaske i klart glass med børstet messinglokk',
+      },
+      {
+        label: 'Mat & Kaffe',
+        text: 'Nybakt norsk kanelbolle med perlesukker ved siden av en dampende kaffekopp',
+      },
+      {
+        label: 'Moderne arkitektur',
+        text: 'Arkitekttegnet norsk tømmerhytte med store panoramavinduer',
+      },
     ],
   },
   {
@@ -138,12 +157,27 @@ export const STEP_BY_STEP_BUILDER: StepBuilderCategory[] = [
     stepTitle: '2. Hvor skjer det? (Sted & Bakgrunn)',
     helpText: 'Et konkret miljø gir bildet dybde, kontekst og ekte refleksjoner.',
     options: [
-      { label: 'Operaen i Oslo', text: 'foran Operaen i Oslo med hvit marmor og Oslofjorden i bakgrunnen' },
-      { label: 'Lyst nordisk kontor', text: 'i et lyst moderne skandinavisk kontor med eiketre og grønne planter' },
-      { label: 'Lofoten / Fjord', text: 'ved en dramatisk fjord i Lofoten omgitt av bratte snødekte fjelltopper' },
-      { label: 'Bryggen i Bergen', text: 'langs de historiske trehusene på Bryggen i Bergen med våt brostein' },
+      {
+        label: 'Operaen i Oslo',
+        text: 'foran Operaen i Oslo med hvit marmor og Oslofjorden i bakgrunnen',
+      },
+      {
+        label: 'Lyst nordisk kontor',
+        text: 'i et lyst moderne skandinavisk kontor med eiketre og grønne planter',
+      },
+      {
+        label: 'Lofoten / Fjord',
+        text: 'ved en dramatisk fjord i Lofoten omgitt av bratte snødekte fjelltopper',
+      },
+      {
+        label: 'Bryggen i Bergen',
+        text: 'langs de historiske trehusene på Bryggen i Bergen med våt brostein',
+      },
       { label: 'Koselig kafé', text: 'ved et rustikt eikebord inne på en lun nordisk spesialkafé' },
-      { label: 'Rent fotostudio', text: 'foran en rolig varmgrå studiobakgrunn uten forstyrrende elementer' },
+      {
+        label: 'Rent fotostudio',
+        text: 'foran en rolig varmgrå studiobakgrunn uten forstyrrende elementer',
+      },
     ],
   },
   {
@@ -152,10 +186,22 @@ export const STEP_BY_STEP_BUILDER: StepBuilderCategory[] = [
     helpText: 'Lys er forskjellen på et flatt AI-bilde og et ekte fotografi!',
     options: [
       { label: 'Myk blåtime', text: 'i klar nordisk blåtime med varm gyllen glød fra vinduene' },
-      { label: 'Lav kveldssol', text: 'badet i lav varm kveldssol med lange myke skygger og motlys i håret' },
-      { label: 'Flatterende vinduslys', text: 'opplyst av mykt naturlig dagslys fra et stort sidevindu' },
-      { label: 'Etter regnvær', text: 'rett etter et regnskyll med blanke vannspeilinger på bakken' },
-      { label: 'Morgentåke', text: 'i stille morgentåke der solstrålene bryter forsiktig gjennom disen' },
+      {
+        label: 'Lav kveldssol',
+        text: 'badet i lav varm kveldssol med lange myke skygger og motlys i håret',
+      },
+      {
+        label: 'Flatterende vinduslys',
+        text: 'opplyst av mykt naturlig dagslys fra et stort sidevindu',
+      },
+      {
+        label: 'Etter regnvær',
+        text: 'rett etter et regnskyll med blanke vannspeilinger på bakken',
+      },
+      {
+        label: 'Morgentåke',
+        text: 'i stille morgentåke der solstrålene bryter forsiktig gjennom disen',
+      },
     ],
   },
   {
@@ -163,10 +209,22 @@ export const STEP_BY_STEP_BUILDER: StepBuilderCategory[] = [
     stepTitle: '4. Utsnitt, fokus & detaljer',
     helpText: 'Fortell kameraet hvor nært det skal stå og hva som skal være skarpt.',
     options: [
-      { label: 'Halvnært portrett (uskarp bakgrunn)', text: 'halvnært utsnitt med kremet uskarp bakgrunn og skarp fokus på øynene' },
-      { label: 'Vidvinkel (vis hele stedet)', text: 'vidvinkel-komposisjon med forgrunn, mellomgrunn og storslått dybde' },
-      { label: 'Nærbilde / Makro', text: 'detaljert nærbilde som fremhever ekte materialtekstur og små dråper' },
-      { label: 'Lav kameravinkel', text: 'tatt fra en lav, dynamisk kameravinkel som gir motivet tyngde' },
+      {
+        label: 'Halvnært portrett (uskarp bakgrunn)',
+        text: 'halvnært utsnitt med kremet uskarp bakgrunn og skarp fokus på øynene',
+      },
+      {
+        label: 'Vidvinkel (vis hele stedet)',
+        text: 'vidvinkel-komposisjon med forgrunn, mellomgrunn og storslått dybde',
+      },
+      {
+        label: 'Nærbilde / Makro',
+        text: 'detaljert nærbilde som fremhever ekte materialtekstur og små dråper',
+      },
+      {
+        label: 'Lav kameravinkel',
+        text: 'tatt fra en lav, dynamisk kameravinkel som gir motivet tyngde',
+      },
     ],
   },
 ];
@@ -216,10 +274,7 @@ export function analyzePromptQuality(
 
     const score = Math.min(
       100,
-      25 +
-        (dims[0].present ? 30 : 0) +
-        (dims[1].present ? 25 : 0) +
-        (dims[2].present ? 20 : 0)
+      25 + (dims[0].present ? 30 : 0) + (dims[1].present ? 25 : 0) + (dims[2].present ? 20 : 0)
     );
 
     const chips: SmartChipSuggestion[] = [];
@@ -253,11 +308,7 @@ export function analyzePromptQuality(
     return {
       score,
       levelLabel:
-        score >= 85
-          ? 'Studio Mester-prompt'
-          : score >= 60
-            ? 'Sterk beskrivelse'
-            : 'God skisse',
+        score >= 85 ? 'Studio Mester-prompt' : score >= 60 ? 'Sterk beskrivelse' : 'God skisse',
       coachAdvice: !hasEditAction
         ? 'Du har lastet opp et bilde (FLUX Kontext er aktiv!). Fortell nå med enkle ord hva du vil endre – f.eks. klær, bakgrunn eller lys.'
         : !mentionsKeepFace
@@ -325,9 +376,7 @@ export function analyzePromptQuality(
 
   const presentCount = dimensions.filter((d) => d.present).length;
   const rawScore =
-    p.length === 0
-      ? 0
-      : Math.min(100, presentCount * 18 + Math.min(12, Math.floor(wordCount / 2)));
+    p.length === 0 ? 0 : Math.min(100, presentCount * 18 + Math.min(12, Math.floor(wordCount / 2)));
 
   const levelLabel: PromptCoachAnalysis['levelLabel'] =
     rawScore >= 82
@@ -344,12 +393,10 @@ export function analyzePromptQuality(
       lower
     ) || genre === 'portrait';
   const isLogoOrText =
-    /(logo|skilt|plakat|tekst|emblem|ikon|tittel|bokstav)/i.test(lower) ||
-    genre === 'design_logo';
+    /(logo|skilt|plakat|tekst|emblem|ikon|tittel|bokstav)/i.test(lower) || genre === 'design_logo';
   const isProduct =
-    /(produkt|flaske|kopp|klokke|sko|mat|kanelbolle|kaffe|parfyme|emballasje)/i.test(
-      lower
-    ) || genre === 'product';
+    /(produkt|flaske|kopp|klokke|sko|mat|kanelbolle|kaffe|parfyme|emballasje)/i.test(lower) ||
+    genre === 'product';
 
   const quickChips: SmartChipSuggestion[] = [];
 
@@ -371,7 +418,8 @@ export function analyzePromptQuality(
       quickChips.push({
         category: 'Stil',
         label: '+ Rent skandinavisk vektordesign',
-        appendText: 'i rent minimalistisk skandinavisk uttrykk med balanserte linjer og høy kontrast',
+        appendText:
+          'i rent minimalistisk skandinavisk uttrykk med balanserte linjer og høy kontrast',
       });
     } else if (isProduct) {
       quickChips.push({
@@ -436,7 +484,8 @@ export function analyzePromptQuality(
       quickChips.push({
         category: 'Kamera-utsnitt',
         label: '+ Halvnært portrett med uskarp bakgrunn',
-        appendText: 'halvnært redaksjonelt portrett med kremet uskarp bakgrunn og skarp fokus på øynene',
+        appendText:
+          'halvnært redaksjonelt portrett med kremet uskarp bakgrunn og skarp fokus på øynene',
       });
     } else {
       quickChips.push({
@@ -486,10 +535,7 @@ export function analyzePromptQuality(
       aspectRatio: '4:5',
       lens: '85mm-f1.4',
     };
-  } else if (
-    /(logo|skilt|plakat|emblem)/i.test(lower) &&
-    genre !== 'design_logo'
-  ) {
+  } else if (/(logo|skilt|plakat|emblem)/i.test(lower) && genre !== 'design_logo') {
     setupRecommendation = {
       reason:
         'Skal bildet inneholde logo eller lesbar tekst? Bytt til «Logo & Tekst» (rutes til Ideogram V3 / Recraft V3 ved Pro-nøkkel) og sett selve teksten i "anførselstegn".',
@@ -499,9 +545,7 @@ export function analyzePromptQuality(
       specialistModel: 'ideogram_text',
     };
   } else if (
-    /(bytt\s+bakgrunn|bytt\s+klær|endre\s+bildet|mitt\s+bilde|behold\s+ansikt)/i.test(
-      lower
-    ) &&
+    /(bytt\s+bakgrunn|bytt\s+klær|endre\s+bildet|mitt\s+bilde|behold\s+ansikt)/i.test(lower) &&
     currentSpecialist !== 'flux_kontext_edit'
   ) {
     setupRecommendation = {
@@ -595,8 +639,7 @@ export function buildThreePromptSuggestions(
     ];
   }
 
-  const isLogo =
-    genre === 'design_logo' || /(logo|skilt|plakat|emblem)/i.test(lower);
+  const isLogo = genre === 'design_logo' || /(logo|skilt|plakat|emblem)/i.test(lower);
   if (isLogo) {
     return [
       {
@@ -643,9 +686,7 @@ export function buildThreePromptSuggestions(
 
   const isPortraitOrPerson =
     genre === 'portrait' ||
-    /(kvinne|dame|mann|jente|gutt|person|portrett|fisker|leder|linkedin)/i.test(
-      lower
-    );
+    /(kvinne|dame|mann|jente|gutt|person|portrett|fisker|leder|linkedin)/i.test(lower);
 
   if (isPortraitOrPerson) {
     return [
@@ -711,8 +752,7 @@ export function buildThreePromptSuggestions(
       styleBadge: '2. Dramatisk Nordisk Stemning',
       title: 'Blåtime, vær, speilinger og lysglød',
       promptNo: `${base}, i stemningsfull blåtime rett etter regn med blanke vannspeilinger, lett drivende dis og varm gyllen belysning som skaper sterk kontrast og romfølelse`,
-      whyItWorks:
-        'Våte flater og blåtime gir bilde-AI konkrete fysiske refleksjoner å jobbe med.',
+      whyItWorks: 'Våte flater og blåtime gir bilde-AI konkrete fysiske refleksjoner å jobbe med.',
       recommendedGenre: genre,
       recommendedAspect: '16:9',
       recommendedLens: '24mm-wide',

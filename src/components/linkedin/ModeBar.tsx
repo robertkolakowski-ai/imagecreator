@@ -11,13 +11,17 @@ interface Props {
 }
 
 /** Toppbar: arbeidsmodus-velger + nøkkel-guide. */
-export const ModeBar: React.FC<Props> = ({ layoutMode, onLayoutModeChange, hasPaidKey, hasAnyUserKey, onOpenKeyGuide }) => {
+export const ModeBar: React.FC<Props> = ({
+  layoutMode,
+  onLayoutModeChange,
+  hasPaidKey,
+  hasAnyUserKey,
+  onOpenKeyGuide,
+}) => {
   return (
     <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-3.5 flex flex-wrap items-center justify-between gap-3">
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-xs font-semibold text-zinc-300 mr-1.5">
-          Arbeidsmodus:
-        </span>
+        <span className="text-xs font-semibold text-zinc-300 mr-1.5">Arbeidsmodus:</span>
         {(
           [
             {

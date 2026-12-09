@@ -47,7 +47,11 @@ describe('StudioApiError parsing', () => {
   });
 
   it('budsjettkode i body vinner over status', () => {
-    const e = apiErrorFromResponse(res(200), { ok: false, code: 'budget_exceeded', errorMessage: 'x' });
+    const e = apiErrorFromResponse(res(200), {
+      ok: false,
+      code: 'budget_exceeded',
+      errorMessage: 'x',
+    });
     assert.equal(e.code, 'budget_exceeded');
   });
 
@@ -79,8 +83,10 @@ describe('StudioApiError parsing', () => {
 });
 
 describe('friendlyGenerationError', () => {
-  const err = (code: StudioApiError['code'], extra: Partial<ConstructorParameters<typeof StudioApiError>[0]> = {}) =>
-    friendlyGenerationError(new StudioApiError({ status: 0, code, ...extra }));
+  const err = (
+    code: StudioApiError['code'],
+    extra: Partial<ConstructorParameters<typeof StudioApiError>[0]> = {}
+  ) => friendlyGenerationError(new StudioApiError({ status: 0, code, ...extra }));
 
   it('rate_limited med og uten Retry-After', () => {
     assert.match(err('rate_limited', { retryAfterSeconds: 7 }).message, /prøv igjen om 7 sekunder/);
@@ -96,8 +102,14 @@ describe('friendlyGenerationError', () => {
   });
 
   it('budget_exceeded og validation viser serverens melding', () => {
-    assert.equal(err('budget_exceeded', { errorMessage: 'Budsjettet er brukt opp.' }).message, 'Budsjettet er brukt opp.');
-    assert.equal(err('validation', { errorMessage: 'Prompt er for lang.' }).message, 'Prompt er for lang.');
+    assert.equal(
+      err('budget_exceeded', { errorMessage: 'Budsjettet er brukt opp.' }).message,
+      'Budsjettet er brukt opp.'
+    );
+    assert.equal(
+      err('validation', { errorMessage: 'Prompt er for lang.' }).message,
+      'Prompt er for lang.'
+    );
     assert.match(err('validation').message, /ugyldig/);
   });
 
@@ -111,7 +123,10 @@ describe('friendlyGenerationError', () => {
   });
 
   it('tekstreserve for vanlige Error og strenger', () => {
-    assert.match(friendlyGenerationError(new Error('HTTP 429 Too Many Requests')).message, /For mange forespørsler/);
+    assert.match(
+      friendlyGenerationError(new Error('HTTP 429 Too Many Requests')).message,
+      /For mange forespørsler/
+    );
     assert.match(friendlyGenerationError('Failed to fetch').message, /Får ikke kontakt/);
     assert.match(friendlyGenerationError(new Error('Request timed out')).message, /tidsavbrudd/);
     assert.match(friendlyGenerationError('invalid api key').message, /Ingen tilgang/);
@@ -125,22 +140,47 @@ describe('friendlyGenerationError', () => {
 describe('isInteriorItem', () => {
   const base = { genre: 'architecture', promptNo: 'Et bilde', masterPrompt: '' } as StudioImageItem;
   it('bruker flagget når det finnes', () => {
-    assert.equal(isInteriorItem({ ...base, isInterior: true, genre: 'photorealism' } as StudioImageItem), true);
-    assert.equal(isInteriorItem({ ...base, isInterior: false, promptNo: 'Moderne stue' } as StudioImageItem), false);
+    assert.equal(
+      isInteriorItem({ ...base, isInterior: true, genre: 'photorealism' } as StudioImageItem),
+      true
+    );
+    assert.equal(
+      isInteriorItem({ ...base, isInterior: false, promptNo: 'Moderne stue' } as StudioImageItem),
+      false
+    );
   });
   it('bruker tekstheuristikk som reserve for eldre bilder', () => {
-    assert.equal(isInteriorItem({ ...base, promptNo: 'Lys stue med sofa' } as StudioImageItem), true);
+    assert.equal(
+      isInteriorItem({ ...base, promptNo: 'Lys stue med sofa' } as StudioImageItem),
+      true
+    );
     assert.equal(isInteriorItem({ ...base, promptNo: 'Fasade i Oslo' } as StudioImageItem), false);
-    assert.equal(isInteriorItem({ ...base, genre: 'photorealism', promptNo: 'stue' } as StudioImageItem), false);
+    assert.equal(
+      isInteriorItem({ ...base, genre: 'photorealism', promptNo: 'stue' } as StudioImageItem),
+      false
+    );
   });
 });
 
 describe('serverens code-felt', () => {
   it('har forrang over statuskode og tekst', () => {
-    const e = apiErrorFromResponse(res(400), { ok: false, code: 'rate_limited', errorMessage: 'x' });
+    const e = apiErrorFromResponse(res(400), {
+      ok: false,
+      code: 'rate_limited',
+      errorMessage: 'x',
+    });
     assert.equal(e.code, 'rate_limited');
-    assert.equal(apiErrorFromResponse(res(429), { ok: false, code: 'validation' }).code, 'validation');
-    assert.equal(apiErrorFromResponse(res(429), { ok: false, code: 'ukjent' }).code, 'rate_limited');
-    assert.equal(apiErrorFromResponse(res(200), { ok: false, code: 'budget_exceeded' }).code, 'budget_exceeded');
+    assert.equal(
+      apiErrorFromResponse(res(429), { ok: false, code: 'validation' }).code,
+      'validation'
+    );
+    assert.equal(
+      apiErrorFromResponse(res(429), { ok: false, code: 'ukjent' }).code,
+      'rate_limited'
+    );
+    assert.equal(
+      apiErrorFromResponse(res(200), { ok: false, code: 'budget_exceeded' }).code,
+      'budget_exceeded'
+    );
   });
 });

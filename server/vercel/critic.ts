@@ -1,5 +1,12 @@
 import { executeVisionPhotoCritic, VisionCriticInput } from '../studioTools';
-import { NodeReq, NodeRes, readJsonBody, rejectIfInvalid, rejectIfRateLimited, sendJson } from './httpUtil';
+import {
+  NodeReq,
+  NodeRes,
+  readJsonBody,
+  rejectIfInvalid,
+  rejectIfRateLimited,
+  sendJson,
+} from './httpUtil';
 import { validateCriticBody } from '../validation';
 
 export default async function handler(req: NodeReq, res: NodeRes) {

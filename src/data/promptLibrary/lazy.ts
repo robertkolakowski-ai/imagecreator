@@ -10,9 +10,10 @@ export const CATEGORY_LOADERS: Record<string, () => Promise<PromptCatalogItem[]>
   product: () => import('./image/product').then((m) => m.productPrompts),
   // Interiør-prompter har categoryId 'architecture' og lastes sammen med den
   architecture: () =>
-    Promise.all([import('./image/architecture'), import('./image/interior')]).then(
-      ([a, i]) => [...a.architecturePrompts, ...i.interiorPrompts]
-    ),
+    Promise.all([import('./image/architecture'), import('./image/interior')]).then(([a, i]) => [
+      ...a.architecturePrompts,
+      ...i.interiorPrompts,
+    ]),
   food: () => import('./image/food').then((m) => m.foodPrompts),
   fashion: () => import('./image/fashion').then((m) => m.fashionPrompts),
   nature: () => import('./image/nature').then((m) => m.naturePrompts),

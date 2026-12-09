@@ -1,5 +1,5 @@
 import type { ServerGenerateInput } from './shared';
-import { clampDim32, fetchImageAsDataUrl, fetchWithTimeout } from './shared';
+import { clampDim32, fetchImageAsDataUrl } from './shared';
 
 /**
  * GRATIS MOTOR 1: Offisiell Black Forest Labs FLUX.1-schnell på Hugging Face ZeroGPU
@@ -13,9 +13,7 @@ export async function generateViaGradioFluxSpace(
   const { Client } = await import('@gradio/client');
 
   const validToken =
-    hfToken && hfToken.trim().startsWith('hf_')
-      ? (hfToken.trim() as `hf_${string}`)
-      : undefined;
+    hfToken && hfToken.trim().startsWith('hf_') ? (hfToken.trim() as `hf_${string}`) : undefined;
 
   const connectTimeout = Math.min(12000, Math.max(5000, Math.floor(maxWaitMs * 0.4)));
   const client = await Promise.race([
@@ -125,9 +123,7 @@ export async function generateViaGradioQwenFastEdit(
   }
   const { Client } = await import('@gradio/client');
   const validToken =
-    hfToken && hfToken.trim().startsWith('hf_')
-      ? (hfToken.trim() as `hf_${string}`)
-      : undefined;
+    hfToken && hfToken.trim().startsWith('hf_') ? (hfToken.trim() as `hf_${string}`) : undefined;
 
   const connectTimeout = Math.min(9000, Math.max(4000, Math.floor(maxWaitMs * 0.35)));
   const client = await Promise.race([
@@ -169,9 +165,7 @@ export async function generateViaGradioQwenFastEdit(
       };
       const endpoints = apiInfo?.named_endpoints || {};
       if (!endpoints['/infer']) {
-        const found = Object.keys(endpoints).find((k) =>
-          /infer|edit|predict|generate/i.test(k)
-        );
+        const found = Object.keys(endpoints).find((k) => /infer|edit|predict|generate/i.test(k));
         if (found) endpointName = found;
       }
       const params = endpoints[endpointName]?.parameters || [];
@@ -216,9 +210,7 @@ export async function generateViaGradioQwenFastEdit(
     ]);
 
     const dataArr = result.data as unknown[];
-    const first = Array.isArray(dataArr?.[0])
-      ? (dataArr[0] as unknown[])[0]
-      : dataArr?.[0];
+    const first = Array.isArray(dataArr?.[0]) ? (dataArr[0] as unknown[])[0] : dataArr?.[0];
     if (!first) throw new Error('Tomt svar fra Qwen-Image-Edit-Fast');
     if (typeof first === 'string' && first.startsWith('data:image/')) {
       return first;
@@ -261,9 +253,7 @@ export async function generateViaGradioKontextEdit(
 
   const { Client } = await import('@gradio/client');
   const validToken =
-    hfToken && hfToken.trim().startsWith('hf_')
-      ? (hfToken.trim() as `hf_${string}`)
-      : undefined;
+    hfToken && hfToken.trim().startsWith('hf_') ? (hfToken.trim() as `hf_${string}`) : undefined;
 
   const connectTimeout = Math.min(12000, Math.max(5000, Math.floor(maxWaitMs * 0.35)));
   const client = await Promise.race([

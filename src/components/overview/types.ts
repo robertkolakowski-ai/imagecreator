@@ -16,4 +16,3 @@ export interface TourChapter {
   action: () => void;
   steps: CalloutStep[];
 }
-

@@ -17,7 +17,15 @@ interface Props {
 
 /** Oppskalering, filformat og eksportknapper. */
 export const ExportPanel: React.FC<Props> = ({
-  adj, setAdj, exportFormat, setExportFormat, isExporting, estOutW, estOutH, onExportDownload, onSaveCopy,
+  adj,
+  setAdj,
+  exportFormat,
+  setExportFormat,
+  isExporting,
+  estOutW,
+  estOutH,
+  onExportDownload,
+  onSaveCopy,
 }) => {
   return (
     <>
@@ -36,9 +44,7 @@ export const ExportPanel: React.FC<Props> = ({
             <button
               key={opt.factor}
               aria-pressed={adj.upscaleFactor === opt.factor}
-              onClick={() =>
-                setAdj((p) => ({ ...p, upscaleFactor: opt.factor }))
-              }
+              onClick={() => setAdj((p) => ({ ...p, upscaleFactor: opt.factor }))}
               className={`py-2 px-2 rounded-lg text-xs font-medium border transition-all ${
                 adj.upscaleFactor === opt.factor
                   ? 'bg-indigo-500/20 border-indigo-400/50 text-indigo-200'

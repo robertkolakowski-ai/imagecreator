@@ -9,7 +9,13 @@ interface Props {
 
 /** 1. Kildebilde + 1-klikks optimalisering. */
 export const SourcePanel: React.FC<Props> = ({ s, isGenerating }) => {
-  const { fileRef, uploadedSelfie, handleUploadSelfie, removeSelfie, handleOneClickOptimalLinkedIn } = s;
+  const {
+    fileRef,
+    uploadedSelfie,
+    handleUploadSelfie,
+    removeSelfie,
+    handleOneClickOptimalLinkedIn,
+  } = s;
   return (
     <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-4 space-y-3">
       <div className="flex items-center justify-between">

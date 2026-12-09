@@ -1,4 +1,7 @@
-import { parseSemanticStudioIntent, stripConversationalWrappers } from '../agents/studio-graph/intentParser';
+import {
+  parseSemanticStudioIntent,
+  stripConversationalWrappers,
+} from '../agents/studio-graph/intentParser';
 import { ParsedStudioIntent } from '../agents/types';
 import { resolveServerKey } from './auth';
 import { addSpendNok, COST_ESTIMATE_NOK, isBudgetExhausted } from './budget';
@@ -86,8 +89,7 @@ function mergeLlmWithBaseline(
       : baseline.englishVisualDirective;
 
   const summaryNo =
-    typeof llmObj.understoodSummaryNo === 'string' &&
-    llmObj.understoodSummaryNo.trim().length > 4
+    typeof llmObj.understoodSummaryNo === 'string' && llmObj.understoodSummaryNo.trim().length > 4
       ? llmObj.understoodSummaryNo.trim()
       : baseline.understoodSummaryNo;
 
@@ -123,28 +125,21 @@ function mergeLlmWithBaseline(
     understoodSummaryNo: summaryNo,
     detectedActionsNo: mergedActions,
     englishVisualDirective: eng,
-    extractedNegativesEn: Array.from(
-      new Set([...baseline.extractedNegativesEn, ...llmNegs])
-    ),
+    extractedNegativesEn: Array.from(new Set([...baseline.extractedNegativesEn, ...llmNegs])),
     exactTextToRender: baseline.exactTextToRender,
     retouchDirectives: {
       wrinkleSmoothPct: Math.max(baseline.retouchDirectives.wrinkleSmoothPct, llmWrinkle),
-      underEyeBrightenPct: Math.max(
-        baseline.retouchDirectives.underEyeBrightenPct,
-        llmUnderEye
-      ),
+      underEyeBrightenPct: Math.max(baseline.retouchDirectives.underEyeBrightenPct, llmUnderEye),
       skinGlowWarmth:
         baseline.retouchDirectives.skinGlowWarmth !== 0
           ? baseline.retouchDirectives.skinGlowWarmth
           : llmGlow,
       eyeClarityPct: Math.max(baseline.retouchDirectives.eyeClarityPct, llmEye),
       keepOriginalClothes:
-        baseline.retouchDirectives.keepOriginalClothes ||
-        Boolean(llmObj.keepOriginalClothes),
+        baseline.retouchDirectives.keepOriginalClothes || Boolean(llmObj.keepOriginalClothes),
       customClothesNo: baseline.retouchDirectives.customClothesNo,
       keepOriginalBackground:
-        baseline.retouchDirectives.keepOriginalBackground ||
-        Boolean(llmObj.keepOriginalBackground),
+        baseline.retouchDirectives.keepOriginalBackground || Boolean(llmObj.keepOriginalBackground),
       customBackgroundNo: baseline.retouchDirectives.customBackgroundNo,
     },
     interpreterEngine: engineLabel,
@@ -159,17 +154,11 @@ export async function interpretStudioInstructionServer(
   const baseline = parseSemanticStudioIntent(rawPrompt, priorityNote);
 
   let geminiKey =
-    input.apiKeys?.geminiKey?.trim() ||
-    resolveServerKey('gemini', input.accessPin) ||
-    '';
+    input.apiKeys?.geminiKey?.trim() || resolveServerKey('gemini', input.accessPin) || '';
   let openaiKey =
-    input.apiKeys?.openaiKey?.trim() ||
-    resolveServerKey('openai', input.accessPin) ||
-    '';
+    input.apiKeys?.openaiKey?.trim() || resolveServerKey('openai', input.accessPin) || '';
   let togetherKey =
-    input.apiKeys?.togetherKey?.trim() ||
-    resolveServerKey('together', input.accessPin) ||
-    '';
+    input.apiKeys?.togetherKey?.trim() || resolveServerKey('together', input.accessPin) || '';
   // Serverens betalte nøkler (ikke brukerens egne) belastes dagsbudsjettet.
   const geminiIsServer = Boolean(geminiKey) && !input.apiKeys?.geminiKey?.trim();
   const openaiIsServer = Boolean(openaiKey) && !input.apiKeys?.openaiKey?.trim();
@@ -180,8 +169,7 @@ export async function interpretStudioInstructionServer(
     if (openaiIsServer) openaiKey = '';
     if (togetherIsServer) togetherKey = '';
   }
-  const hfToken =
-    input.apiKeys?.hfToken?.trim() || resolveServerKey('hf', input.accessPin) || '';
+  const hfToken = input.apiKeys?.hfToken?.trim() || resolveServerKey('hf', input.accessPin) || '';
 
   const userPayloadText = [
     `Mode: ${input.isImageEdit ? 'IMAGE_EDIT (preserve subject identity unless told otherwise)' : `NEW_IMAGE (${input.genre})`}`,

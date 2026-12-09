@@ -95,7 +95,8 @@ input[type='range'].studio-slider::-webkit-slider-thumb:hover {
 }
 
 @keyframes pulse-flow {
-  0%, 100% {
+  0%,
+  100% {
     stroke-dashoffset: 24;
   }
   50% {

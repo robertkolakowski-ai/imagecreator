@@ -12,8 +12,20 @@ interface Props {
 /** LinkedIn-profilkort: banner, sirkelavatar med utsnitt, navn og overskrift. */
 export const ProfileCardPreview: React.FC<Props> = ({ s, isGenerating, progressMessage }) => {
   const {
-    layoutMode, effectiveBannerImage, displayAvatarUrl, panX, panY, zoom, showEyeGuide, setShowEyeGuide,
-    setHoldingBefore, workingPortraitUrl, previewName, setPreviewName, previewHeadline, setPreviewHeadline,
+    layoutMode,
+    effectiveBannerImage,
+    displayAvatarUrl,
+    panX,
+    panY,
+    zoom,
+    showEyeGuide,
+    setShowEyeGuide,
+    setHoldingBefore,
+    workingPortraitUrl,
+    previewName,
+    setPreviewName,
+    previewHeadline,
+    setPreviewHeadline,
   } = s;
   return (
     <div className="relative rounded-2xl overflow-hidden bg-[#0E111A] border border-white/[0.09] shadow-2xl">
@@ -118,7 +130,8 @@ export const ProfileCardPreview: React.FC<Props> = ({ s, isGenerating, progressM
             className="bg-transparent text-xs text-zinc-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400 focus:border-b border-indigo-400 w-full"
           />
           <p className="text-[11px] text-zinc-400">
-            Norge · 500+ forbindelser · Klikk på navn/tittel over for å teste mot din egen profiltekst
+            Norge · 500+ forbindelser · Klikk på navn/tittel over for å teste mot din egen
+            profiltekst
           </p>
         </div>
       </div>

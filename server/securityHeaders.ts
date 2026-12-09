@@ -27,15 +27,7 @@ export function buildCsp(opts: CspOptions = {}): string {
     'script-src': dev ? ["'self'", "'unsafe-inline'", "'unsafe-eval'"] : ["'self'"],
     'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
     'font-src': ["'self'", 'data:', 'https://fonts.gstatic.com'],
-    'img-src': [
-      "'self'",
-      'data:',
-      'blob:',
-      ...HF_HTTP,
-      ...HORDE,
-      ...HORDE_STORAGE,
-      ...FAL_MEDIA,
-    ],
+    'img-src': ["'self'", 'data:', 'blob:', ...HF_HTTP, ...HORDE, ...HORDE_STORAGE, ...FAL_MEDIA],
     'media-src': ["'self'", 'data:', 'blob:', ...HF_HTTP, ...FAL_MEDIA],
     'connect-src': [
       "'self'",

@@ -19,7 +19,9 @@ export const TourSection: React.FC<Props> = ({ chapters, activePinByChapter, set
           Slik fungerer verktøyene – skjermbilder med enkle 1-2-3 forklaringer
         </h2>
         <p className="text-xs sm:text-sm text-zinc-400">
-          Tips: Pek eller klikk på tallene <span className="font-mono text-indigo-300">(1, 2, 3, 4)</span> for å lyse opp akkurat den delen av skjermbildet!
+          Tips: Pek eller klikk på tallene{' '}
+          <span className="font-mono text-indigo-300">(1, 2, 3, 4)</span> for å lyse opp akkurat den
+          delen av skjermbildet!
         </p>
       </div>
 
@@ -33,41 +35,27 @@ export const TourSection: React.FC<Props> = ({ chapters, activePinByChapter, set
               className="rounded-3xl bg-[#0B0E17] border border-white/[0.08] p-5 lg:p-7 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center"
             >
               {/* Skjermbilde-kolonne */}
-              <div
-                className={`lg:col-span-7 ${
-                  even ? 'lg:order-2' : 'lg:order-1'
-                }`}
-              >
+              <div className={`lg:col-span-7 ${even ? 'lg:order-2' : 'lg:order-1'}`}>
                 <AnnotatedScreen
-            chapterId={ch.id}
-            activePin={activePin}
-            setPin={(n) => setPin(ch.id, n)}
-            onZoom={() => onZoom(ch.id)}
-          />
+                  chapterId={ch.id}
+                  activePin={activePin}
+                  setPin={(n) => setPin(ch.id, n)}
+                  onZoom={() => onZoom(ch.id)}
+                />
               </div>
 
               {/* Enkel forklaring-kolonne */}
-              <div
-                className={`lg:col-span-5 space-y-4 ${
-                  even ? 'lg:order-1' : 'lg:order-2'
-                }`}
-              >
+              <div className={`lg:col-span-5 space-y-4 ${even ? 'lg:order-1' : 'lg:order-2'}`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[11px] font-mono uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-indigo-500/20 text-indigo-300">
                     {ch.badge}
                   </span>
-                  <span className="text-[11px] font-mono text-emerald-400">
-                    {ch.costNote}
-                  </span>
+                  <span className="text-[11px] font-mono text-emerald-400">{ch.costNote}</span>
                 </div>
 
                 <div>
-                  <h3 className="text-lg font-bold text-white leading-snug">
-                    {ch.title}
-                  </h3>
-                  <p className="text-xs text-zinc-300 mt-1.5 leading-relaxed">
-                    {ch.subtitle}
-                  </p>
+                  <h3 className="text-lg font-bold text-white leading-snug">{ch.title}</h3>
+                  <p className="text-xs text-zinc-300 mt-1.5 leading-relaxed">{ch.subtitle}</p>
                 </div>
 
                 {/* Nummererte punkter som kobles mot tallene i skjermbildet */}
@@ -88,17 +76,13 @@ export const TourSection: React.FC<Props> = ({ chapters, activePinByChapter, set
                       >
                         <span
                           className={`w-5 h-5 rounded-full font-mono text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5 ${
-                            selected
-                              ? 'bg-indigo-500 text-white'
-                              : 'bg-white/10 text-zinc-300'
+                            selected ? 'bg-indigo-500 text-white' : 'bg-white/10 text-zinc-300'
                           }`}
                         >
                           {st.num}
                         </span>
                         <div>
-                          <div className="text-xs font-semibold text-white">
-                            {st.title}
-                          </div>
+                          <div className="text-xs font-semibold text-white">{st.title}</div>
                           <p className="text-[11px] text-zinc-400 leading-relaxed mt-0.5">
                             {st.desc}
                           </p>

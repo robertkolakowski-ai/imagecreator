@@ -12,8 +12,16 @@ interface Props {
 /** 2. Brukerens beskjed, hurtigvalg-chips og generer-knapp. */
 export const InstructionPanel: React.FC<Props> = ({ s, isGenerating, progressMessage }) => {
   const {
-    headshotHistory, uploadedSelfie, setEditSourceMode, editSourceMode, extraNote, setExtraNote,
-    activeMicroIds, toggleMicro, liveIntentPreview, runHeadshotGeneration,
+    headshotHistory,
+    uploadedSelfie,
+    setEditSourceMode,
+    editSourceMode,
+    extraNote,
+    setExtraNote,
+    activeMicroIds,
+    toggleMicro,
+    liveIntentPreview,
+    runHeadshotGeneration,
   } = s;
   return (
     <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-4 space-y-3">
@@ -25,11 +33,7 @@ export const InstructionPanel: React.FC<Props> = ({ s, isGenerating, progressMes
         {headshotHistory.length > 0 && uploadedSelfie && (
           <button
             type="button"
-            onClick={() =>
-              setEditSourceMode((m) =>
-                m === 'original' ? 'current' : 'original'
-              )
-            }
+            onClick={() => setEditSourceMode((m) => (m === 'original' ? 'current' : 'original'))}
             className="text-[11px] font-mono px-2 py-0.5 rounded bg-indigo-500/15 border border-indigo-400/30 text-indigo-200"
             title="Velg om neste AI-generering skal starte fra Originalen eller bygge videre på aktivt utkast"
           >
@@ -70,13 +74,10 @@ export const InstructionPanel: React.FC<Props> = ({ s, isGenerating, progressMes
       </div>
 
       {/* Sanntids bekreftelse som viser NØYAKTIG hvordan appen forstår beskjeden din! */}
-      {(extraNote.trim().length > 0 ||
-        Object.values(activeMicroIds).some(Boolean)) && (
+      {(extraNote.trim().length > 0 || Object.values(activeMicroIds).some(Boolean)) && (
         <div className="rounded-xl bg-indigo-500/[0.08] border border-indigo-400/25 px-3 py-2 space-y-1.5">
           <div className="flex items-center justify-between text-[11px]">
-            <span className="font-semibold text-indigo-200">
-              Slik tolker AI beskjeden din:
-            </span>
+            <span className="font-semibold text-indigo-200">Slik tolker AI beskjeden din:</span>
             {(liveIntentPreview.retouchDirectives.keepOriginalClothes ||
               liveIntentPreview.retouchDirectives.customClothesNo) && (
               <span className="text-[11px] text-emerald-300 font-mono">

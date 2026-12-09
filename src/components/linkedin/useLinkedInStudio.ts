@@ -14,7 +14,12 @@ interface Params {
 }
 
 /** All tilstand og handlinger for LinkedIn Studio (opplasting, utkast, retusj, utsnitt, banner). */
-export function useLinkedInStudio({ selectedItem, apiKeys, onGeneratePortrait, onClearError }: Params) {
+export function useLinkedInStudio({
+  selectedItem,
+  apiKeys,
+  onGeneratePortrait,
+  onClearError,
+}: Params) {
   const [layoutMode, setLayoutMode] = useState<WorkspaceLayoutMode>('both');
   const [keyGuideOpen, setKeyGuideOpen] = useState(false);
 
@@ -53,9 +58,9 @@ export function useLinkedInStudio({ selectedItem, apiKeys, onGeneratePortrait, o
 
   const hasPaidKey = Boolean(
     apiKeys.falKey.trim() ||
-      apiKeys.togetherKey.trim() ||
-      apiKeys.openaiKey.trim() ||
-      apiKeys.geminiKey.trim()
+    apiKeys.togetherKey.trim() ||
+    apiKeys.openaiKey.trim() ||
+    apiKeys.geminiKey.trim()
   );
   const hasAnyUserKey = Boolean(hasPaidKey || apiKeys.hfToken.trim());
 
@@ -220,28 +225,56 @@ export function useLinkedInStudio({ selectedItem, apiKeys, onGeneratePortrait, o
   };
 
   return {
-    layoutMode, setLayoutMode,
-    keyGuideOpen, setKeyGuideOpen,
-    uploadedSelfie, removeSelfie, handleUploadSelfie,
-    headshotHistory, activeHistoryIdx, setActiveHistoryIdx,
-    editSourceMode, setEditSourceMode,
-    holdingBefore, setHoldingBefore,
-    fullPreviewOpen, setFullPreviewOpen,
-    selectedPackId, setSelectedPackId,
-    activeMicroIds, toggleMicro,
-    extraNote, setExtraNote,
-    zoom, setZoom, panX, setPanX, panY, setPanY, resetCrop,
-    showEyeGuide, setShowEyeGuide,
-    previewName, setPreviewName, previewHeadline, setPreviewHeadline,
+    layoutMode,
+    setLayoutMode,
+    keyGuideOpen,
+    setKeyGuideOpen,
+    uploadedSelfie,
+    removeSelfie,
+    handleUploadSelfie,
+    headshotHistory,
+    activeHistoryIdx,
+    setActiveHistoryIdx,
+    editSourceMode,
+    setEditSourceMode,
+    holdingBefore,
+    setHoldingBefore,
+    fullPreviewOpen,
+    setFullPreviewOpen,
+    selectedPackId,
+    setSelectedPackId,
+    activeMicroIds,
+    toggleMicro,
+    extraNote,
+    setExtraNote,
+    zoom,
+    setZoom,
+    panX,
+    setPanX,
+    panY,
+    setPanY,
+    resetCrop,
+    showEyeGuide,
+    setShowEyeGuide,
+    previewName,
+    setPreviewName,
+    previewHeadline,
+    setPreviewHeadline,
     generatingBanner,
     fileRef,
     generatedHeadshot,
-    hasPaidKey, hasAnyUserKey,
-    originalReferenceUrl, needsUpload,
+    hasPaidKey,
+    hasAnyUserKey,
+    originalReferenceUrl,
+    needsUpload,
     retouch,
-    workingPortraitUrl, displayAvatarUrl, effectiveBannerImage,
+    workingPortraitUrl,
+    displayAvatarUrl,
+    effectiveBannerImage,
     liveIntentPreview,
-    runHeadshotGeneration, handleOneClickOptimalLinkedIn, handleGenerateBanner,
+    runHeadshotGeneration,
+    handleOneClickOptimalLinkedIn,
+    handleGenerateBanner,
   };
 }
 

@@ -1,5 +1,5 @@
 import type { ServerGenerateInput } from './shared';
-import { clampDim32, detectImageMimeFromBuffer, fetchImageAsDataUrl, fetchWithTimeout } from './shared';
+import { clampDim32, detectImageMimeFromBuffer, fetchWithTimeout } from './shared';
 
 /**
  * GRATIS / TOKEN MOTOR: Hugging Face Serverless Inference Router (hvis hf_ token er oppgitt)

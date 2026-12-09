@@ -2,7 +2,8 @@ import React from 'react';
 import { Slider } from '../ui';
 import type { DarkroomAdjustments } from '../../types/studio';
 
-type ToneKey = 'exposure' | 'contrast' | 'saturation' | 'warmth' | 'sharpness' | 'vignette' | 'grain';
+type ToneKey =
+  'exposure' | 'contrast' | 'saturation' | 'warmth' | 'sharpness' | 'vignette' | 'grain';
 
 const TONE_SLIDERS: Array<{ key: ToneKey; label: string; min: number; max: number }> = [
   { key: 'exposure', label: 'Eksponering', min: -40, max: 40 },

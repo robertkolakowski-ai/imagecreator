@@ -14,9 +14,7 @@ export type NodeRes = ServerResponse & {
 
 const MAX_BODY_BYTES = 8 * 1024 * 1024; // 8 MB (base64-bilder kan være store, men vi komprimerer klient-side)
 
-export async function readJsonBody<T = Record<string, unknown>>(
-  req: NodeReq
-): Promise<Partial<T>> {
+export async function readJsonBody<T = Record<string, unknown>>(req: NodeReq): Promise<Partial<T>> {
   if (req.body && typeof req.body === 'object') {
     return req.body as Partial<T>;
   }
@@ -69,9 +67,11 @@ export async function rejectIfRateLimited(req: NodeReq, res: NodeRes): Promise<b
   }
   const hdr = req.headers?.['x-studio-pin'] || req.headers?.['x-studio-access-code'];
   const pin =
-    (typeof body.accessPin === 'string' && body.accessPin) ||
-    (Array.isArray(hdr) ? hdr[0] : hdr);
-  const verdict = await checkPostRequestAsync(getClientIp(req.headers, req.socket?.remoteAddress), pin);
+    (typeof body.accessPin === 'string' && body.accessPin) || (Array.isArray(hdr) ? hdr[0] : hdr);
+  const verdict = await checkPostRequestAsync(
+    getClientIp(req.headers, req.socket?.remoteAddress),
+    pin
+  );
   if (verdict.ok === false) {
     res.setHeader('Retry-After', String(verdict.retryAfterSec));
     sendJson(res, 429, { ok: false, code: 'rate_limited', errorMessage: verdict.errorMessage });

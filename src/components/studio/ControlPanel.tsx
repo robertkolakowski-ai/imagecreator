@@ -1,10 +1,5 @@
 import React, { useState } from 'react';
-import {
-  ASPECT_RATIOS,
-  GENRES,
-  LENSES,
-  LIGHTING_PRESETS,
-} from '@agents/studio-graph/catalog';
+import { ASPECT_RATIOS, GENRES, LENSES, LIGHTING_PRESETS } from '@agents/studio-graph/catalog';
 import {
   AspectRatioId,
   GenreId,
@@ -70,35 +65,35 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   const currentLighting = LIGHTING_PRESETS[studioForm.lighting];
 
   return (
-      <aside
-        aria-label="Bildeinnstillinger"
-        className="order-2 lg:order-1 border-b lg:border-b-0 lg:border-r border-white/[0.07] bg-[#0A0C13] p-4 overflow-y-auto lg:max-h-[calc(100vh-3.5rem)]"
+    <aside
+      aria-label="Bildeinnstillinger"
+      className="order-2 lg:order-1 border-b lg:border-b-0 lg:border-r border-white/[0.07] bg-[#0A0C13] p-4 overflow-y-auto lg:max-h-[calc(100vh-3.5rem)]"
+    >
+      {/* Mobil: innstillingene er foldet sammen slik at tekstboksen og Generer-knappen er nær */}
+      <button
+        type="button"
+        aria-expanded={mobileOpen}
+        aria-controls="studio-controls"
+        onClick={() => setMobileOpen((v) => !v)}
+        className="lg:hidden w-full min-h-[44px] flex items-center justify-between gap-2 rounded-xl bg-[#10131D] border border-white/[0.08] px-3 py-2 text-left text-xs font-medium text-zinc-200 [@media(pointer:coarse)]:min-h-[44px]"
       >
-        {/* Mobil: innstillingene er foldet sammen slik at tekstboksen og Generer-knappen er nær */}
-        <button
-          type="button"
-          aria-expanded={mobileOpen}
-          aria-controls="studio-controls"
-          onClick={() => setMobileOpen((v) => !v)}
-          className="lg:hidden w-full min-h-[44px] flex items-center justify-between gap-2 rounded-xl bg-[#10131D] border border-white/[0.08] px-3 py-2 text-left text-xs font-medium text-zinc-200 [@media(pointer:coarse)]:min-h-[44px]"
-        >
-          <span className="flex items-center gap-2">
-            <SlidersHorizontal className="w-4 h-4 text-indigo-400" aria-hidden="true" />
-            Bildeinnstillinger
-            <span className="text-[11px] font-normal text-zinc-400">
-              {currentGenre.shortLabel} · {currentAspect.label.split(' ')[0]}
-            </span>
+        <span className="flex items-center gap-2">
+          <SlidersHorizontal className="w-4 h-4 text-indigo-400" aria-hidden="true" />
+          Bildeinnstillinger
+          <span className="text-[11px] font-normal text-zinc-400">
+            {currentGenre.shortLabel} · {currentAspect.label.split(' ')[0]}
           </span>
-          {mobileOpen ? (
-            <ChevronUp className="w-4 h-4" aria-hidden="true" />
-          ) : (
-            <ChevronDown className="w-4 h-4" aria-hidden="true" />
-          )}
-        </button>
-        <div
-          id="studio-controls"
-          className={`space-y-5 ${mobileOpen ? 'mt-4 block' : 'hidden'} lg:mt-0 lg:block`}
-        >
+        </span>
+        {mobileOpen ? (
+          <ChevronUp className="w-4 h-4" aria-hidden="true" />
+        ) : (
+          <ChevronDown className="w-4 h-4" aria-hidden="true" />
+        )}
+      </button>
+      <div
+        id="studio-controls"
+        className={`space-y-5 ${mobileOpen ? 'mt-4 block' : 'hidden'} lg:mt-0 lg:block`}
+      >
         {/* 1. Kildebilde (Valgfritt) */}
         <section className="space-y-2">
           <div className="flex items-center justify-between">
@@ -125,9 +120,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                   className="w-12 h-12 rounded-lg object-cover border border-white/15 shrink-0"
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold text-indigo-100">
-                    Bilde-redigering aktiv
-                  </p>
+                  <p className="text-xs font-semibold text-indigo-100">Bilde-redigering aktiv</p>
                   <p className="text-[11px] text-indigo-200/80 leading-snug">
                     Beholder motivet og endrer det du beskriver i tekstboksen.
                   </p>
@@ -144,7 +137,8 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                           : prev.specialistModel,
                     }))
                   }
-                  title="Fjern kildebilde" aria-label="Fjern kildebilde"
+                  title="Fjern kildebilde"
+                  aria-label="Fjern kildebilde"
                   className="p-1.5 rounded-lg bg-black/30 text-zinc-300 hover:text-white [@media(pointer:coarse)]:min-h-[44px] [@media(pointer:coarse)]:min-w-[44px] [@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:items-center [@media(pointer:coarse)]:justify-center"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -171,9 +165,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
             >
               <ImagePlus className="w-4 h-4 text-indigo-400 shrink-0" />
               <div className="min-w-0">
-                <span className="text-xs font-medium block">
-                  Last opp bilde du vil endre
-                </span>
+                <span className="text-xs font-medium block">Last opp bilde du vil endre</span>
                 <span className="text-[11px] text-zinc-400 block">
                   Eller la stå tom for å skape helt nytt bilde
                 </span>
@@ -188,9 +180,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
             <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
               2. Stil & Sjanger
             </span>
-            <span className="text-[11px] text-zinc-400">
-              {currentGenre.shortLabel}
-            </span>
+            <span className="text-[11px] text-zinc-400">{currentGenre.shortLabel}</span>
           </div>
           <div className="grid grid-cols-2 gap-1.5">
             {(Object.keys(GENRES) as GenreId[]).map((gId) => {
@@ -218,9 +208,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                       className="w-1.5 h-1.5 rounded-full shrink-0"
                       style={{ backgroundColor: g.accentColor }}
                     />
-                    <span className="text-[11px] font-medium leading-tight">
-                      {g.shortLabel}
-                    </span>
+                    <span className="text-[11px] font-medium leading-tight">{g.shortLabel}</span>
                   </div>
                 </button>
               );
@@ -247,9 +235,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                   key={arId}
                   type="button"
                   aria-pressed={active}
-                  onClick={() =>
-                    setStudioForm((prev) => ({ ...prev, aspectRatio: arId }))
-                  }
+                  onClick={() => setStudioForm((prev) => ({ ...prev, aspectRatio: arId }))}
                   className={`[@media(pointer:coarse)]:min-h-[44px] py-2 px-2 rounded-lg border text-center transition ${
                     active
                       ? 'bg-indigo-500/20 border-indigo-400/50 text-white'
@@ -273,11 +259,15 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
           </span>
 
           <div>
-            <label htmlFor="studio-lens" className="flex items-center gap-1.5 text-[11px] text-zinc-400 mb-1">
+            <label
+              htmlFor="studio-lens"
+              className="flex items-center gap-1.5 text-[11px] text-zinc-400 mb-1"
+            >
               <Camera className="w-3.5 h-3.5 text-zinc-400" />
               <span>Linse / Utsnitt</span>
             </label>
-            <select id="studio-lens"
+            <select
+              id="studio-lens"
               value={studioForm.lens}
               onChange={(e) =>
                 setStudioForm((prev) => ({
@@ -296,17 +286,19 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                 );
               })}
             </select>
-            <p className="text-[11px] text-zinc-400 mt-1 leading-snug">
-              {currentLens.description}
-            </p>
+            <p className="text-[11px] text-zinc-400 mt-1 leading-snug">{currentLens.description}</p>
           </div>
 
           <div>
-            <label htmlFor="studio-lighting" className="flex items-center gap-1.5 text-[11px] text-zinc-400 mb-1">
+            <label
+              htmlFor="studio-lighting"
+              className="flex items-center gap-1.5 text-[11px] text-zinc-400 mb-1"
+            >
               <SunMedium className="w-3.5 h-3.5 text-zinc-400" />
               <span>Lys & Atmosfære</span>
             </label>
-            <select id="studio-lighting"
+            <select
+              id="studio-lighting"
               value={studioForm.lighting}
               onChange={(e) =>
                 setStudioForm((prev) => ({
@@ -316,16 +308,14 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
               }
               className="w-full bg-[#10131D] border border-white/[0.08] rounded-lg px-2.5 py-2 text-xs text-zinc-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/60 focus:border-indigo-400 [@media(pointer:coarse)]:min-h-[44px]"
             >
-              {(Object.keys(LIGHTING_PRESETS) as LightingPresetId[]).map(
-                (ltId) => {
-                  const lt = LIGHTING_PRESETS[ltId];
-                  return (
-                    <option key={ltId} value={ltId} className="bg-[#10131D]">
-                      {lt.label}
-                    </option>
-                  );
-                }
-              )}
+              {(Object.keys(LIGHTING_PRESETS) as LightingPresetId[]).map((ltId) => {
+                const lt = LIGHTING_PRESETS[ltId];
+                return (
+                  <option key={ltId} value={ltId} className="bg-[#10131D]">
+                    {lt.label}
+                  </option>
+                );
+              })}
             </select>
             <p className="text-[11px] text-zinc-400 mt-1 leading-snug">
               {currentLighting.description}
@@ -341,21 +331,21 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
             className="w-full flex items-center justify-between py-1 text-xs font-medium text-zinc-400 hover:text-zinc-200 [@media(pointer:coarse)]:min-h-[44px]"
           >
             <span>Avanserte bildevalg</span>
-            {showAdvanced ? (
-              <ChevronUp className="w-4 h-4" />
-            ) : (
-              <ChevronDown className="w-4 h-4" />
-            )}
+            {showAdvanced ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
           </button>
 
           {showAdvanced && (
             <div className="mt-3 space-y-3.5">
               <div>
-                <label htmlFor="studio-model" className="flex items-center gap-1.5 text-[11px] text-zinc-400 mb-1">
+                <label
+                  htmlFor="studio-model"
+                  className="flex items-center gap-1.5 text-[11px] text-zinc-400 mb-1"
+                >
                   <Cpu className="w-3.5 h-3.5 text-indigo-400" />
                   <span>Spesialist-modell</span>
                 </label>
-                <select id="studio-model"
+                <select
+                  id="studio-model"
                   value={studioForm.specialistModel}
                   onChange={(e) =>
                     setStudioForm((prev) => ({
@@ -379,9 +369,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                 max={9}
                 step={0.5}
                 value={studioForm.creativity}
-                onValueChange={(creativity) =>
-                  setStudioForm((prev) => ({ ...prev, creativity }))
-                }
+                onValueChange={(creativity) => setStudioForm((prev) => ({ ...prev, creativity }))}
                 formatValue={(n) => n.toFixed(1)}
               />
 
@@ -392,9 +380,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                     <button
                       key={count}
                       type="button"
-                      onClick={() =>
-                        setStudioForm((prev) => ({ ...prev, batchCount: count }))
-                      }
+                      onClick={() => setStudioForm((prev) => ({ ...prev, batchCount: count }))}
                       className={`[@media(pointer:coarse)]:min-h-[44px] px-2.5 py-0.5 rounded text-[11px] font-mono transition ${
                         studioForm.batchCount === count
                           ? 'bg-indigo-500/30 text-white'
@@ -471,7 +457,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
             </div>
           )}
         </section>
-        </div>
-      </aside>
+      </div>
+    </aside>
   );
 };

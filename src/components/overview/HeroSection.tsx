@@ -31,15 +31,11 @@ export const HeroSection: React.FC<Props> = ({ onNavigateTab, onOpenDarkroomTool
           <strong className="text-white font-semibold">
             fire profesjonelle studioer samlet på ett sted
           </strong>
-          : et <strong className="text-indigo-200">AI-fotostudio</strong> som
-          forstår norsk, et eget{' '}
-          <strong className="text-indigo-200">LinkedIn-portrettstudio</strong>,
-          et{' '}
-          <strong className="text-indigo-200">
-            retusjerings- og utklippsverksted med pensel
-          </strong>
-          , og et <strong className="text-indigo-200">videostudio</strong>. Alt
-          kjører rett i nettleseren din uten månedsabonnement.
+          : et <strong className="text-indigo-200">AI-fotostudio</strong> som forstår norsk, et eget{' '}
+          <strong className="text-indigo-200">LinkedIn-portrettstudio</strong>, et{' '}
+          <strong className="text-indigo-200">retusjerings- og utklippsverksted med pensel</strong>,
+          og et <strong className="text-indigo-200">videostudio</strong>. Alt kjører rett i
+          nettleseren din uten månedsabonnement.
         </p>
       </div>
 

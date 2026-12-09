@@ -40,7 +40,10 @@ export interface ServerGenerateOutput {
   errorMessage?: string;
 }
 
-export function detectImageMimeFromBuffer(buf: Buffer, headerContentType?: string | null): string | null {
+export function detectImageMimeFromBuffer(
+  buf: Buffer,
+  headerContentType?: string | null
+): string | null {
   if (buf.byteLength < 1024) return null;
 
   // JPEG: FF D8 FF
@@ -90,8 +93,7 @@ export async function fetchWithTimeout(
       ...init,
       signal: controller.signal,
       headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) ImageCreatorStudio/1.2',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) ImageCreatorStudio/1.2',
         ...(init.headers || {}),
       },
     });

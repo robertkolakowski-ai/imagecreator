@@ -1,5 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { DarkroomAdjustments, LUT_PRESETS, ProviderApiKeys, StudioImageItem } from '../types/studio';
+import {
+  DarkroomAdjustments,
+  LUT_PRESETS,
+  ProviderApiKeys,
+  StudioImageItem,
+} from '../types/studio';
 import { CutoutPanel } from './darkroom/CutoutPanel';
 import { CLEAN_DARKROOM, DarkroomToolTab, ExportFormat } from './darkroom/constants';
 import { DarkroomCanvas } from './darkroom/DarkroomCanvas';
@@ -45,14 +50,24 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
   const [holdingOriginal, setHoldingOriginal] = useState(false);
 
   const mask = useBrushMask();
-  const actions = useDarkroomActions({ item, apiKeys, adj, setAdj, exportFormat, mask, onSaveEditedCopy, onRecordCostNok });
+  const actions = useDarkroomActions({
+    item,
+    apiKeys,
+    adj,
+    setAdj,
+    exportFormat,
+    mask,
+    onSaveEditedCopy,
+    onRecordCostNok,
+  });
 
   useEffect(() => {
     setToolTab(initialTool);
   }, [initialTool]);
 
   const activeLut = LUT_PRESETS.find((l) => l.id === adj.lutId) ?? LUT_PRESETS[0];
-  const liveCssFilter = holdingOriginal || toolTab !== 'grade' ? 'none' : buildLiveCssFilter(adj, activeLut);
+  const liveCssFilter =
+    holdingOriginal || toolTab !== 'grade' ? 'none' : buildLiveCssFilter(adj, activeLut);
 
   const estOutW = Math.min(3840, item.width * adj.upscaleFactor);
   const estOutH = Math.min(3840, item.height * adj.upscaleFactor);
@@ -69,7 +84,11 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
             onHoldOriginal={setHoldingOriginal}
             onReset={() => setAdj({ ...CLEAN_DARKROOM })}
           />
-          <DarkroomNotices item={item} savedNotice={actions.savedNotice} toolError={actions.toolError} />
+          <DarkroomNotices
+            item={item}
+            savedNotice={actions.savedNotice}
+            toolError={actions.toolError}
+          />
         </div>
 
         <div className="w-full flex justify-center max-lg:sticky max-lg:top-14 max-lg:z-30 max-lg:px-4 max-lg:py-2 max-lg:bg-[#07080C]/95 max-lg:backdrop-blur max-lg:border-b max-lg:border-white/[0.07]">

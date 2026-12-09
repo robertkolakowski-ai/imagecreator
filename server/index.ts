@@ -48,15 +48,19 @@ async function startServer() {
   app.use(express.json({ limit: '25mb' }));
 
   // Ugyldig JSON / for stor kropp: norsk 400/413 i stedet for Expresss HTML-feilside.
-  app.use((err: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
-    if (!err) return next();
-    const status = (err as { status?: number }).status === 413 ? 413 : 400;
-    res.status(status).json({
-      ok: false,
-      errorMessage:
-        status === 413 ? 'Forespørselen er for stor.' : 'Ugyldig forespørsel: kunne ikke tolke JSON.',
-    });
-  });
+  app.use(
+    (err: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+      if (!err) return next();
+      const status = (err as { status?: number }).status === 413 ? 413 : 400;
+      res.status(status).json({
+        ok: false,
+        errorMessage:
+          status === 413
+            ? 'Forespørselen er for stor.'
+            : 'Ugyldig forespørsel: kunne ikke tolke JSON.',
+      });
+    }
+  );
 
   // Rate limiting for alle POST /api/*-ruter (per IP; Upstash hvis konfigurert, ellers minnet)
   // + grense for gale PIN-forsøk.
@@ -92,8 +96,7 @@ async function startServer() {
   });
 
   app.get('/api/health', async (req, res) => {
-    const pinHeader =
-      req.headers['x-studio-pin'] || req.headers['x-studio-access-code'];
+    const pinHeader = req.headers['x-studio-pin'] || req.headers['x-studio-access-code'];
     const pinStr = Array.isArray(pinHeader) ? pinHeader[0] : pinHeader;
     const limited = await checkPinAttemptOnlyAsync(
       getClientIp(req.headers, req.socket.remoteAddress),
@@ -153,8 +156,8 @@ async function startServer() {
         : '';
       const isImageEdit = Boolean(
         payload.hasReferenceImage ||
-          payload.referenceImageDataUrl ||
-          payload.specialistModel === 'flux_kontext_edit'
+        payload.referenceImageDataUrl ||
+        payload.specialistModel === 'flux_kontext_edit'
       );
 
       const parsedIntent = await interpretStudioInstructionServer({

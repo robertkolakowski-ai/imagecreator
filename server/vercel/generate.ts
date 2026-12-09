@@ -1,8 +1,12 @@
+import { executeServerImageSynthesis, ServerGenerateInput } from '../providers';
 import {
-  executeServerImageSynthesis,
-  ServerGenerateInput,
-} from '../providers';
-import { NodeReq, NodeRes, readJsonBody, rejectIfInvalid, rejectIfRateLimited, sendJson } from './httpUtil';
+  NodeReq,
+  NodeRes,
+  readJsonBody,
+  rejectIfInvalid,
+  rejectIfRateLimited,
+  sendJson,
+} from './httpUtil';
 import { validateGenerateBody } from '../validation';
 
 export default async function handler(req: NodeReq, res: NodeRes) {
@@ -39,8 +43,7 @@ export default async function handler(req: NodeReq, res: NodeRes) {
       attempts: [],
       actualCostNok: 0,
       actualCostOre: 0,
-      errorMessage:
-        error instanceof Error ? error.message : 'Serverfeil under bildegenerering',
+      errorMessage: error instanceof Error ? error.message : 'Serverfeil under bildegenerering',
     });
   }
 }

@@ -11,7 +11,9 @@ const scan = async (page: Page) => {
 };
 
 const generate = async (page: Page) => {
-  await page.getByPlaceholder(/Beskriv bildet du vil skape/).fill('Rød hytte ved fjorden i blåtime');
+  await page
+    .getByPlaceholder(/Beskriv bildet du vil skape/)
+    .fill('Rød hytte ved fjorden i blåtime');
   await page.getByRole('button', { name: 'Generer bilde' }).click();
 };
 
@@ -32,7 +34,11 @@ test.describe('Tilgjengelighet (axe, WCAG 2 A/AA) – Skaperstudio', () => {
     await openApp(page);
     await page.getByRole('button', { name: 'Idéhjelp & Forslag' }).click();
     await scan(page);
-    await page.getByRole('tab', { name: '3 forbedrede forslag' }).or(page.getByRole('button', { name: '3 forbedrede forslag' })).first().click();
+    await page
+      .getByRole('tab', { name: '3 forbedrede forslag' })
+      .or(page.getByRole('button', { name: '3 forbedrede forslag' }))
+      .first()
+      .click();
     await scan(page);
     await page.getByRole('button', { name: 'Oppskrifter' }).click();
     await scan(page);
@@ -49,7 +55,9 @@ test.describe('Tilgjengelighet (axe, WCAG 2 A/AA) – Skaperstudio', () => {
   test('etter generering, med Mer-meny', async ({ page }) => {
     await openApp(page);
     await generate(page);
-    await expect(page.getByRole('button', { name: 'Generer bilde' })).toBeEnabled({ timeout: 20000 });
+    await expect(page.getByRole('button', { name: 'Generer bilde' })).toBeEnabled({
+      timeout: 20000,
+    });
     await scan(page);
     await page.getByRole('button', { name: 'Mer', exact: true }).click();
     await scan(page);
@@ -81,7 +89,9 @@ test.describe('Tilgjengelighet – Galleri', () => {
   test('med eget bilde', async ({ page }) => {
     await openApp(page);
     await generate(page);
-    await expect(page.getByRole('button', { name: 'Generer bilde' })).toBeEnabled({ timeout: 20000 });
+    await expect(page.getByRole('button', { name: 'Generer bilde' })).toBeEnabled({
+      timeout: 20000,
+    });
     await goToView(page, 'Galleri');
     await expect(page.getByText(/Studio-galleri/)).toBeVisible();
     await scan(page);
@@ -134,7 +144,10 @@ test.describe('Tilgjengelighet – mobilmeny og feilgrense', () => {
   test('«Mer»-arket', async ({ page }) => {
     test.skip(!isMobile(page), 'Kun mobil');
     await openApp(page);
-    await page.getByRole('navigation', { name: 'Hovednavigasjon (mobil)' }).getByRole('button', { name: 'Mer' }).click();
+    await page
+      .getByRole('navigation', { name: 'Hovednavigasjon (mobil)' })
+      .getByRole('button', { name: 'Mer' })
+      .click();
     await expect(page.getByRole('dialog', { name: 'Flere sider' })).toBeVisible();
     await scan(page);
   });

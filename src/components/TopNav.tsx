@@ -39,10 +39,10 @@ export const TopNav: React.FC<TopNavProps> = ({
 }) => {
   const hasProKey = Boolean(
     apiKeys.falKey.trim() ||
-      apiKeys.togetherKey.trim() ||
-      apiKeys.openaiKey.trim() ||
-      apiKeys.geminiKey.trim() ||
-      (serverPinProtected && serverPinUnlocked)
+    apiKeys.togetherKey.trim() ||
+    apiKeys.openaiKey.trim() ||
+    apiKeys.geminiKey.trim() ||
+    (serverPinProtected && serverPinUnlocked)
   );
   const hasAnyKey = Boolean(hasProKey || apiKeys.hfToken.trim());
 
@@ -69,8 +69,7 @@ export const TopNav: React.FC<TopNavProps> = ({
     },
   ];
 
-  const isGuideSection =
-    activeTab === 'overview' || activeTab === 'guide' || activeTab === 'graph';
+  const isGuideSection = activeTab === 'overview' || activeTab === 'guide' || activeTab === 'graph';
   const isSettingsSection = activeTab === 'economy';
 
   const [moreOpen, setMoreOpen] = useState(false);
@@ -82,9 +81,7 @@ export const TopNav: React.FC<TopNavProps> = ({
     .filter((t): t is NonNullable<typeof t> => Boolean(t));
   const moreTabs = creativeTabs.filter((t) => !primaryIds.includes(t.id));
   const moreActive =
-    moreTabs.some((t) => t.id === activeTab) ||
-    isGuideSection ||
-    isSettingsSection;
+    moreTabs.some((t) => t.id === activeTab) || isGuideSection || isSettingsSection;
 
   useEffect(() => {
     setMoreOpen(false);
@@ -100,156 +97,170 @@ export const TopNav: React.FC<TopNavProps> = ({
 
   return (
     <>
-    <header className="sticky top-0 z-40 h-14 border-b border-white/[0.07] bg-[#090B11]/95 backdrop-blur-xl px-3 lg:px-5 flex items-center justify-between gap-2">
-      {/* Venstre: Merkevare */}
-      <div className="flex items-center gap-2.5 shrink-0">
-        <button
-          onClick={() => onSelectTab('studio')}
-          aria-label="ImageCreator – gå til Skaperstudio"
-          className={`flex items-center gap-2 group text-left rounded-lg [@media(pointer:coarse)]:min-h-[44px] ${focusRing}`}
-        >
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 via-indigo-600 to-violet-600 flex items-center justify-center shadow-lg shadow-indigo-500/20 ring-1 ring-white/15">
-            <Aperture className="w-4 h-4 text-white" aria-hidden="true" />
-          </div>
-          <div className="leading-tight lg:hidden xl:block">
-            <div className="flex items-center gap-1.5">
-              <span className="font-semibold text-sm tracking-tight text-zinc-100">
-                ImageCreator
-              </span>
-              <span className="hidden sm:inline text-[11px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">
-                Studio
-              </span>
-            </div>
-          </div>
-        </button>
-      </div>
-
-      {/* Midten: KUN kreative bilde- og videoarbeidsrom */}
-      <nav aria-label="Hovedmeny" className="hidden lg:flex items-center gap-1 bg-[#0E111A] p-1 rounded-xl border border-white/[0.07] max-w-full">
-        {creativeTabs.map((item) => {
-          const Icon = item.icon;
-          const isActive = activeTab === item.id;
-          return (
-            <button
-              key={item.id}
-              onClick={() => onSelectTab(item.id)}
-              aria-current={isActive ? 'page' : undefined}
-              aria-label={item.badge ? `${item.label} ${item.badge}` : item.label}
-              title={item.label}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all ${focusRing} ${
-                isActive
-                  ? 'bg-indigo-600 text-white shadow-sm'
-                  : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]'
-              }`}
-            >
-              <Icon
-                aria-hidden="true"
-                className={`w-3.5 h-3.5 ${
-                  isActive ? 'text-white' : 'text-zinc-400'
-                }`}
-              />
-              <span className="xl:hidden" aria-hidden="true">{item.short}</span>
-              <span className="hidden xl:inline" aria-hidden="true">{item.label}</span>
-              {item.badge && (
-                <span
-                  aria-hidden="true"
-                  className={`text-[11px] font-mono px-1.5 py-0.5 rounded ${
-                    isActive
-                      ? 'bg-indigo-950/60 text-white'
-                      : 'bg-white/[0.06] text-zinc-400'
-                  }`}
-                >
-                  {item.badge}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </nav>
-
-      {/* Høyre: System, Guide & Innstillinger/Nøkler – tydelig adskilt fra bildearbeidet */}
-      <div className="flex items-center gap-1.5 shrink-0">
-        {totalSpentNok > 0 && (
-          <span className="lg:hidden font-mono text-[11px] text-emerald-300">
-            {totalSpentNok.toFixed(2).replace('.', ',')} kr
-          </span>
-        )}
-        {serverPinProtected && (
+      <header className="sticky top-0 z-40 h-14 border-b border-white/[0.07] bg-[#090B11]/95 backdrop-blur-xl px-3 lg:px-5 flex items-center justify-between gap-2">
+        {/* Venstre: Merkevare */}
+        <div className="flex items-center gap-2.5 shrink-0">
           <button
-            onClick={() => onSelectTab('economy')}
-            title={
-              serverPinUnlocked
-                ? 'Server-API er låst opp med PIN'
-                : 'Server-API er beskyttet med PIN'
-            }
-            className={`flex items-center gap-1 px-2 py-1.5 [@media(pointer:coarse)]:min-h-[44px] rounded-lg border text-[11px] font-mono transition ${focusRing} ${
-              serverPinUnlocked
-                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
-            }`}
+            onClick={() => onSelectTab('studio')}
+            aria-label="ImageCreator – gå til Skaperstudio"
+            className={`flex items-center gap-2 group text-left rounded-lg [@media(pointer:coarse)]:min-h-[44px] ${focusRing}`}
           >
-            {serverPinUnlocked ? (
-              <Unlock className="w-3 h-3" />
-            ) : (
-              <Lock className="w-3 h-3" />
-            )}
-            <span>{serverPinUnlocked ? 'PIN OK' : 'PIN'}</span>
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 via-indigo-600 to-violet-600 flex items-center justify-center shadow-lg shadow-indigo-500/20 ring-1 ring-white/15">
+              <Aperture className="w-4 h-4 text-white" aria-hidden="true" />
+            </div>
+            <div className="leading-tight lg:hidden xl:block">
+              <div className="flex items-center gap-1.5">
+                <span className="font-semibold text-sm tracking-tight text-zinc-100">
+                  ImageCreator
+                </span>
+                <span className="hidden sm:inline text-[11px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">
+                  Studio
+                </span>
+              </div>
+            </div>
           </button>
-        )}
+        </div>
 
-        <button
-          onClick={() => onSelectTab('overview')}
-          title="Brukerveiledning, AI-modeller og teknisk arkitektur"
-          aria-label="Guide"
-          aria-current={isGuideSection ? 'page' : undefined}
-          className={`hidden lg:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-medium transition ${focusRing} ${
-            isGuideSection
-              ? 'bg-indigo-500/20 border-indigo-400/50 text-white'
-              : 'bg-[#111420] border-white/[0.07] text-zinc-300 hover:text-white hover:border-white/15'
-          }`}
+        {/* Midten: KUN kreative bilde- og videoarbeidsrom */}
+        <nav
+          aria-label="Hovedmeny"
+          className="hidden lg:flex items-center gap-1 bg-[#0E111A] p-1 rounded-xl border border-white/[0.07] max-w-full"
         >
-          <HelpCircle className="w-3.5 h-3.5 text-indigo-400" aria-hidden="true" />
-          <span className="hidden xl:inline">Guide</span>
-        </button>
+          {creativeTabs.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => onSelectTab(item.id)}
+                aria-current={isActive ? 'page' : undefined}
+                aria-label={item.badge ? `${item.label} ${item.badge}` : item.label}
+                title={item.label}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all ${focusRing} ${
+                  isActive
+                    ? 'bg-indigo-600 text-white shadow-sm'
+                    : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]'
+                }`}
+              >
+                <Icon
+                  aria-hidden="true"
+                  className={`w-3.5 h-3.5 ${isActive ? 'text-white' : 'text-zinc-400'}`}
+                />
+                <span className="xl:hidden" aria-hidden="true">
+                  {item.short}
+                </span>
+                <span className="hidden xl:inline" aria-hidden="true">
+                  {item.label}
+                </span>
+                {item.badge && (
+                  <span
+                    aria-hidden="true"
+                    className={`text-[11px] font-mono px-1.5 py-0.5 rounded ${
+                      isActive ? 'bg-indigo-950/60 text-white' : 'bg-white/[0.06] text-zinc-400'
+                    }`}
+                  >
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
 
-        <button
-          onClick={() => onSelectTab('economy')}
-          title="App-innstillinger, API-nøkler og kostnadsoversikt"
-          aria-label="Innstillinger & Nøkler"
-          aria-current={isSettingsSection ? 'page' : undefined}
-          className={`hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-medium transition ${focusRing} ${
-            isSettingsSection
-              ? 'bg-indigo-500/20 border-indigo-400/50 text-white'
-              : 'bg-[#111420] border-white/[0.07] text-zinc-200 hover:border-white/20'
-          }`}
-        >
-          <span
-            className={`w-2 h-2 rounded-full shrink-0 ${
-              hasProKey
-                ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
-                : hasAnyKey
-                  ? 'bg-teal-400'
-                  : 'bg-zinc-500'
-            }`}
-          />
-          <Settings className="w-3.5 h-3.5 text-zinc-400" aria-hidden="true" />
-          <span className="hidden xl:inline">Innstillinger & Nøkler</span>
+        {/* Høyre: System, Guide & Innstillinger/Nøkler – tydelig adskilt fra bildearbeidet */}
+        <div className="flex items-center gap-1.5 shrink-0">
           {totalSpentNok > 0 && (
-            <span className="hidden lg:inline font-mono text-[11px] text-emerald-300 pl-1 border-l border-white/10">
+            <span className="lg:hidden font-mono text-[11px] text-emerald-300">
               {totalSpentNok.toFixed(2).replace('.', ',')} kr
             </span>
           )}
-        </button>
-      </div>
-    </header>
+          {serverPinProtected && (
+            <button
+              onClick={() => onSelectTab('economy')}
+              title={
+                serverPinUnlocked
+                  ? 'Server-API er låst opp med PIN'
+                  : 'Server-API er beskyttet med PIN'
+              }
+              className={`flex items-center gap-1 px-2 py-1.5 [@media(pointer:coarse)]:min-h-[44px] rounded-lg border text-[11px] font-mono transition ${focusRing} ${
+                serverPinUnlocked
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                  : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+              }`}
+            >
+              {serverPinUnlocked ? <Unlock className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
+              <span>{serverPinUnlocked ? 'PIN OK' : 'PIN'}</span>
+            </button>
+          )}
+
+          <button
+            onClick={() => onSelectTab('overview')}
+            title="Brukerveiledning, AI-modeller og teknisk arkitektur"
+            aria-label="Guide"
+            aria-current={isGuideSection ? 'page' : undefined}
+            className={`hidden lg:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-medium transition ${focusRing} ${
+              isGuideSection
+                ? 'bg-indigo-500/20 border-indigo-400/50 text-white'
+                : 'bg-[#111420] border-white/[0.07] text-zinc-300 hover:text-white hover:border-white/15'
+            }`}
+          >
+            <HelpCircle className="w-3.5 h-3.5 text-indigo-400" aria-hidden="true" />
+            <span className="hidden xl:inline">Guide</span>
+          </button>
+
+          <button
+            onClick={() => onSelectTab('economy')}
+            title="App-innstillinger, API-nøkler og kostnadsoversikt"
+            aria-label="Innstillinger & Nøkler"
+            aria-current={isSettingsSection ? 'page' : undefined}
+            className={`hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-medium transition ${focusRing} ${
+              isSettingsSection
+                ? 'bg-indigo-500/20 border-indigo-400/50 text-white'
+                : 'bg-[#111420] border-white/[0.07] text-zinc-200 hover:border-white/20'
+            }`}
+          >
+            <span
+              className={`w-2 h-2 rounded-full shrink-0 ${
+                hasProKey
+                  ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
+                  : hasAnyKey
+                    ? 'bg-teal-400'
+                    : 'bg-zinc-500'
+              }`}
+            />
+            <Settings className="w-3.5 h-3.5 text-zinc-400" aria-hidden="true" />
+            <span className="hidden xl:inline">Innstillinger & Nøkler</span>
+            {totalSpentNok > 0 && (
+              <span className="hidden lg:inline font-mono text-[11px] text-emerald-300 pl-1 border-l border-white/10">
+                {totalSpentNok.toFixed(2).replace('.', ',')} kr
+              </span>
+            )}
+          </button>
+        </div>
+      </header>
 
       {/* Mobil: fast bunnmeny (under lg) */}
       <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title="Flere sider">
         <ul className="grid grid-cols-2 gap-2">
           {[
-            ...moreTabs.map((t) => ({ id: t.id, label: t.label, icon: t.icon, active: activeTab === t.id })),
-            { id: 'overview' as MainTabId, label: 'Guide', icon: HelpCircle, active: isGuideSection },
-            { id: 'economy' as MainTabId, label: 'Innstillinger & Nøkler', icon: Settings, active: isSettingsSection },
+            ...moreTabs.map((t) => ({
+              id: t.id,
+              label: t.label,
+              icon: t.icon,
+              active: activeTab === t.id,
+            })),
+            {
+              id: 'overview' as MainTabId,
+              label: 'Guide',
+              icon: HelpCircle,
+              active: isGuideSection,
+            },
+            {
+              id: 'economy' as MainTabId,
+              label: 'Innstillinger & Nøkler',
+              icon: Settings,
+              active: isSettingsSection,
+            },
           ].map((t) => {
             const Icon = t.icon;
             return (
@@ -291,9 +302,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                     isActive ? 'text-white' : 'text-zinc-400'
                   }`}
                 >
-                  <span
-                    className={`px-4 py-1 rounded-full ${isActive ? 'bg-indigo-600' : ''}`}
-                  >
+                  <span className={`px-4 py-1 rounded-full ${isActive ? 'bg-indigo-600' : ''}`}>
                     <Icon className="w-5 h-5" aria-hidden="true" />
                   </span>
                   <span className="truncate max-w-full">{item.short}</span>
@@ -317,9 +326,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                 moreActive ? 'text-white' : 'text-zinc-400'
               }`}
             >
-              <span
-                className={`px-4 py-1 rounded-full ${moreActive ? 'bg-indigo-600' : ''}`}
-              >
+              <span className={`px-4 py-1 rounded-full ${moreActive ? 'bg-indigo-600' : ''}`}>
                 <MoreHorizontal className="w-5 h-5" aria-hidden="true" />
               </span>
               <span>Mer</span>

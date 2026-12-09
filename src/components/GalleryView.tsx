@@ -42,11 +42,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
   const filtered = useMemo(() => {
     return items.filter((item) => {
       if (genreFilter === 'favorites' && !item.isFavorite) return false;
-      if (
-        genreFilter !== 'all' &&
-        genreFilter !== 'favorites' &&
-        item.genre !== genreFilter
-      ) {
+      if (genreFilter !== 'all' && genreFilter !== 'favorites' && item.genre !== genreFilter) {
         return false;
       }
       if (query.trim()) {
@@ -75,7 +71,8 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
               </Badge>
             </h1>
             <p className="text-xs text-zinc-400">
-              Alle bilder lagres i full oppløsning i nettleserens IndexedDB. Du kan også ta sikkerhetskopi av hele biblioteket til fil (.json).
+              Alle bilder lagres i full oppløsning i nettleserens IndexedDB. Du kan også ta
+              sikkerhetskopi av hele biblioteket til fil (.json).
             </p>
           </div>
 
@@ -114,7 +111,10 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
             )}
 
             <div className="relative w-full sm:w-64">
-              <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+              <Search
+                className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2"
+                aria-hidden="true"
+              />
               <TextInput
                 type="search"
                 aria-label="Søk i galleriet"
@@ -128,13 +128,18 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
         </div>
 
         {/* Sjanger-piller */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Filtrer etter sjanger">
+        <div
+          className="flex items-center gap-1.5 overflow-x-auto pb-1"
+          role="group"
+          aria-label="Filtrer etter sjanger"
+        >
           <Chip
             pressed={genreFilter === 'all'}
             onClick={() => setGenreFilter('all')}
             className="whitespace-nowrap"
           >
-            Alle ({items.length}{items.some((i) => i.isShowcasePreset) ? ', inkl. eksempler' : ''})
+            Alle ({items.length}
+            {items.some((i) => i.isShowcasePreset) ? ', inkl. eksempler' : ''})
           </Chip>
 
           <Chip
@@ -193,9 +198,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                   />
 
                   <div className="absolute top-3 left-3 flex items-center gap-1.5">
-                    <span
-                      className="px-2 py-0.5 rounded-md text-[11px] font-mono font-medium bg-black/70 backdrop-blur-md text-white border border-white/15"
-                    >
+                    <span className="px-2 py-0.5 rounded-md text-[11px] font-mono font-medium bg-black/70 backdrop-blur-md text-white border border-white/15">
                       {g.shortLabel}
                     </span>
                     {item.isShowcasePreset ? (
@@ -204,9 +207,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                       </span>
                     ) : (
                       <span className="px-2 py-0.5 rounded-md text-[11px] font-mono bg-black/70 backdrop-blur-md text-emerald-300 border border-white/10">
-                        {item.costNok === 0
-                          ? '0 kr'
-                          : `${Math.round(item.costNok * 100)} øre`}
+                        {item.costNok === 0 ? '0 kr' : `${Math.round(item.costNok * 100)} øre`}
                       </span>
                     )}
                   </div>
@@ -221,9 +222,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                         : 'bg-black/55 border-white/15 text-zinc-300 hover:text-white'
                     }`}
                   >
-                    <Heart
-                      className={`w-3.5 h-3.5 ${item.isFavorite ? 'fill-current' : ''}`}
-                    />
+                    <Heart className={`w-3.5 h-3.5 ${item.isFavorite ? 'fill-current' : ''}`} />
                   </button>
                 </div>
 

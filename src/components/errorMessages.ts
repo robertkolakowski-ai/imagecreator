@@ -9,8 +9,7 @@ export interface FriendlyError {
 
 /** Tekstbasert reserve for vanlige Error/streng-verdier (eldre lagrede feil, nettleser-feil). */
 function friendlyFromText(raw: unknown): FriendlyError {
-  const original =
-    raw instanceof Error ? raw.message : typeof raw === 'string' ? raw : '';
+  const original = raw instanceof Error ? raw.message : typeof raw === 'string' ? raw : '';
   const text = original.toLowerCase();
   const detail = original && original.length > 0 ? original : undefined;
 
@@ -20,10 +19,13 @@ function friendlyFromText(raw: unknown): FriendlyError {
   if (/\b429\b|rate.?limit|too many|for mange forespørsler/.test(text)) {
     return { message: 'For mange forespørsler – vent litt og prøv igjen.', detail };
   }
-  if (/\b(401|403)\b|unauthori[sz]ed|forbidden|pin|ugyldig nøkkel|invalid api key|mangler.*nøkkel|missing.*key|api.?key/.test(text)) {
+  if (
+    /\b(401|403)\b|unauthori[sz]ed|forbidden|pin|ugyldig nøkkel|invalid api key|mangler.*nøkkel|missing.*key|api.?key/.test(
+      text
+    )
+  ) {
     return {
-      message:
-        'Ingen tilgang: feil eller manglende PIN/API-nøkkel. Sjekk Innstillinger & Nøkler.',
+      message: 'Ingen tilgang: feil eller manglende PIN/API-nøkkel. Sjekk Innstillinger & Nøkler.',
       detail,
     };
   }
@@ -33,10 +35,13 @@ function friendlyFromText(raw: unknown): FriendlyError {
       detail,
     };
   }
-  if (/failed to fetch|networkerror|network request failed|nettverk|load failed|econnrefused|fetch failed|kunne ikke nå/.test(text)) {
+  if (
+    /failed to fetch|networkerror|network request failed|nettverk|load failed|econnrefused|fetch failed|kunne ikke nå/.test(
+      text
+    )
+  ) {
     return {
-      message:
-        'Får ikke kontakt med serveren. Sjekk internettforbindelsen din og prøv igjen.',
+      message: 'Får ikke kontakt med serveren. Sjekk internettforbindelsen din og prøv igjen.',
       detail,
     };
   }
@@ -84,7 +89,9 @@ function friendlyFromApiError(err: StudioApiError): FriendlyError {
       };
     case 'validation':
       return {
-        message: err.errorMessage || 'Forespørselen ble avvist fordi noe i den er ugyldig. Sjekk innholdet og prøv igjen.',
+        message:
+          err.errorMessage ||
+          'Forespørselen ble avvist fordi noe i den er ugyldig. Sjekk innholdet og prøv igjen.',
       };
     case 'timeout':
       return {
@@ -105,7 +112,10 @@ function friendlyFromApiError(err: StudioApiError): FriendlyError {
     default:
       return err.errorMessage
         ? friendlyFromText(err.errorMessage)
-        : { message: 'Ukjent feil under bildegenerering. Prøv igjen.', detail: `HTTP ${err.status}` };
+        : {
+            message: 'Ukjent feil under bildegenerering. Prøv igjen.',
+            detail: `HTTP ${err.status}`,
+          };
   }
 }
 

@@ -13,8 +13,7 @@ export const INDUSTRY_PACKS: IndustryPack[] = [
   {
     id: 'custom_only',
     label: 'Kun mine egne instrukser (Behold klær)',
-    subtitle:
-      'Beholder klær og stil som på bildet med mindre du ber om endring i tekstfeltet',
+    subtitle: 'Beholder klær og stil som på bildet med mindre du ber om endring i tekstfeltet',
     clothesEditNo: '',
     bgEditNo: '',
     newPromptNo:
@@ -35,8 +34,7 @@ export const INDUSTRY_PACKS: IndustryPack[] = [
     id: 'executive_law',
     label: 'Toppleder, Finans & Jus',
     subtitle: 'Skreddersydd mørk dressjakke & hvit skjorte, rolig studiobakgrunn',
-    clothesEditNo:
-      'Bytt klær til en eksklusiv skreddersydd koksgrå dressjakke og hvit skjorte',
+    clothesEditNo: 'Bytt klær til en eksklusiv skreddersydd koksgrå dressjakke og hvit skjorte',
     bgEditNo:
       'plasser personen foran en rolig varmgrå studiobakgrunn med klassisk balansert portrettbelysning',
     newPromptNo:
@@ -68,8 +66,7 @@ export const INDUSTRY_PACKS: IndustryPack[] = [
     id: 'outdoor_bjorvika',
     label: 'Gründer Utendørs (Bjørvika-stil)',
     subtitle: 'Friskt utendørs dagslys med moderne arkitektur i uskarp bakgrunn',
-    clothesEditNo:
-      'Bytt antrekk til en pen mørk frakk over en strikket genser',
+    clothesEditNo: 'Bytt antrekk til en pen mørk frakk over en strikket genser',
     bgEditNo:
       'plasser personen utendørs i moderne nordisk bymiljø ved vannkanten med kremet 85mm uskarphet i bakgrunnen og mykt dagslys',
     newPromptNo:
@@ -79,8 +76,7 @@ export const INDUSTRY_PACKS: IndustryPack[] = [
     id: 'health_academia',
     label: 'Forskning, Helse & Akademia',
     subtitle: 'Lyst, rent og vennlig uttrykk med mykt naturlig lys',
-    clothesEditNo:
-      'Bytt klær til en ren lys blå skjorte og mørk cardigan eller blazer',
+    clothesEditNo: 'Bytt klær til en ren lys blå skjorte og mørk cardigan eller blazer',
     bgEditNo:
       'sett bakgrunnen til et lyst, rolig akademisk eller moderne fagmiljø svakt ute av fokus i naturlig dagslys',
     newPromptNo:
@@ -92,8 +88,7 @@ export const MICRO_RETOUCHES = [
   {
     id: 'smooth_wrinkles',
     label: 'Demp rynker & linjer',
-    fragment:
-      'med betydelig dempede rynker, jevnere panne og uthvilt naturlig hudtekstur',
+    fragment: 'med betydelig dempede rynker, jevnere panne og uthvilt naturlig hudtekstur',
   },
   {
     id: 'brighten_undereye',

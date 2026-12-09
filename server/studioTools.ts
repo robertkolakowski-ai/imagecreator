@@ -100,9 +100,7 @@ async function urlToDataUrl(url: string, mimeFallback = 'image/png'): Promise<st
 /**
  * 1-Klikks Bakgrunnsfjerner (fal.ai BiRefNet v2 -> Gratis HuggingFace BiRefNet ZeroGPU -> Nettleser-fallback)
  */
-export async function executeBackgroundRemoval(
-  input: RemoveBgInput
-): Promise<RemoveBgOutput> {
+export async function executeBackgroundRemoval(input: RemoveBgInput): Promise<RemoveBgOutput> {
   let falKey = input.falKey?.trim() || resolveServerKey('fal', input.accessPin) || '';
   const hfToken = input.hfToken?.trim() || resolveServerKey('hf', input.accessPin) || '';
   const falIsServerKey = Boolean(falKey) && !input.falKey?.trim();
@@ -157,15 +155,10 @@ export async function executeBackgroundRemoval(
   // 2. Gratis BiRefNet på HuggingFace ZeroGPU (not-lain/background-removal)
   try {
     const { Client } = await import('@gradio/client');
-    const validToken = hfToken.startsWith('hf_')
-      ? (hfToken as `hf_${string}`)
-      : undefined;
+    const validToken = hfToken.startsWith('hf_') ? (hfToken as `hf_${string}`) : undefined;
 
     const client = await Promise.race([
-      Client.connect(
-        'not-lain/background-removal',
-        validToken ? { token: validToken } : undefined
-      ),
+      Client.connect('not-lain/background-removal', validToken ? { token: validToken } : undefined),
       new Promise<never>((_, rej) =>
         setTimeout(() => rej(new Error('Tidsavbrudd mot BiRefNet')), 10000)
       ),
@@ -235,9 +228,7 @@ export async function executeBackgroundRemoval(
 /**
  * Bilde-til-Video på server (fal.ai Kling 2.6 Pro / LTX-Video -> Gratis LTX ZeroGPU -> Nettleser-fallback)
  */
-export async function executeImageToVideo(
-  input: VideoGenerateInput
-): Promise<VideoGenerateOutput> {
+export async function executeImageToVideo(input: VideoGenerateInput): Promise<VideoGenerateOutput> {
   const translatedMotionPrompt = await translateNorwegianSubjectServer(
     input.motionPrompt || 'subtle cinematic camera push-in, natural atmospheric movement'
   );
@@ -357,10 +348,8 @@ export async function executeImageToVideo(
 export async function executeVisionPhotoCritic(
   input: VisionCriticInput
 ): Promise<VisionCriticOutput> {
-  let geminiKey =
-    input.geminiKey?.trim() || resolveServerKey('gemini', input.accessPin) || '';
-  let openaiKey =
-    input.openaiKey?.trim() || resolveServerKey('openai', input.accessPin) || '';
+  let geminiKey = input.geminiKey?.trim() || resolveServerKey('gemini', input.accessPin) || '';
+  let openaiKey = input.openaiKey?.trim() || resolveServerKey('openai', input.accessPin) || '';
   const geminiIsServerKey = Boolean(geminiKey) && !input.geminiKey?.trim();
   const openaiIsServerKey = Boolean(openaiKey) && !input.openaiKey?.trim();
   let budgetBlocked = false;
@@ -392,10 +381,7 @@ Svar KUN med gyldig JSON på denne formen:
           body: JSON.stringify({
             contents: [
               {
-                parts: [
-                  { text: systemPrompt },
-                  { inlineData: { mimeType: mime, data: b64 } },
-                ],
+                parts: [{ text: systemPrompt }, { inlineData: { mimeType: mime, data: b64 } }],
               },
             ],
             generationConfig: { responseMimeType: 'application/json' },
@@ -458,6 +444,11 @@ Svar KUN med gyldig JSON på denne formen:
   }
 
   return budgetBlocked
-    ? { ok: false, usedVisionLlm: false, code: 'budget_exceeded', errorMessage: BUDGET_EXHAUSTED_MESSAGE }
+    ? {
+        ok: false,
+        usedVisionLlm: false,
+        code: 'budget_exceeded',
+        errorMessage: BUDGET_EXHAUSTED_MESSAGE,
+      }
     : { ok: false, usedVisionLlm: false };
 }

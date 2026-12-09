@@ -22,13 +22,23 @@ const FOCUSABLE =
   'a[href],button:not([disabled]),textarea:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
 export function Dialog({
-  open, onClose, title, description, children, footer, placement = 'center', closeOnBackdrop = true, className,
+  open,
+  onClose,
+  title,
+  description,
+  children,
+  footer,
+  placement = 'center',
+  closeOnBackdrop = true,
+  className,
 }: DialogProps) {
   const titleId = useId();
   const descId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -78,7 +88,10 @@ export function Dialog({
 
   return createPortal(
     <div
-      className={cn('fixed inset-0 z-[60] flex', placement === 'center' ? 'items-center justify-center p-4' : 'items-end')}
+      className={cn(
+        'fixed inset-0 z-[60] flex',
+        placement === 'center' ? 'items-center justify-center p-4' : 'items-end'
+      )}
       role="presentation"
     >
       <div
@@ -98,13 +111,19 @@ export function Dialog({
           placement === 'center'
             ? 'max-w-lg rounded-2xl'
             : 'rounded-t-2xl pb-[env(safe-area-inset-bottom)]',
-          className,
+          className
         )}
       >
         <div className="flex items-start justify-between gap-3 px-4 pt-4 pb-2">
           <div>
-            <h2 id={titleId} className="text-sm font-semibold text-zinc-100">{title}</h2>
-            {description && <p id={descId} className="mt-1 text-xs text-zinc-400">{description}</p>}
+            <h2 id={titleId} className="text-sm font-semibold text-zinc-100">
+              {title}
+            </h2>
+            {description && (
+              <p id={descId} className="mt-1 text-xs text-zinc-400">
+                {description}
+              </p>
+            )}
           </div>
           <button
             type="button"
@@ -113,17 +132,21 @@ export function Dialog({
             className={cn(
               'p-2 -m-1 rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.08]',
               '[@media(pointer:coarse)]:min-w-[44px] [@media(pointer:coarse)]:min-h-[44px] inline-flex items-center justify-center',
-              focusRing,
+              focusRing
             )}
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
         <div className="px-4 pb-4 overflow-y-auto text-sm text-zinc-300">{children}</div>
-        {footer && <div className="flex justify-end gap-2 px-4 py-3 border-t border-white/[0.07]">{footer}</div>}
+        {footer && (
+          <div className="flex justify-end gap-2 px-4 py-3 border-t border-white/[0.07]">
+            {footer}
+          </div>
+        )}
       </div>
     </div>,
-    document.body,
+    document.body
   );
 }
 

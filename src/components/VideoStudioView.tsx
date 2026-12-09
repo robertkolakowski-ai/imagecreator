@@ -1,13 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  Check,
-  Download,
-  Film,
-  ImagePlus,
-  Loader2,
-  Play,
-  Sparkles,
-} from 'lucide-react';
+import { Check, Download, Film, ImagePlus, Loader2, Play, Sparkles } from 'lucide-react';
 import {
   AtmosphereParticleEffect,
   generateStudioVideo,
@@ -36,8 +28,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
   externalMotionPrompt,
 }) => {
   const [customImageUrl, setCustomImageUrl] = useState<string | null>(null);
-  const [motionPresetId, setMotionPresetId] =
-    useState<VideoMotionPresetId>('dolly_in');
+  const [motionPresetId, setMotionPresetId] = useState<VideoMotionPresetId>('dolly_in');
   const [motionPromptNo, setMotionPromptNo] = useState<string>(
     VIDEO_MOTION_PRESETS[0].aiMotionPromptNo
   );
@@ -47,8 +38,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
       setMotionPromptNo(externalMotionPrompt);
     }
   }, [externalMotionPrompt]);
-  const [atmosphere, setAtmosphere] =
-    useState<AtmosphereParticleEffect>('none');
+  const [atmosphere, setAtmosphere] = useState<AtmosphereParticleEffect>('none');
   const [engine, setEngine] = useState<VideoEngineChoice>('cinema_free');
   const [isRendering, setIsRendering] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
@@ -57,6 +47,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
     provider: string;
     costNok: number;
     ext: 'mp4' | 'webm';
+    createdAt: number;
   } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -99,14 +90,13 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
         provider: res.providerUsed,
         costNok: res.costNok,
         ext: res.extension,
+        createdAt: Date.now(),
       });
       if (res.costNok > 0) {
         onRecordCostNok(res.costNok);
       }
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : 'Kunne ikke generere video akkurat nå.'
-      );
+      setErrorMsg(err instanceof Error ? err.message : 'Kunne ikke generere video akkurat nå.');
     } finally {
       setIsRendering(false);
       setStatusMsg('');
@@ -179,9 +169,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
                       {opt.badge}
                     </span>
                   </div>
-                  <p className="text-[11px] text-zinc-400 mt-1 leading-snug">
-                    {opt.desc}
-                  </p>
+                  <p className="text-[11px] text-zinc-400 mt-1 leading-snug">{opt.desc}</p>
                 </button>
               );
             })}
@@ -190,9 +178,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
 
         {/* 2. Kamerabevegelse */}
         <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-4 space-y-3">
-          <span className="text-xs font-semibold text-white block">
-            2. Kamerabevegelse & Regi
-          </span>
+          <span className="text-xs font-semibold text-white block">2. Kamerabevegelse & Regi</span>
 
           <div className="grid grid-cols-1 gap-1.5">
             {VIDEO_MOTION_PRESETS.map((mp) => {
@@ -217,15 +203,25 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
           </div>
 
           <Field label="Bevegelsesbeskrivelse på norsk (for AI-videomotorer)">
-            <TextArea id="video-motion-prompt" rows={2} value={motionPromptNo} onChange={(e) => setMotionPromptNo(e.target.value)} className="resize-none" />
+            <TextArea
+              id="video-motion-prompt"
+              rows={2}
+              value={motionPromptNo}
+              onChange={(e) => setMotionPromptNo(e.target.value)}
+              className="resize-none"
+            />
           </Field>
 
           {/* Atmosfære-effekter */}
           <div>
-            <label id="video-atmosphere-label" className="block text-[11px] text-zinc-400 mb-1.5">
+            <span id="video-atmosphere-label" className="block text-[11px] text-zinc-400 mb-1.5">
               Valgfri nordisk atmosfære (for Kino-Kameramotoren)
-            </label>
-            <div role="group" aria-labelledby="video-atmosphere-label" className="grid grid-cols-4 gap-1.5">
+            </span>
+            <div
+              role="group"
+              aria-labelledby="video-atmosphere-label"
+              className="grid grid-cols-4 gap-1.5"
+            >
               {[
                 { id: 'none', label: 'Ingen' },
                 { id: 'light_dust', label: 'Lysstøv' },
@@ -249,7 +245,13 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
             onClick={handleRunVideo}
             disabled={isRendering}
             className="w-full rounded-xl text-xs bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-400 hover:to-violet-500 shadow-lg shadow-indigo-500/25"
-            icon={isRendering ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Play className="w-4 h-4 fill-current" aria-hidden="true" />}
+            icon={
+              isRendering ? (
+                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Play className="w-4 h-4 fill-current" aria-hidden="true" />
+              )
+            }
           >
             {isRendering ? statusMsg || 'Produserer video...' : 'Lag 5 sek Video nå'}
           </Button>
@@ -284,14 +286,20 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
                 onChange={handleUploadStartFrame}
                 className="hidden"
               />
-              <Button variant="secondary" size="sm" onClick={() => uploadRef.current?.click()} className="font-normal text-zinc-200" icon={<ImagePlus className="w-3.5 h-3.5 text-indigo-400" aria-hidden="true" />}>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => uploadRef.current?.click()}
+                className="font-normal text-zinc-200"
+                icon={<ImagePlus className="w-3.5 h-3.5 text-indigo-400" aria-hidden="true" />}
+              >
                 Last opp startbilde
               </Button>
 
               {videoOutput && (
                 <a
                   href={videoOutput.url}
-                  download={`imagecreator-video-${Date.now()}.${videoOutput.ext}`}
+                  download={`imagecreator-video-${videoOutput.createdAt}.${videoOutput.ext}`}
                   className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5"
                 >
                   <Download className="w-3.5 h-3.5" />
@@ -309,6 +317,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
 
           <div className="relative rounded-2xl overflow-hidden bg-[#07090F] border border-white/10 min-h-0 lg:min-h-[340px] flex items-center justify-center">
             {videoOutput ? (
+              // eslint-disable-next-line jsx-a11y/media-has-caption -- genererte klipp er stumme (ingen tale å tekste)
               <video
                 key={videoOutput.url}
                 src={videoOutput.url}

@@ -71,10 +71,7 @@ export function applyPromptVariables(
   return result;
 }
 
-export function getFilledNegativePrompt(
-  item: PromptCatalogItem,
-  lang: 'no' | 'en' = 'no'
-): string {
+export function getFilledNegativePrompt(item: PromptCatalogItem, lang: 'no' | 'en' = 'no'): string {
   return (lang === 'no' ? item.negativePromptNo : item.negativePromptEn) || '';
 }
 

@@ -15,10 +15,7 @@ interface ErrorBoundaryState {
   error: Error | null;
 }
 
-export class ErrorBoundary extends React.Component<
-  ErrorBoundaryProps,
-  ErrorBoundaryState
-> {
+export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundaryState> {
   state: ErrorBoundaryState = { error: null };
 
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
@@ -38,10 +35,7 @@ export class ErrorBoundary extends React.Component<
   render() {
     if (!this.state.error) return this.props.children;
     return (
-      <div
-        role="alert"
-        className="max-w-xl mx-auto my-16 px-4 text-center space-y-4"
-      >
+      <div role="alert" className="max-w-xl mx-auto my-16 px-4 text-center space-y-4">
         <div className="mx-auto w-12 h-12 rounded-xl bg-rose-500/15 border border-rose-400/30 flex items-center justify-center">
           <AlertTriangle className="w-6 h-6 text-rose-300" aria-hidden="true" />
         </div>
@@ -49,8 +43,8 @@ export class ErrorBoundary extends React.Component<
           Noe gikk galt{this.props.viewName ? ` i ${this.props.viewName}` : ''}
         </h1>
         <p className="text-sm text-zinc-400">
-          Denne visningen krasjet uventet. Resten av appen fungerer fortsatt, og
-          bildene dine er lagret.
+          Denne visningen krasjet uventet. Resten av appen fungerer fortsatt, og bildene dine er
+          lagret.
         </p>
         <p className="text-[11px] font-mono text-zinc-400 break-words">
           {this.state.error.message}

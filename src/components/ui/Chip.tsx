@@ -7,7 +7,8 @@ export interface ChipProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>,
 }
 
 export const Chip = forwardRef<HTMLButtonElement, ChipProps>(function Chip(
-  { pressed, className, type = 'button', ...rest }, ref,
+  { pressed, className, type = 'button', ...rest },
+  ref
 ) {
   return (
     <button
@@ -21,7 +22,7 @@ export const Chip = forwardRef<HTMLButtonElement, ChipProps>(function Chip(
           ? 'bg-indigo-600 border-indigo-400/60 text-white'
           : 'bg-white/[0.04] border-white/[0.1] text-zinc-300 hover:bg-white/[0.09] hover:text-white',
         focusRing,
-        className,
+        className
       )}
       {...rest}
     />

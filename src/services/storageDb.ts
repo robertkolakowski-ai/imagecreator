@@ -108,17 +108,11 @@ export function exportStudioLibraryJson(items: StudioImageItem[]): void {
   URL.revokeObjectURL(url);
 }
 
-export async function parseImportedStudioLibraryJson(
-  file: File
-): Promise<StudioImageItem[]> {
+export async function parseImportedStudioLibraryJson(file: File): Promise<StudioImageItem[]> {
   const text = await file.text();
-  const parsed = JSON.parse(text) as
-    | { items?: StudioImageItem[] }
-    | StudioImageItem[];
+  const parsed = JSON.parse(text) as { items?: StudioImageItem[] } | StudioImageItem[];
   const list = Array.isArray(parsed) ? parsed : parsed.items || [];
-  return list.filter(
-    (it) => it && typeof it.id === 'string' && typeof it.imageUrl === 'string'
-  );
+  return list.filter((it) => it && typeof it.id === 'string' && typeof it.imageUrl === 'string');
 }
 
 /* ---------------------------------------------------------------------------
@@ -157,8 +151,7 @@ export async function loadAllRecipes(): Promise<StudioRecipe[]> {
       const tx = db.transaction(RECIPE_STORE, 'readonly');
       const store = tx.objectStore(RECIPE_STORE);
       const getAllReq = store.getAll();
-      getAllReq.onsuccess = () =>
-        resolve((getAllReq.result as StudioRecipe[]) || []);
+      getAllReq.onsuccess = () => resolve((getAllReq.result as StudioRecipe[]) || []);
       getAllReq.onerror = () => reject(getAllReq.error);
     });
     db.close();

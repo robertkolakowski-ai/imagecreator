@@ -96,7 +96,8 @@ export const KeyStoragePanel: React.FC<{ keyStorage: ApiKeyStorage }> = ({ keySt
           {encrypted ? (
             <div className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-300">
               <span>
-                Den lagrede kopien er beskyttet med passfrase. Passfrasen lagres aldri, så du må skrive den inn hver gang du åpner appen.
+                Den lagrede kopien er beskyttet med passfrase. Passfrasen lagres aldri, så du må
+                skrive den inn hver gang du åpner appen.
               </span>
               <button
                 type="button"
@@ -107,6 +108,7 @@ export const KeyStoragePanel: React.FC<{ keyStorage: ApiKeyStorage }> = ({ keySt
               </button>
             </div>
           ) : encOpen ? (
+            // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Enter bobler opp fra passfrase-feltene; selve gruppen er ikke interaktiv
             <div
               role="group"
               aria-label="Slå på passfrase"
@@ -193,7 +195,8 @@ export const KeyStoragePanel: React.FC<{ keyStorage: ApiKeyStorage }> = ({ keySt
 
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/[0.06]">
         <span className="text-[11px] text-zinc-400">
-          Status: <span className="text-zinc-200 font-mono">{keyStorageStatusLabel(mode, encrypted)}</span>
+          Status:{' '}
+          <span className="text-zinc-200 font-mono">{keyStorageStatusLabel(mode, encrypted)}</span>
         </span>
         {confirmForget ? (
           <span className="flex items-center gap-2 text-[11px] text-zinc-300">

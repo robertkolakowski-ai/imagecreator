@@ -5,11 +5,7 @@ import { ProviderApiKeys } from '../types/studio';
 import { runStudioImageSynthesis } from './imageEngine';
 
 export type StudioBackdropId =
-  | 'transparent'
-  | 'pure_white'
-  | 'linkedin_warm_gray'
-  | 'nordic_navy'
-  | 'scandi_sand';
+  'transparent' | 'pure_white' | 'linkedin_warm_gray' | 'nordic_navy' | 'scandi_sand';
 
 export const STUDIO_BACKDROPS: Array<{
   id: StudioBackdropId;
@@ -19,8 +15,7 @@ export const STUDIO_BACKDROPS: Array<{
   {
     id: 'transparent',
     label: 'Gjennomsiktig (PNG)',
-    previewCss:
-      'repeating-conic-gradient(#1f2433 0% 25%, #121520 0% 50%) 50% / 14px 14px',
+    previewCss: 'repeating-conic-gradient(#1f2433 0% 25%, #121520 0% 50%) 50% / 14px 14px',
   },
   {
     id: 'pure_white',

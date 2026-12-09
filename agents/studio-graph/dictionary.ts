@@ -128,7 +128,10 @@ export const NORWEGIAN_VISUAL_LEXICON: Array<[RegExp, string]> = [
   [nw('dressjakke|dress'), 'suit jacket'],
   [nw('hvit\\s+skjorte'), 'crisp white dress shirt'],
   [nw('skjorte'), 'shirt'],
-  [nw('skandinavisk\\s+kontor(miljø)?|nordisk\\s+kontor(miljø)?'), 'bright modern Scandinavian office'],
+  [
+    nw('skandinavisk\\s+kontor(miljø)?|nordisk\\s+kontor(miljø)?'),
+    'bright modern Scandinavian office',
+  ],
   [nw('lyst\\s+moderne'), 'bright modern'],
   [nw('kontor(et|miljø)?'), 'modern office'],
   [nw('studiobakgrunn'), 'clean studio backdrop'],
@@ -208,7 +211,9 @@ export const NORWEGIAN_VISUAL_LEXICON: Array<[RegExp, string]> = [
   [nw('denne\\s+personen'), 'this person'],
   [nw('vennlig(,\\s*imøtekommende)?'), 'warm and approachable'],
   [
-    nw('betydelig\\s+dempede\\s+rynker,\\s*jevnere\\s+panne\\s+og\\s+uthvilt\\s+naturlig\\s+hudtekstur'),
+    nw(
+      'betydelig\\s+dempede\\s+rynker,\\s*jevnere\\s+panne\\s+og\\s+uthvilt\\s+naturlig\\s+hudtekstur'
+    ),
     'significantly softened facial wrinkles, smoother forehead, and refreshed natural skin',
   ],
   [
@@ -224,11 +229,15 @@ export const NORWEGIAN_VISUAL_LEXICON: Array<[RegExp, string]> = [
     'with clean eyeglass lenses free of distracting glare',
   ],
   [
-    nw('kan\\s+du\\s+fjerne\\s+(en\\s+)?(større\\s+del\\s+av\\s+|mange\\s+av\\s+|alle\\s+)?rynke(r|ne)?'),
+    nw(
+      'kan\\s+du\\s+fjerne\\s+(en\\s+)?(større\\s+del\\s+av\\s+|mange\\s+av\\s+|alle\\s+)?rynke(r|ne)?'
+    ),
     'significantly smooth and reduce facial wrinkles, forehead lines, crow’s feet, and under-eye creases for a refreshed natural look',
   ],
   [
-    nw('(fjern(e)?|demp(e)?|reduser(e)?|glatt(e)?\\s+ut)\\s+(en\\s+)?(større\\s+del\\s+av\\s+|mange\\s+av\\s+|alle\\s+)?rynke(r|ne)?'),
+    nw(
+      '(fjern(e)?|demp(e)?|reduser(e)?|glatt(e)?\\s+ut)\\s+(en\\s+)?(større\\s+del\\s+av\\s+|mange\\s+av\\s+|alle\\s+)?rynke(r|ne)?'
+    ),
     'significantly smooth and reduce facial wrinkles, forehead lines, crow’s feet, and under-eye creases for a refreshed natural look',
   ],
   [nw('rynke(r|ne)?'), 'facial wrinkles, forehead lines, and crow’s feet'],
@@ -408,9 +417,8 @@ export function detectPromptLanguage(input: string): 'no' | 'en' | 'mixed' {
   const hasNoChars = /[æøåÆØÅ]/.test(input);
   const hasNoWords = NORWEGIAN_INDICATOR_WORDS.test(input);
   NORWEGIAN_INDICATOR_WORDS.lastIndex = 0;
-  const hasEnWords = /\b(the|with|cinematic|portrait|lighting|mountain|sunset|standing|wearing)\b/i.test(
-    input
-  );
+  const hasEnWords =
+    /\b(the|with|cinematic|portrait|lighting|mountain|sunset|standing|wearing)\b/i.test(input);
 
   if ((hasNoChars || hasNoWords) && hasEnWords) return 'mixed';
   if (hasNoChars || hasNoWords) return 'no';

@@ -52,7 +52,6 @@ export async function analyzeImageWithDirector(
   const lumValues: number[] = [];
   let sumR = 0;
   let sumB = 0;
-  let darkClip = 0;
   let brightClip = 0;
   const totalPx = sampleSize * sampleSize;
 
@@ -64,7 +63,6 @@ export async function analyzeImageWithDirector(
     lumValues.push(lum);
     sumR += r;
     sumB += b;
-    if (lum < 16) darkClip++;
     if (lum > 242) brightClip++;
   }
 
@@ -77,17 +75,14 @@ export async function analyzeImageWithDirector(
       const idxRight = (y * sampleSize + (x + 1)) * 4;
       const idxDown = ((y + 1) * sampleSize + x) * 4;
       const diff =
-        Math.abs(data[idx] - data[idxRight]) +
-        Math.abs(data[idx + 1] - data[idxDown + 1]);
+        Math.abs(data[idx] - data[idxRight]) + Math.abs(data[idx + 1] - data[idxDown + 1]);
       edgeSum += diff;
       edgeCount++;
     }
   }
 
   lumValues.sort((a, b) => a - b);
-  const avgLumPct = Math.round(
-    (lumValues.reduce((a, b) => a + b, 0) / totalPx / 255) * 100
-  );
+  const avgLumPct = Math.round((lumValues.reduce((a, b) => a + b, 0) / totalPx / 255) * 100);
   const p5 = lumValues[Math.floor(totalPx * 0.05)];
   const p95 = lumValues[Math.floor(totalPx * 0.95)];
   const dynamicSpread = p95 - p5;
@@ -233,9 +228,7 @@ export async function analyzeImageWithDirector(
     // Bruk vår presise optiske piksel-rapport
   }
 
-  const overallScore = Number(
-    ((exposureScore + colorScore + sharpnessScore) / 3).toFixed(1)
-  );
+  const overallScore = Number(((exposureScore + colorScore + sharpnessScore) / 3).toFixed(1));
 
   return {
     overallScore,

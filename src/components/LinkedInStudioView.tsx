@@ -19,9 +19,7 @@ interface LinkedInStudioViewProps {
   selectedItem: StudioImageItem;
   apiKeys: ProviderApiKeys;
   onSaveApiKeys: (next: ProviderApiKeys) => void;
-  onGeneratePortrait: (
-    req: StudioGenerationRequest
-  ) => Promise<StudioImageItem | null>;
+  onGeneratePortrait: (req: StudioGenerationRequest) => Promise<StudioImageItem | null>;
   isGenerating: boolean;
   progressMessage?: string;
   generationError?: string | null;
@@ -87,7 +85,11 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
 
           {!needsUpload && (layoutMode === 'both' || layoutMode === 'linkedin_card') && (
             <>
-              <ProfileCardPreview s={s} isGenerating={isGenerating} progressMessage={progressMessage} />
+              <ProfileCardPreview
+                s={s}
+                isGenerating={isGenerating}
+                progressMessage={progressMessage}
+              />
               <CropControls s={s} />
               <BannerPanel
                 effectiveBannerImage={s.effectiveBannerImage}

@@ -1,7 +1,10 @@
 import { DarkroomAdjustments, LUT_PRESETS } from '../../types/studio';
 
 /** CSS-filter som gir sanntids forhåndsvisning av fargegraderingen. */
-export function buildLiveCssFilter(adj: DarkroomAdjustments, activeLut: (typeof LUT_PRESETS)[number]): string {
+export function buildLiveCssFilter(
+  adj: DarkroomAdjustments,
+  activeLut: (typeof LUT_PRESETS)[number]
+): string {
   const brightness = 1 + adj.exposure / 100;
   const contrast = 1 + adj.contrast / 100 + adj.sharpness / 350;
   const saturate = Math.max(0, 1 + adj.saturation / 100);

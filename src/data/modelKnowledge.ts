@@ -129,9 +129,7 @@ export const AI_GENERATORS_2026: AiGeneratorKnowledgeItem[] = [
       'Kombinasjon av fotorealisme og skarp typografi med riktig bokstavering',
       'Redaksjonell grafikk til sosiale medier og annonser',
     ],
-    weaknesses: [
-      'Portretthud kan av og til se litt mer polert/reklameaktig ut enn i FLUX Pro',
-    ],
+    weaknesses: ['Portretthud kan av og til se litt mer polert/reklameaktig ut enn i FLUX Pro'],
     portraitScore: 4,
     editingScore: 4,
     textLogoScore: 5,
@@ -157,9 +155,7 @@ export const AI_GENERATORS_2026: AiGeneratorKnowledgeItem[] = [
       'Konsistente ikonsett og skandinavisk merkevareidentitet',
       'Rene fargeflater uten fotostøy',
     ],
-    weaknesses: [
-      'Ikke laget for ansiktsredigering av ekte fotografier (bruk FLUX Kontext der)',
-    ],
+    weaknesses: ['Ikke laget for ansiktsredigering av ekte fotografier (bruk FLUX Kontext der)'],
     portraitScore: 4,
     editingScore: 3,
     textLogoScore: 5,
@@ -211,9 +207,7 @@ export const AI_GENERATORS_2026: AiGeneratorKnowledgeItem[] = [
       'Rene produktbilder, interiør, mat og lyse kommersielle miljøbilder',
       'Naturlig fargegjengivelse uten overmettede kontraster',
     ],
-    weaknesses: [
-      'Streng sikkerhetsfiltrering rundt mennesker, barn og offentlige personer',
-    ],
+    weaknesses: ['Streng sikkerhetsfiltrering rundt mennesker, barn og offentlige personer'],
     portraitScore: 4,
     editingScore: 4,
     textLogoScore: 4,
@@ -239,7 +233,8 @@ export const VIDEO_GENERATORS_2026: VideoGeneratorInfo[] = [
   {
     name: 'Kling 2.6 / Kling Pro',
     maker: 'Kuaishou (tilgjengelig via fal.ai)',
-    specialty: 'Best på mennesker, ansiktsmimikk, lepper og naturlig kroppsbevegelse fra portrettbilder.',
+    specialty:
+      'Best på mennesker, ansiktsmimikk, lepper og naturlig kroppsbevegelse fra portrettbilder.',
     audioSupport: 'Ja – lydeffekter og tale',
     censorship: 'Moderat kommersiell',
     tipFromImageCreator:
@@ -248,7 +243,8 @@ export const VIDEO_GENERATORS_2026: VideoGeneratorInfo[] = [
   {
     name: 'Google Veo 3',
     maker: 'Google DeepMind',
-    specialty: 'Råest på kinematisk kameraføring, fysikk (vann, røyk, lys) og innebygd synkronisert lyd/dialog.',
+    specialty:
+      'Råest på kinematisk kameraføring, fysikk (vann, røyk, lys) og innebygd synkronisert lyd/dialog.',
     audioSupport: 'Ja – full kino-lyd & dialog',
     censorship: 'Streng',
     tipFromImageCreator:
@@ -257,7 +253,8 @@ export const VIDEO_GENERATORS_2026: VideoGeneratorInfo[] = [
   {
     name: 'Runway Gen-4',
     maker: 'RunwayML',
-    specialty: 'Best på regikontroll, kamerabaner (Motion Brush / Camera Control) og konsistente karakterer.',
+    specialty:
+      'Best på regikontroll, kamerabaner (Motion Brush / Camera Control) og konsistente karakterer.',
     audioSupport: 'Via Runway Audio / Act-One',
     censorship: 'Moderat',
     tipFromImageCreator:
@@ -266,7 +263,8 @@ export const VIDEO_GENERATORS_2026: VideoGeneratorInfo[] = [
   {
     name: 'Wan 2.1 / HunyuanVideo',
     maker: 'Åpen kildekode (fal.ai / HuggingFace / Egen GPU)',
-    specialty: 'Beste åpne (open-weight) videomodeller – kan kjøres rimelig via API eller helt privat uten sensur.',
+    specialty:
+      'Beste åpne (open-weight) videomodeller – kan kjøres rimelig via API eller helt privat uten sensur.',
     audioSupport: 'Tilleggsmodul',
     censorship: 'Åpen (ingen innebygd sensur på egen server)',
     tipFromImageCreator:

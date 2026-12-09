@@ -2,9 +2,14 @@ import { expect, test as base, type Page } from '@playwright/test';
 import { mockBackend, type MockState } from './mocks';
 
 export const test = base.extend<{ mocks: MockState; errors: string[] }>({
-  mocks: async ({ page }, use) => {
-    await use(await mockBackend(page));
-  },
+  // auto: true – ellers installeres mockene bare når en test eksplisitt ber om `mocks`, og
+  // andre tester treffer den ekte serveren og dens leverandører (treg og ikke-deterministisk).
+  mocks: [
+    async ({ page }, use) => {
+      await use(await mockBackend(page));
+    },
+    { auto: true },
+  ],
   errors: async ({ page }, use) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
@@ -32,11 +37,17 @@ export async function openApp(page: Page) {
   ).toBeVisible();
 }
 
-const MORE_VIEWS = ['LinkedIn Studio', 'Mørkerom & Pensel', 'Video', 'Guide', 'Innstillinger & Nøkler'];
+const MORE_VIEWS = [
+  'LinkedIn Studio',
+  'Mørkerom & Pensel',
+  'Video',
+  'Guide',
+  'Innstillinger & Nøkler',
+];
 const MOBILE_SHORT: Record<string, string> = {
   Skaperstudio: 'Studio',
   Promptbibliotek: 'Prompts',
-  'Interiør': 'Interiør',
+  Interiør: 'Interiør',
   Galleri: 'Galleri',
 };
 
@@ -57,6 +68,8 @@ export async function goToView(page: Page, label: string) {
     await sheet.getByRole('button', { name: label, exact: true }).click();
     await expect(sheet).toBeHidden();
   } else {
-    await bottom.getByRole('button', { name: new RegExp(`^${MOBILE_SHORT[label] ?? label}`) }).click();
+    await bottom
+      .getByRole('button', { name: new RegExp(`^${MOBILE_SHORT[label] ?? label}`) })
+      .click();
   }
 }

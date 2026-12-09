@@ -23,7 +23,10 @@ const ENV = [
   'HF_TOKEN',
 ] as const;
 
-async function withEnv(env: Partial<Record<(typeof ENV)[number], string>>, fn: () => Promise<void>) {
+async function withEnv(
+  env: Partial<Record<(typeof ENV)[number], string>>,
+  fn: () => Promise<void>
+) {
   const saved: Record<string, string | undefined> = {};
   for (const k of ENV) {
     saved[k] = process.env[k];
@@ -142,7 +145,10 @@ test('brukt opp budsjett: betalt server-nøkkel avvises med norsk melding, uten 
         });
         assert.equal(out.ok, false);
         assert.equal(out.errorMessage, BUDGET_EXHAUSTED_MESSAGE);
-        assert.match(out.errorMessage || '', /Dagens budsjett for serverens betalte nøkler er brukt opp/);
+        assert.match(
+          out.errorMessage || '',
+          /Dagens budsjett for serverens betalte nøkler er brukt opp/
+        );
         assert.equal(out.allowBrowserFallback, false);
         assert.ok(!urls.some((u) => u.includes('fal.run')));
       } finally {

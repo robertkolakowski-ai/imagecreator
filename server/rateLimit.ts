@@ -189,10 +189,7 @@ export async function checkPostRequestAsync(ip: string, pin?: string | null): Pr
 }
 
 /** Asynkron variant av checkPinAttemptOnly (for GET /api/health). */
-export async function checkPinAttemptOnlyAsync(
-  ip: string,
-  pin?: string | null
-): Promise<Verdict> {
+export async function checkPinAttemptOnlyAsync(ip: string, pin?: string | null): Promise<Verdict> {
   if (!upstashConfigured()) return checkPinAttemptOnly(ip, pin);
   try {
     const pinState = await upstashPeekWindow(`imagecreator:rl:pin:${ip}`);

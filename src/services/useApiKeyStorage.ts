@@ -61,9 +61,7 @@ export interface ApiKeyStorage {
 
 /** Eier API-nøklene i appen: lagringsmodus, valgfri passfrase-kryptering og opplåsing. */
 export function useApiKeyStorage(defaults: ProviderApiKeys): ApiKeyStorage {
-  const storesRef = useRef<KeyStores | null>(null);
-  if (!storesRef.current) storesRef.current = browserStores();
-  const stores = storesRef.current;
+  const [stores] = useState<KeyStores>(browserStores);
 
   const [initial] = useState<InitialKeyState>(() => loadInitialKeyState(stores, defaults));
   const [apiKeys, setKeys] = useState<ProviderApiKeys>(initial.keys);

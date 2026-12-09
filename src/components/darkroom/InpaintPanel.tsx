@@ -12,7 +12,8 @@ interface Props {
 
 /** Pensel-redigering (Inpainting): penselstørrelse, viskelær, instruks og kjør. */
 export const InpaintPanel: React.FC<Props> = ({ mask, actions }) => {
-  const { brushSize, setBrushSize, eraserMode, setEraserMode, clearMaskCanvas, hasMaskStrokes } = mask;
+  const { brushSize, setBrushSize, eraserMode, setEraserMode, clearMaskCanvas, hasMaskStrokes } =
+    mask;
   const { inpaintPromptNo, setInpaintPromptNo, inpaintRunning, handleRunBrushInpaint } = actions;
   return (
     <div className="space-y-4">
@@ -24,13 +25,21 @@ export const InpaintPanel: React.FC<Props> = ({ mask, actions }) => {
         <p className="text-[11px] text-zinc-300 leading-relaxed">
           1. Mal med lilla pensel direkte over området i bildet du vil endre.
           <br />
-          2. Beskriv endringen på norsk under. Kun det malte området byttes ut – resten av bildet låses 100 %!
+          2. Beskriv endringen på norsk under. Kun det malte området byttes ut – resten av bildet
+          låses 100 %!
         </p>
       </div>
 
       {/* Penselstørrelse & Viskelær */}
       <div className="space-y-2.5">
-        <Slider label="Penselstørrelse" min={14} max={120} value={brushSize} onValueChange={setBrushSize} formatValue={(n) => `${n} px`} />
+        <Slider
+          label="Penselstørrelse"
+          min={14}
+          max={120}
+          value={brushSize}
+          onValueChange={setBrushSize}
+          formatValue={(n) => `${n} px`}
+        />
 
         <div className="grid grid-cols-2 gap-2 pt-1">
           <button
@@ -57,7 +66,10 @@ export const InpaintPanel: React.FC<Props> = ({ mask, actions }) => {
 
       {/* Hva skal endres */}
       <div className="space-y-2 pt-2 border-t border-white/[0.06]">
-        <label htmlFor="darkroom-inpaint-prompt" className="block text-xs font-semibold text-zinc-200">
+        <label
+          htmlFor="darkroom-inpaint-prompt"
+          className="block text-xs font-semibold text-zinc-200"
+        >
           Hva vil du endre i det malte feltet?
         </label>
         <textarea
@@ -70,9 +82,7 @@ export const InpaintPanel: React.FC<Props> = ({ mask, actions }) => {
         />
 
         <div className="space-y-1">
-          <span className="text-[11px] text-zinc-400 block">
-            Hurtigvalg:
-          </span>
+          <span className="text-[11px] text-zinc-400 block">Hurtigvalg:</span>
           <div className="flex flex-wrap gap-1.5">
             {INPAINT_SUGGESTIONS.map((s) => (
               <button

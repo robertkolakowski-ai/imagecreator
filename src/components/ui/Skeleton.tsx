@@ -6,7 +6,10 @@ export function Skeleton({ className, ...rest }: HTMLAttributes<HTMLDivElement>)
   return (
     <div
       aria-hidden="true"
-      className={cn('rounded-md bg-white/[0.07] animate-pulse motion-reduce:animate-none', className)}
+      className={cn(
+        'rounded-md bg-white/[0.07] animate-pulse motion-reduce:animate-none',
+        className
+      )}
       {...rest}
     />
   );
@@ -16,7 +19,11 @@ export function SkeletonImage({ className, ...rest }: HTMLAttributes<HTMLDivElem
   return <Skeleton className={cn('aspect-square w-full rounded-xl', className)} {...rest} />;
 }
 
-export function SkeletonCard({ className, lines = 2, ...rest }: HTMLAttributes<HTMLDivElement> & { lines?: number }) {
+export function SkeletonCard({
+  className,
+  lines = 2,
+  ...rest
+}: HTMLAttributes<HTMLDivElement> & { lines?: number }) {
   return (
     <div
       role="status"

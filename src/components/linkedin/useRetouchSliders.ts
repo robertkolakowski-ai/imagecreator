@@ -10,10 +10,7 @@ export function useRetouchSliders(rawUrl: string) {
   const [retouchedUrl, setRetouchedUrl] = useState<string | null>(null);
 
   const hasLiveSliderAdjustment =
-    skinRetouchPct > 2 ||
-    underEyePct > 2 ||
-    Math.abs(skinGlowWarmth) > 2 ||
-    eyeClarityPct > 2;
+    skinRetouchPct > 2 || underEyePct > 2 || Math.abs(skinGlowWarmth) > 2 || eyeClarityPct > 2;
 
   useEffect(() => {
     let cancelled = false;

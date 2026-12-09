@@ -44,12 +44,8 @@ export const LutGrid: React.FC<Props> = ({ adj, setAdj, autoCalibrating, onAutoC
                     : 'bg-[#10131D] border-white/[0.06] text-zinc-400 hover:text-zinc-200'
                 }`}
               >
-                <div className="text-xs font-medium truncate">
-                  {lut.label}
-                </div>
-                <div className="text-[11px] text-zinc-400 truncate">
-                  {lut.subtitle}
-                </div>
+                <div className="text-xs font-medium truncate">{lut.label}</div>
+                <div className="text-[11px] text-zinc-400 truncate">{lut.subtitle}</div>
               </button>
             );
           })}

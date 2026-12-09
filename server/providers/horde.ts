@@ -1,5 +1,5 @@
 import type { ServerGenerateInput } from './shared';
-import { clampDim32, fetchImageAsDataUrl, fetchWithTimeout } from './shared';
+import { fetchImageAsDataUrl, fetchWithTimeout } from './shared';
 
 /**
  * GRATIS MOTOR 3: AI Horde (100 % nøkkelfritt åpent GPU-fellesskap med apikey 0000000000)
@@ -24,10 +24,7 @@ export async function pickBestOnlineHordeModel(): Promise<{
       const byName = new Map(models.map((m) => [m.name, m]));
 
       // 1. Foretrekk ekte FLUX.1-Schnell (kun 4 steg -> lynraskt og svært lav kudos-kost!)
-      for (const fluxCandidate of [
-        'Flux.1-Schnell fp8 (Compact)',
-        'Flux.1-Schnell',
-      ]) {
+      for (const fluxCandidate of ['Flux.1-Schnell fp8 (Compact)', 'Flux.1-Schnell']) {
         const hit = byName.get(fluxCandidate);
         if (hit && hit.count >= 1) {
           return { modelName: hit.name, isFlux: true };

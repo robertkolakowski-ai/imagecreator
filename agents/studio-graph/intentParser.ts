@@ -16,7 +16,10 @@ export function stripConversationalWrappers(text: string): string {
   return text
     .trim()
     .replace(CONVERSATIONAL_PREFIX_RE, '')
-    .replace(/\bkan\s+du\s+(fjerne|dempe|glatte|redusere|legge\s+til|bytte|endre|gjøre|lage|ta\s+bort|fikse|lysne)\b/giu, '$1')
+    .replace(
+      /\bkan\s+du\s+(fjerne|dempe|glatte|redusere|legge\s+til|bytte|endre|gjøre|lage|ta\s+bort|fikse|lysne)\b/giu,
+      '$1'
+    )
     .replace(/\?+$/g, '')
     .trim();
 }
@@ -65,14 +68,12 @@ export function parseSemanticStudioIntent(
     retouch.underEyeBrightenPct = Math.max(retouch.underEyeBrightenPct, 45);
     retouch.skinGlowWarmth = retouch.skinGlowWarmth || 18;
     retouch.eyeClarityPct = Math.max(retouch.eyeClarityPct, 55);
-    if (
-      !/\b(?:bytt|endre|ta\s+på)\s+(?:klær|antrekk|dress|blazer|skjorte)/iu.test(
-        fullLower
-      )
-    ) {
+    if (!/\b(?:bytt|endre|ta\s+på)\s+(?:klær|antrekk|dress|blazer|skjorte)/iu.test(fullLower)) {
       retouch.keepOriginalClothes = true;
     }
-    actionsNo.push('Helhetlig LinkedIn-optimalisering (studiolys, rolig bakgrunn, frisk hud & skarpt blikk)');
+    actionsNo.push(
+      'Helhetlig LinkedIn-optimalisering (studiolys, rolig bakgrunn, frisk hud & skarpt blikk)'
+    );
     extraEnglishDirectives.push(
       'upgrade this photo into an optimal executive LinkedIn portrait with flattering soft three-point studio lighting, subtle warm skin tone balance, gently softened fatigue lines, crisp natural eye catchlights, and a clean softly vignette slate-blue/gray studio portrait backdrop while preserving the exact same person, hair, and existing attire'
     );
@@ -90,9 +91,8 @@ export function parseSemanticStudioIntent(
         fullLower
       );
     const isSubtle =
-      /\blitt\s+(?:mindre\s+rynke|glattere)|svakt|forsiktig|diskret|ørlite/iu.test(
-        fullLower
-      ) && !isStrong;
+      /\blitt\s+(?:mindre\s+rynke|glattere)|svakt|forsiktig|diskret|ørlite/iu.test(fullLower) &&
+      !isStrong;
 
     if (isStrong) {
       retouch.wrinkleSmoothPct = 86;
@@ -152,14 +152,18 @@ export function parseSemanticStudioIntent(
   ) {
     retouch.eyeClarityPct = 65;
     actionsNo.push('Klarere blikk & øyeglans');
-    extraEnglishDirectives.push('tack-sharp iris detail with natural studio catchlights in the eyes');
+    extraEnglishDirectives.push(
+      'tack-sharp iris detail with natural studio catchlights in the eyes'
+    );
   }
 
   // 5. SMIL & ANSIKTSUTTRYKK
   if (/stort\s+smil|bredt\s+smil|vis(?:e)?\s+tenner|smil\s+mye/iu.test(fullLower)) {
     actionsNo.push('Åpent, bredt smil');
     extraEnglishDirectives.push('a warm, confident open smile showing natural teeth');
-  } else if (/varmere\s+smil|vennlig(?:ere)?\s+smil|litt\s+mer\s+smil|smil(?:ende)?/iu.test(fullLower)) {
+  } else if (
+    /varmere\s+smil|vennlig(?:ere)?\s+smil|litt\s+mer\s+smil|smil(?:ende)?/iu.test(fullLower)
+  ) {
     actionsNo.push('Varmt, vennlig smil');
     extraEnglishDirectives.push('a warm, approachable natural smile');
   } else if (/seriøs|alvorlig|uten\s+smil|nøytralt\s+ansikt/iu.test(fullLower)) {
@@ -168,7 +172,9 @@ export function parseSemanticStudioIntent(
   }
 
   // 6. NEGASJONER & EKSKLUSJONER (flyttes ut av positiv prompt så AI ikke tegner det du ba om å slippe!)
-  if (/\b(?:uten|ikke(?:\s+ha)?|dropp|fjern|ta\s+(?:av|bort|vekk))\s+slips(?:et)?\b/iu.test(fullLower)) {
+  if (
+    /\b(?:uten|ikke(?:\s+ha)?|dropp|fjern|ta\s+(?:av|bort|vekk))\s+slips(?:et)?\b/iu.test(fullLower)
+  ) {
     actionsNo.push('Uten slips (åpen skjortekrage)');
     extraEnglishDirectives.push('open shirt collar with a bare neck');
     extractedNegativesEn.push('necktie, tie, bow tie');
@@ -199,13 +205,21 @@ export function parseSemanticStudioIntent(
     extractedNegativesEn.push('lens glare, green reflection on glasses, eyeglass reflections');
   }
 
-  if (/\b(?:uten|ikke(?:\s+ha)?|fjern|ta\s+bort|barber\s+bort)\s+(?:skjegg(?:et)?|bart(?:en)?)|glattbarbert/iu.test(fullLower)) {
+  if (
+    /\b(?:uten|ikke(?:\s+ha)?|fjern|ta\s+bort|barber\s+bort)\s+(?:skjegg(?:et)?|bart(?:en)?)|glattbarbert/iu.test(
+      fullLower
+    )
+  ) {
     actionsNo.push('Glattbarbert (uten skjegg)');
     extraEnglishDirectives.push('clean-shaven smooth jawline');
     extractedNegativesEn.push('beard, mustache, heavy stubble, facial hair');
   }
 
-  if (/\b(?:uten|ingen|ikke(?:\s+noe)?)\s+(?:tekst|skrift|bokstaver|logo|vannmerke)\b/iu.test(fullLower)) {
+  if (
+    /\b(?:uten|ingen|ikke(?:\s+noe)?)\s+(?:tekst|skrift|bokstaver|logo|vannmerke)\b/iu.test(
+      fullLower
+    )
+  ) {
     actionsNo.push('Helt uten tekst/logo');
     extractedNegativesEn.push('text, letters, words, typography, signage, logo, watermark');
   }
@@ -269,7 +283,10 @@ export function parseSemanticStudioIntent(
   // 10. Rens bort negasjonsfeller fra råteksten før engelsk oversettelse
   const cleanedForTranslation = stripConversationalWrappers(combinedNo)
     .replace(/\b(?:uten|ikke(?:\s+ha)?|dropp)\s+slips(?:et)?\b/giu, 'med åpen skjortekrage')
-    .replace(/\b(?:uten|ikke(?:\s+ha)?|dropp|fjern|ta\s+av)\s+briller|brillene\b/giu, 'med klart ansikt')
+    .replace(
+      /\b(?:uten|ikke(?:\s+ha)?|dropp|fjern|ta\s+av)\s+briller|brillene\b/giu,
+      'med klart ansikt'
+    )
     .replace(/\b(?:uten|ingen)\s+(?:tekst|skrift|logo)\b/giu, 'med ren flate');
 
   const baseTranslated =
@@ -283,10 +300,7 @@ export function parseSemanticStudioIntent(
         );
 
   // Sett brukerens prioriterte ønsker ALLER FØRST i den engelske instruksen!
-  const englishParts = [
-    ...extraEnglishDirectives,
-    baseTranslated,
-  ].filter(Boolean);
+  const englishParts = [...extraEnglishDirectives, baseTranslated].filter(Boolean);
 
   // Dedupliser identiske fragmenter
   const seen = new Set<string>();

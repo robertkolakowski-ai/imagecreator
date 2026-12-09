@@ -1,14 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ProviderId } from '@agents/types';
-import {
-  Check,
-  KeyRound,
-  Lock,
-  Settings,
-  ShieldCheck,
-  TrendingDown,
-  Zap,
-} from 'lucide-react';
+import { Check, KeyRound, Lock, Settings, ShieldCheck, TrendingDown, Zap } from 'lucide-react';
 import { keyStorageStatusLabel } from '../services/apiKeyStorage';
 import type { ApiKeyStorage } from '../services/useApiKeyStorage';
 import { ProviderApiKeys, ServerBudget } from '../types/studio';
@@ -34,9 +26,14 @@ function ServerBudgetMeter({ budget }: { budget: ServerBudget }) {
   const pct = unlimited ? 0 : Math.min(100, Math.round((budget.spentNok / budget.limitNok) * 100));
   const fmt = (n: number) => n.toFixed(2).replace('.', ',');
   return (
-    <div className="p-4 rounded-2xl bg-[#090B11] border border-white/[0.08] space-y-2" data-testid="server-budget">
+    <div
+      className="p-4 rounded-2xl bg-[#090B11] border border-white/[0.08] space-y-2"
+      data-testid="server-budget"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-white">Serverens dagsbudsjett (betalte nøkler)</span>
+        <span className="text-xs font-semibold text-white">
+          Serverens dagsbudsjett (betalte nøkler)
+        </span>
         <span className="text-[11px] font-mono text-zinc-300">
           {unlimited
             ? `${fmt(budget.spentNok)} kr brukt i dag (ingen grense)`
@@ -58,7 +55,10 @@ function ServerBudgetMeter({ budget }: { budget: ServerBudget }) {
           />
         </div>
       )}
-      <p className="text-[11px] text-zinc-400">Nullstilles ved midnatt UTC. Når budsjettet er brukt opp, bruker appen gratis motorer eller dine egne nøkler.</p>
+      <p className="text-[11px] text-zinc-400">
+        Nullstilles ved midnatt UTC. Når budsjettet er brukt opp, bruker appen gratis motorer eller
+        dine egne nøkler.
+      </p>
     </div>
   );
 }
@@ -90,10 +90,7 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
   const paygMonthlyNok = Number((draftCount * 0.04 + hdCount * 0.38).toFixed(2));
   const midjourneyNok = 330;
   const chatgptPlusNok = 260;
-  const yearlySavingsVsMj = Math.max(
-    0,
-    Math.round((midjourneyNok - paygMonthlyNok) * 12)
-  );
+  const yearlySavingsVsMj = Math.max(0, Math.round((midjourneyNok - paygMonthlyNok) * 12));
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -115,7 +112,8 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
               Innstillinger, API-nøkler & Økonomi
             </h1>
             <p className="text-xs text-zinc-400">
-              Legg inn tjeneste-nøkler, lås appen med PIN, og følg ditt NOK-forbruk — atskilt fra selve bildeskapingen.
+              Legg inn tjeneste-nøkler, lås appen med PIN, og følg ditt NOK-forbruk — atskilt fra
+              selve bildeskapingen.
             </p>
           </div>
         </div>
@@ -182,7 +180,8 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
                 Priskalkulator: Hvor mye sparer «Utkast → Studio HD»-arbeidsflyten?
               </h2>
               <p className="text-xs text-zinc-400">
-                Ingen fast månedsavgift – juster antall bilder under for å se reell månedskostnad i NOK
+                Ingen fast månedsavgift – juster antall bilder under for å se reell månedskostnad i
+                NOK
               </p>
             </div>
           </div>
@@ -259,18 +258,11 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
                 highlight: false,
               },
             ].map((row) => {
-              const widthPct = Math.min(
-                100,
-                Math.max(4, (row.cost / midjourneyNok) * 100)
-              );
+              const widthPct = Math.min(100, Math.max(4, (row.cost / midjourneyNok) * 100));
               return (
                 <div key={row.name} className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
-                    <span
-                      className={
-                        row.highlight ? 'text-white font-semibold' : 'text-zinc-400'
-                      }
-                    >
+                    <span className={row.highlight ? 'text-white font-semibold' : 'text-zinc-400'}>
                       {row.name}
                     </span>
                     <span
@@ -313,7 +305,8 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
                 AI Bilde-motorer & API-nøkler (Valgfritt)
               </h2>
               <p className="text-xs text-zinc-400">
-                Appen fungerer gratis rett ut av boksen! Legg inn en nøkkel fra f.eks. fal.ai når du ønsker ekte FLUX 1.1 Pro Studio HD.
+                Appen fungerer gratis rett ut av boksen! Legg inn en nøkkel fra f.eks. fal.ai når du
+                ønsker ekte FLUX 1.1 Pro Studio HD.
               </p>
             </div>
           </div>
@@ -341,9 +334,7 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
               <button
                 type="button"
                 key={id}
-                onClick={() =>
-                  setDraftKeys((p) => ({ ...p, activeProvider: id }))
-                }
+                onClick={() => setDraftKeys((p) => ({ ...p, activeProvider: id }))}
                 className={`[@media(pointer:coarse)]:min-h-[44px] py-2 px-3 rounded-xl text-xs font-medium border transition ${
                   draftKeys.activeProvider === id
                     ? 'bg-indigo-500/25 border-indigo-400 text-white'
@@ -364,13 +355,12 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
                 (Gir ekstra gratis ZeroGPU & FLUX.1 [schnell] kvote uten bankkort)
               </span>
             </label>
-            <input id="eco-f2"
+            <input
+              id="eco-f2"
               type="password"
               placeholder="hf_..."
               value={draftKeys.hfToken || ''}
-              onChange={(e) =>
-                setDraftKeys((p) => ({ ...p, hfToken: e.target.value }))
-              }
+              onChange={(e) => setDraftKeys((p) => ({ ...p, hfToken: e.target.value }))}
               className="w-full bg-[#090B11] border border-white/[0.08] rounded-xl px-3.5 py-2 text-xs font-mono text-zinc-100"
             />
           </div>
@@ -382,13 +372,12 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
                 (Anbefalt for FLUX Schnell 4 øre + FLUX 1.1 Pro 38 øre)
               </span>
             </label>
-            <input id="eco-f3"
+            <input
+              id="eco-f3"
               type="password"
               placeholder="key_id:key_secret..."
               value={draftKeys.falKey}
-              onChange={(e) =>
-                setDraftKeys((p) => ({ ...p, falKey: e.target.value }))
-              }
+              onChange={(e) => setDraftKeys((p) => ({ ...p, falKey: e.target.value }))}
               className="w-full bg-[#090B11] border border-white/[0.08] rounded-xl px-3.5 py-2 text-xs font-mono text-zinc-100"
             />
           </div>
@@ -397,13 +386,12 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
             <label htmlFor="eco-f4" className="block text-xs text-zinc-300 mb-1">
               Together AI API-nøkkel (FLUX.1 / Schnell)
             </label>
-            <input id="eco-f4"
+            <input
+              id="eco-f4"
               type="password"
               placeholder="tgp_v1_..."
               value={draftKeys.togetherKey}
-              onChange={(e) =>
-                setDraftKeys((p) => ({ ...p, togetherKey: e.target.value }))
-              }
+              onChange={(e) => setDraftKeys((p) => ({ ...p, togetherKey: e.target.value }))}
               className="w-full bg-[#090B11] border border-white/[0.08] rounded-xl px-3.5 py-2 text-xs font-mono text-zinc-100"
             />
           </div>
@@ -412,13 +400,12 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
             <label htmlFor="eco-f5" className="block text-xs text-zinc-300 mb-1">
               OpenAI API-nøkkel (DALL·E 3 / GPT Image)
             </label>
-            <input id="eco-f5"
+            <input
+              id="eco-f5"
               type="password"
               placeholder="sk-..."
               value={draftKeys.openaiKey}
-              onChange={(e) =>
-                setDraftKeys((p) => ({ ...p, openaiKey: e.target.value }))
-              }
+              onChange={(e) => setDraftKeys((p) => ({ ...p, openaiKey: e.target.value }))}
               className="w-full bg-[#090B11] border border-white/[0.08] rounded-xl px-3.5 py-2 text-xs font-mono text-zinc-100"
             />
           </div>
@@ -427,13 +414,12 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
             <label htmlFor="eco-f6" className="block text-xs text-zinc-300 mb-1">
               Google Gemini API-nøkkel (Imagen 3 + Vision Foto-Regissør)
             </label>
-            <input id="eco-f6"
+            <input
+              id="eco-f6"
               type="password"
               placeholder="AIzaSy..."
               value={draftKeys.geminiKey}
-              onChange={(e) =>
-                setDraftKeys((p) => ({ ...p, geminiKey: e.target.value }))
-              }
+              onChange={(e) => setDraftKeys((p) => ({ ...p, geminiKey: e.target.value }))}
               className="w-full bg-[#090B11] border border-white/[0.08] rounded-xl px-3.5 py-2 text-xs font-mono text-zinc-100"
             />
           </div>
@@ -444,7 +430,10 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
         {/* Sikkerhets-PIN for Vercel-servernøkler */}
         <div className="p-4 rounded-2xl bg-[#090B11] border border-indigo-400/25 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <label htmlFor="eco-f7" className="text-xs font-semibold text-white flex items-center gap-1.5">
+            <label
+              htmlFor="eco-f7"
+              className="text-xs font-semibold text-white flex items-center gap-1.5"
+            >
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
               <span>Tilgangskode / PIN for Server-nøkler (STUDIO_ACCESS_CODE)</span>
             </label>
@@ -461,21 +450,21 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
                   : 'Server krever PIN for betalte nøkler'}
               </span>
             ) : (
-              <span className="text-[11px] font-mono text-zinc-400">
-                Valgfritt på Vercel
-              </span>
+              <span className="text-[11px] font-mono text-zinc-400">Valgfritt på Vercel</span>
             )}
           </div>
           <p className="text-[11px] text-zinc-400 leading-relaxed">
-            Hvis du legger inn <code className="text-indigo-300">FAL_KEY</code> + <code className="text-indigo-300">STUDIO_ACCESS_CODE</code> inne på Vercel Dashboard, er dine betalte kreditter 100 % låst bak denne PIN-koden – mens gratismodus fortsatt fungerer åpent. Skriv inn samme kode her i nettleseren din:
+            Hvis du legger inn <code className="text-indigo-300">FAL_KEY</code> +{' '}
+            <code className="text-indigo-300">STUDIO_ACCESS_CODE</code> inne på Vercel Dashboard, er
+            dine betalte kreditter 100 % låst bak denne PIN-koden – mens gratismodus fortsatt
+            fungerer åpent. Skriv inn samme kode her i nettleseren din:
           </p>
-          <input id="eco-f7"
+          <input
+            id="eco-f7"
             type="password"
             placeholder="Skriv din STUDIO_ACCESS_CODE her hvis satt på Vercel..."
             value={draftKeys.accessPin || ''}
-            onChange={(e) =>
-              setDraftKeys((p) => ({ ...p, accessPin: e.target.value }))
-            }
+            onChange={(e) => setDraftKeys((p) => ({ ...p, accessPin: e.target.value }))}
             className="w-full max-w-md bg-[#111420] border border-white/10 rounded-xl px-3.5 py-2 text-xs font-mono text-zinc-100"
           />
         </div>

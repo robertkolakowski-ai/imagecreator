@@ -1,7 +1,10 @@
 import { forwardRef, useId, type InputHTMLAttributes, type ReactNode } from 'react';
 import { cn, focusRing } from './cn';
 
-export interface SliderProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'onChange'> {
+export interface SliderProps extends Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  'type' | 'value' | 'onChange'
+> {
   label: ReactNode;
   value: number;
   onValueChange: (value: number) => void;
@@ -27,8 +30,20 @@ const track = [
 ].join(' ');
 
 export const Slider = forwardRef<HTMLInputElement, SliderProps>(function Slider(
-  { label, value, onValueChange, min = 0, max = 100, step = 1, formatValue, valueText, id, className, ...rest },
-  ref,
+  {
+    label,
+    value,
+    onValueChange,
+    min = 0,
+    max = 100,
+    step = 1,
+    formatValue,
+    valueText,
+    id,
+    className,
+    ...rest
+  },
+  ref
 ) {
   const autoId = useId();
   const inputId = id ?? autoId;
@@ -36,8 +51,12 @@ export const Slider = forwardRef<HTMLInputElement, SliderProps>(function Slider(
   return (
     <div className={cn('w-full', className)}>
       <div className="flex items-baseline justify-between gap-2 mb-1.5">
-        <label htmlFor={inputId} className="text-xs font-medium text-zinc-300">{label}</label>
-        <output htmlFor={inputId} className="text-[11px] font-mono tabular-nums text-zinc-300">{readout}</output>
+        <label htmlFor={inputId} className="text-xs font-medium text-zinc-300">
+          {label}
+        </label>
+        <output htmlFor={inputId} className="text-[11px] font-mono tabular-nums text-zinc-300">
+          {readout}
+        </output>
       </div>
       <input
         ref={ref}

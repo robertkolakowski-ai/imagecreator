@@ -32,7 +32,7 @@ function isNetworkSandboxBlockedError(msg: string): boolean {
 
 async function isServerOutboundSandboxed(): Promise<boolean> {
   try {
-    const res = await fetchWithTimeout(
+    await fetchWithTimeout(
       'https://huggingface.co/api/spaces/black-forest-labs/FLUX.1-schnell',
       { method: 'HEAD' },
       2500
@@ -69,18 +69,9 @@ export async function executeServerImageSynthesis(
     // HF-token er gratis-kvote (ikke betalt per generering), men serverens env-token
     // låses bak PIN når STUDIO_ACCESS_CODE er aktivert.
     hfToken: rawKeys.hfToken?.trim() || resolveServerKey('hf', input.accessPin) || '',
-    togetherKey:
-      rawKeys.togetherKey?.trim() ||
-      resolveServerKey('together', input.accessPin) ||
-      '',
-    openaiKey:
-      rawKeys.openaiKey?.trim() ||
-      resolveServerKey('openai', input.accessPin) ||
-      '',
-    geminiKey:
-      rawKeys.geminiKey?.trim() ||
-      resolveServerKey('gemini', input.accessPin) ||
-      '',
+    togetherKey: rawKeys.togetherKey?.trim() || resolveServerKey('together', input.accessPin) || '',
+    openaiKey: rawKeys.openaiKey?.trim() || resolveServerKey('openai', input.accessPin) || '',
+    geminiKey: rawKeys.geminiKey?.trim() || resolveServerKey('gemini', input.accessPin) || '',
   };
 
   // Hvilke betalte nøkler kommer fra serverens miljø (ikke fra brukeren)? Kun disse belastes dagsbudsjettet.
@@ -114,9 +105,7 @@ export async function executeServerImageSynthesis(
     input.activeProvider === 'openai' ||
     input.activeProvider === 'gemini';
   const wantsPaid = input.qualityTier !== 'free' || explicitPaidProvider;
-  const hasPaidKey = Boolean(
-    keys.falKey || keys.togetherKey || keys.openaiKey || keys.geminiKey
-  );
+  const hasPaidKey = Boolean(keys.falKey || keys.togetherKey || keys.openaiKey || keys.geminiKey);
 
   if (await isServerOutboundSandboxed()) {
     return {
@@ -161,10 +150,8 @@ export async function executeServerImageSynthesis(
           ? `${err.message}${
               (err as { cause?: { code?: string; message?: string } }).cause
                 ? ` (${
-                    (err as { cause?: { code?: string; message?: string } }).cause
-                      ?.code ||
-                    (err as { cause?: { code?: string; message?: string } }).cause
-                      ?.message
+                    (err as { cause?: { code?: string; message?: string } }).cause?.code ||
+                    (err as { cause?: { code?: string; message?: string } }).cause?.message
                   })`
                 : ''
             }`
@@ -211,12 +198,7 @@ export async function executeServerImageSynthesis(
     const hitQwenFast = await runStep(
       'Qwen-Image-Edit Lightning · Ansikts- & Bilderedigering (Gratis)',
       false,
-      () =>
-        generateViaGradioQwenFastEdit(
-          input,
-          keys.hfToken,
-          isVercel ? 16000 : 28000
-        )
+      () => generateViaGradioQwenFastEdit(input, keys.hfToken, isVercel ? 16000 : 28000)
     );
     if (hitQwenFast) return hitQwenFast;
 
@@ -224,12 +206,7 @@ export async function executeServerImageSynthesis(
       const hitKontextFree = await runStep(
         'FLUX.1 Kontext [Dev] · Bilderedigering (Gratis)',
         false,
-        () =>
-          generateViaGradioKontextEdit(
-            input,
-            keys.hfToken,
-            isVercel ? 20000 : 40000
-          )
+        () => generateViaGradioKontextEdit(input, keys.hfToken, isVercel ? 20000 : 40000)
       );
       if (hitKontextFree) return hitKontextFree;
     }
@@ -304,25 +281,19 @@ export async function executeServerImageSynthesis(
   const remainingMs = () => overallDeadline - Date.now();
 
   // 2A: Offisiell Black Forest Labs FLUX.1-schnell (ZeroGPU)
-  const hitZeroGpu1 = await runStep(
-    'FLUX.1 [schnell] · HuggingFace ZeroGPU (Gratis)',
-    false,
-    () =>
-      generateViaGradioFluxSpace(
-        'black-forest-labs/FLUX.1-schnell',
-        input,
-        keys.hfToken,
-        isVercel ? 18000 : 35000
-      )
+  const hitZeroGpu1 = await runStep('FLUX.1 [schnell] · HuggingFace ZeroGPU (Gratis)', false, () =>
+    generateViaGradioFluxSpace(
+      'black-forest-labs/FLUX.1-schnell',
+      input,
+      keys.hfToken,
+      isVercel ? 18000 : 35000
+    )
   );
   if (hitZeroGpu1) return hitZeroGpu1;
 
   // Hvis første nettverkskall feilet pga. isolert container-nettverk (f.eks. Arena E2B sandbox),
   // gi beskjed umiddelbart slik at nettleseren tar over direkte uten å vente!
-  if (
-    attempts.length > 0 &&
-    attempts.every((a) => isNetworkSandboxBlockedError(a.error || ''))
-  ) {
+  if (attempts.length > 0 && attempts.every((a) => isNetworkSandboxBlockedError(a.error || ''))) {
     return {
       ok: false,
       sandboxRestricted: true,
@@ -334,26 +305,16 @@ export async function executeServerImageSynthesis(
 
   // På egen server (uten Vercels 60s grense) prøver vi også sekundær ZeroGPU
   if (!isVercel && remainingMs() > 22000) {
-    const hitZeroGpu2 = await runStep(
-      'FLUX.1 Merged · HuggingFace ZeroGPU (Gratis)',
-      false,
-      () =>
-        generateViaGradioFluxSpace(
-          'multimodalart/FLUX.1-merged',
-          input,
-          keys.hfToken,
-          32000
-        )
+    const hitZeroGpu2 = await runStep('FLUX.1 Merged · HuggingFace ZeroGPU (Gratis)', false, () =>
+      generateViaGradioFluxSpace('multimodalart/FLUX.1-merged', input, keys.hfToken, 32000)
     );
     if (hitZeroGpu2) return hitZeroGpu2;
   }
 
   // 2C: Pollinations Flux (kun hvis vi har minst 12s igjen)
   if (!isVercel && remainingMs() > 20000) {
-    const hitPollinations = await runStep(
-      'Pollinations · FLUX (Gratis)',
-      false,
-      () => generateViaPollinationsServer(input)
+    const hitPollinations = await runStep('Pollinations · FLUX (Gratis)', false, () =>
+      generateViaPollinationsServer(input)
     );
     if (hitPollinations) return hitPollinations;
   }
@@ -367,9 +328,7 @@ export async function executeServerImageSynthesis(
     if (hitHorde) return hitHorde;
   }
 
-  const allBlocked = attempts.every((a) =>
-    isNetworkSandboxBlockedError(a.error || '')
-  );
+  const allBlocked = attempts.every((a) => isNetworkSandboxBlockedError(a.error || ''));
 
   // Nettleser-fallback er trygt i gratis-modus. For betalte nivåer tillater vi kun fallback
   // hvis det ikke finnes betalte nøkler (for å unngå skjult gratis-resultat der bruker forventet betalt motor).

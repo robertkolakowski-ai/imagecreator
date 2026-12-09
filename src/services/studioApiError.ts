@@ -82,7 +82,10 @@ export function codeFromStatus(status: number, errorMessage?: string): StudioApi
 }
 
 /** Leser Retry-After (sekunder, eller HTTP-dato) til et heltall sekunder. */
-export function parseRetryAfter(value: string | null | undefined, now = Date.now()): number | undefined {
+export function parseRetryAfter(
+  value: string | null | undefined,
+  now = Date.now()
+): number | undefined {
   if (!value) return undefined;
   const trimmed = value.trim();
   if (/^\d+(\.\d+)?$/.test(trimmed)) return Math.max(1, Math.ceil(Number(trimmed)));
@@ -93,7 +96,8 @@ export function parseRetryAfter(value: string | null | undefined, now = Date.now
 
 function extractMessage(body: unknown): string | undefined {
   if (body && typeof body === 'object') {
-    const m = (body as { errorMessage?: unknown; error?: unknown }).errorMessage ??
+    const m =
+      (body as { errorMessage?: unknown; error?: unknown }).errorMessage ??
       (body as { error?: unknown }).error;
     if (typeof m === 'string' && m.trim()) return m.trim();
   }

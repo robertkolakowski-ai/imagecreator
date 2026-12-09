@@ -93,11 +93,36 @@ export const APP_BUILDER_BLUEPRINT: AgentGraphBlueprint = {
     },
   ],
   edges: [
-    { id: 'b1', from: 'product_strategist', to: 'design_system_director', label: 'Krav & posisjonering' },
-    { id: 'b2', from: 'product_strategist', to: 'ai_pipeline_engineer', label: 'NOK/øre modellstrategi' },
-    { id: 'b3', from: 'design_system_director', to: 'ux_interaction_architect', label: 'Obsidian tokens & typografi' },
-    { id: 'b4', from: 'ux_interaction_architect', to: 'fullstack_builder', label: '5-visnings UX-spek' },
-    { id: 'b5', from: 'ai_pipeline_engineer', to: 'fullstack_builder', label: 'Studio Agent-motor' },
+    {
+      id: 'b1',
+      from: 'product_strategist',
+      to: 'design_system_director',
+      label: 'Krav & posisjonering',
+    },
+    {
+      id: 'b2',
+      from: 'product_strategist',
+      to: 'ai_pipeline_engineer',
+      label: 'NOK/øre modellstrategi',
+    },
+    {
+      id: 'b3',
+      from: 'design_system_director',
+      to: 'ux_interaction_architect',
+      label: 'Obsidian tokens & typografi',
+    },
+    {
+      id: 'b4',
+      from: 'ux_interaction_architect',
+      to: 'fullstack_builder',
+      label: '5-visnings UX-spek',
+    },
+    {
+      id: 'b5',
+      from: 'ai_pipeline_engineer',
+      to: 'fullstack_builder',
+      label: 'Studio Agent-motor',
+    },
     { id: 'b6', from: 'fullstack_builder', to: 'design_qa_critic', label: 'Kandidat-bygg' },
     {
       id: 'b7',
@@ -121,58 +146,71 @@ export function createStaticVerificationReport(): BuilderVerificationReport {
     {
       id: 'c1',
       dimension: 'Visuell Kvalitet',
-      check: 'Obsidian Dark Pro-Studio overflatehierarki (#07080C / #0F121B / #141824) med 1px presisjonsrammer',
+      check:
+        'Obsidian Dark Pro-Studio overflatehierarki (#07080C / #0F121B / #141824) med 1px presisjonsrammer',
       passed: true,
       evidence: 'Konfigurert i tailwind.config.js og src/index.css uten visuell støy.',
     },
     {
       id: 'c2',
       dimension: 'Visuell Kvalitet',
-      check: 'Optisk typografi med Inter for UI og tabulær JetBrains Mono for kameradata, px, ms og øre/kr',
+      check:
+        'Optisk typografi med Inter for UI og tabulær JetBrains Mono for kameradata, px, ms og øre/kr',
       passed: true,
-      evidence: 'Alle metrikker, brennvidder (85mm f/1.4), seeds og priser bruker font-mono tabular-nums.',
+      evidence:
+        'Alle metrikker, brennvidder (85mm f/1.4), seeds og priser bruker font-mono tabular-nums.',
     },
     {
       id: 'c3',
       dimension: 'UI & Interaksjon',
-      check: 'Komplett 5-visnings arkitektur: Skaperstudio, Interaktiv Agent Graph, Mørkerom, Galleri & Økonomi',
+      check:
+        'Komplett 5-visnings arkitektur: Skaperstudio, Interaktiv Agent Graph, Mørkerom, Galleri & Økonomi',
       passed: true,
-      evidence: 'Sømløs navigasjon med tastatursnarveier (⌘+Enter generering, Før/Etter-splitt, zoom).',
+      evidence:
+        'Sømløs navigasjon med tastatursnarveier (⌘+Enter generering, Før/Etter-splitt, zoom).',
     },
     {
       id: 'c4',
       dimension: 'UI & Interaksjon',
-      check: 'Ekte ikke-destruktivt Mørkerom med 8 kino-LUTs, eksponering, korn, skarphet, tekstlag og PNG/WebP eksport',
+      check:
+        'Ekte ikke-destruktivt Mørkerom med 8 kino-LUTs, eksponering, korn, skarphet, tekstlag og PNG/WebP eksport',
       passed: true,
       evidence: 'Sanntids HTML5 Canvas høyoppløselig etterbehandling + 2x/4K oppskalerer.',
     },
     {
       id: 'c5',
       dimension: 'AI Agent-Pipeline',
-      check: '6-noders Runtime Bilde-Agentgraf med Norsk → Studio Engelsk oversettelse og bevarte stedsnavn/tekst',
+      check:
+        '6-noders Runtime Bilde-Agentgraf med Norsk → Studio Engelsk oversettelse og bevarte stedsnavn/tekst',
       passed: true,
-      evidence: 'agents/studio-graph/executeStudioGraph.ts leverer full node-telemetri for hver generering.',
+      evidence:
+        'agents/studio-graph/executeStudioGraph.ts leverer full node-telemetri for hver generering.',
     },
     {
       id: 'c6',
       dimension: 'AI Agent-Pipeline',
-      check: 'Dekning for både toppklasse fotorealisme (kamera/linse/lys) OG 8 andre sjangre (Kunst, 3D, Anime, Logo m.m.)',
+      check:
+        'Dekning for både toppklasse fotorealisme (kamera/linse/lys) OG 8 andre sjangre (Kunst, 3D, Anime, Logo m.m.)',
       passed: true,
       evidence: '9 dedikerte sjangermotorer med egne positive og negative diffusjonsprofiler.',
     },
     {
       id: 'c7',
       dimension: 'Pris & Økonomi',
-      check: 'Pay-as-you-go økonomimodell: Gratis (0 kr), Hurtigutkast (4 øre), Studio HD (38 øre) og 4K (42 øre)',
+      check:
+        'Pay-as-you-go økonomimodell: Gratis (0 kr), Hurtigutkast (4 øre), Studio HD (38 øre) og 4K (42 øre)',
       passed: true,
-      evidence: 'Synlig pris før generering, øre-regnskap i sanntid og prissammenligningskalkulator mot abonnementer.',
+      evidence:
+        'Synlig pris før generering, øre-regnskap i sanntid og prissammenligningskalkulator mot abonnementer.',
     },
     {
       id: 'c8',
       dimension: 'Ytelse & Responsivitet',
-      check: 'Fungerer 100 % ut-av-boksen uten API-nøkkel + støtter fal.ai, Together AI, OpenAI og Google Gemini',
+      check:
+        'Fungerer 100 % ut-av-boksen uten API-nøkkel + støtter fal.ai, Together AI, OpenAI og Google Gemini',
       passed: true,
-      evidence: 'Hybrid bilde-motor med gratis sky-syntese, API-adaptere og lokal høykvalitets studio-fallback.',
+      evidence:
+        'Hybrid bilde-motor med gratis sky-syntese, API-adaptere og lokal høykvalitets studio-fallback.',
     },
   ];
 
@@ -218,7 +256,8 @@ export function buildVerificationReport(
       {
         agentId: 'ux_interaction_architect',
         name: 'UI- & Interaksjons-arkitekt',
-        deliverable: 'Flytende Studio Command Bar, Før/Etter-sammenligner, Mørkerom & Galleri-oppskrifter',
+        deliverable:
+          'Flytende Studio Command Bar, Før/Etter-sammenligner, Mørkerom & Galleri-oppskrifter',
         status: 'verified',
       },
       {
@@ -230,7 +269,8 @@ export function buildVerificationReport(
       {
         agentId: 'fullstack_builder',
         name: 'Fullstack Studio-utvikler',
-        deliverable: 'Komplett React + TypeScript + Express applikasjon med 8 lokale master-eksempler',
+        deliverable:
+          'Komplett React + TypeScript + Express applikasjon med 8 lokale master-eksempler',
         status: 'verified',
       },
       {

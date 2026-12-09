@@ -1,5 +1,6 @@
 import React from 'react';
-import { PinBadge as BasePinBadge, ringClass as baseRingClass } from './pinHelpers';
+import { PinBadge as BasePinBadge } from './pinHelpers';
+import { ringClass as baseRingClass } from './ringClass';
 
 interface Props {
   activePin: number;
@@ -8,9 +9,6 @@ interface Props {
 
 /** Illustrert skjermbilde: LinkedIn Studio. */
 export const LinkedInScreen: React.FC<Props> = ({ activePin, setPin }) => {
-  const PinBadge: React.FC<{ n: number; className?: string }> = ({ n, className }) => (
-    <BasePinBadge n={n} className={className} activePin={activePin} setPin={setPin} />
-  );
   const ringClass = (n: number) => baseRingClass(activePin, n);
 
   return (
@@ -18,12 +16,18 @@ export const LinkedInScreen: React.FC<Props> = ({ activePin, setPin }) => {
       <div className="col-span-12 sm:col-span-5 space-y-2">
         {/* ① Kildebilde */}
         <div
+          role="presentation"
           onClick={() => setPin(1)}
           className={`rounded-xl p-2.5 bg-[#0D101A] relative cursor-pointer transition-all ${ringClass(
             1
           )}`}
         >
-          <PinBadge n={1} className="absolute -top-2 -left-2" />
+          <BasePinBadge
+            n={1}
+            className="absolute -top-2 -left-2"
+            activePin={activePin}
+            setPin={setPin}
+          />
           <div className="flex items-center gap-2.5">
             <img
               src="/showcase/nordic-portrait.jpg"
@@ -31,9 +35,7 @@ export const LinkedInScreen: React.FC<Props> = ({ activePin, setPin }) => {
               className="w-11 h-11 rounded-lg object-cover border border-indigo-400/40"
             />
             <div>
-              <div className="font-semibold text-white">
-                Eget mobilfoto lastet opp
-              </div>
+              <div className="font-semibold text-white">Eget mobilfoto lastet opp</div>
               <div className="text-[11px] text-emerald-300">
                 ✓ Ansiktet ditt låses 100 % med FLUX Kontext
               </div>
@@ -43,21 +45,23 @@ export const LinkedInScreen: React.FC<Props> = ({ activePin, setPin }) => {
 
         {/* ② Bransjestil & Mikro-retusj */}
         <div
+          role="presentation"
           onClick={() => setPin(2)}
           className={`rounded-xl p-2.5 bg-[#0D101A] space-y-1.5 relative cursor-pointer transition-all ${ringClass(
             2
           )}`}
         >
-          <PinBadge n={2} className="absolute -top-2 -left-2" />
-          <div className="font-semibold text-zinc-200">
-            Bransjepakke & Finpuss
-          </div>
+          <BasePinBadge
+            n={2}
+            className="absolute -top-2 -left-2"
+            activePin={activePin}
+            setPin={setPin}
+          />
+          <div className="font-semibold text-zinc-200">Bransjepakke & Finpuss</div>
           <div className="p-1.5 rounded-lg bg-indigo-500/20 border border-indigo-400/50 text-white font-medium">
             ✓ Tech, AI & Produktleder (Marineblå blazer)
           </div>
-          <div className="p-1.5 rounded-lg bg-[#090B11] text-zinc-400">
-            Toppleder, Finans & Jus
-          </div>
+          <div className="p-1.5 rounded-lg bg-[#090B11] text-zinc-400">Toppleder, Finans & Jus</div>
           <div className="flex flex-wrap gap-1 pt-1">
             <span className="px-1.5 py-0.5 rounded bg-indigo-500/25 text-indigo-200">
               ✓ Fjern brillerefleks
@@ -74,12 +78,18 @@ export const LinkedInScreen: React.FC<Props> = ({ activePin, setPin }) => {
         <div className="rounded-xl overflow-hidden bg-[#0E111A] border border-white/10">
           {/* ④ Toppbanner */}
           <div
+            role="presentation"
             onClick={() => setPin(4)}
             className={`relative h-20 overflow-hidden cursor-pointer transition-all ${ringClass(
               4
             )}`}
           >
-            <PinBadge n={4} className="absolute top-2 right-2" />
+            <BasePinBadge
+              n={4}
+              className="absolute top-2 right-2"
+              activePin={activePin}
+              setPin={setPin}
+            />
             <img
               src="/showcase/nordic-architecture.jpg"
               alt="LinkedIn toppbanner 1584x396"
@@ -94,12 +104,18 @@ export const LinkedInScreen: React.FC<Props> = ({ activePin, setPin }) => {
           <div className="px-4 pb-3 relative">
             <div className="flex items-end justify-between -mt-10 mb-2">
               <div
+                role="presentation"
                 onClick={() => setPin(3)}
                 className={`relative w-20 h-20 rounded-full border-4 border-[#0E111A] overflow-hidden cursor-pointer transition-all ${ringClass(
                   3
                 )}`}
               >
-                <PinBadge n={3} className="absolute top-0.5 left-0.5 scale-75" />
+                <BasePinBadge
+                  n={3}
+                  className="absolute top-0.5 left-0.5 scale-75"
+                  activePin={activePin}
+                  setPin={setPin}
+                />
                 <img
                   src="/showcase/nordic-portrait.jpg"
                   alt="LinkedIn profilsirkel"
@@ -114,9 +130,7 @@ export const LinkedInScreen: React.FC<Props> = ({ activePin, setPin }) => {
                 Last ned 800×800 PNG
               </span>
             </div>
-            <div className="font-bold text-white text-xs">
-              Kari Nordmann
-            </div>
+            <div className="font-bold text-white text-xs">Kari Nordmann</div>
             <div className="text-[11px] text-zinc-400">
               Produktleder · AI & Digitalisering · Oslo
             </div>

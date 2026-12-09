@@ -146,8 +146,15 @@ export async function decryptWithPassphrase(
   if (!isVaultEnvelope(envelope)) {
     throw new VaultError('corrupt', 'De lagrede nøklene er skadet.');
   }
-  if (envelope.v !== VAULT_VERSION || envelope.kdf !== 'PBKDF2-SHA256' || envelope.cipher !== 'AES-256-GCM') {
-    throw new VaultError('unsupported', 'De lagrede nøklene bruker et format denne versjonen ikke støtter.');
+  if (
+    envelope.v !== VAULT_VERSION ||
+    envelope.kdf !== 'PBKDF2-SHA256' ||
+    envelope.cipher !== 'AES-256-GCM'
+  ) {
+    throw new VaultError(
+      'unsupported',
+      'De lagrede nøklene bruker et format denne versjonen ikke støtter.'
+    );
   }
   if (
     !Number.isInteger(envelope.iter) ||
@@ -178,6 +185,9 @@ export async function decryptWithPassphrase(
     );
     return dec.decode(plain);
   } catch {
-    throw new VaultError('wrong_passphrase', 'Feil passfrase (eller så er de lagrede nøklene endret).');
+    throw new VaultError(
+      'wrong_passphrase',
+      'Feil passfrase (eller så er de lagrede nøklene endret).'
+    );
   }
 }

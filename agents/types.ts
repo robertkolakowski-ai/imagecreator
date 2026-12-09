@@ -14,20 +14,10 @@ export type QualityTierId = 'free' | 'draft' | 'studio_hd' | 'master_4k';
 export type AspectRatioId = '1:1' | '16:9' | '9:16' | '4:5' | '3:2' | '21:9';
 
 export type LensPresetId =
-  | 'auto'
-  | '85mm-f1.4'
-  | '35mm-f2'
-  | '24mm-wide'
-  | '100mm-macro'
-  | '50mm-leica';
+  'auto' | '85mm-f1.4' | '35mm-f2' | '24mm-wide' | '100mm-macro' | '50mm-leica';
 
 export type LightingPresetId =
-  | 'auto'
-  | 'golden-hour'
-  | 'nordic-overcast'
-  | 'studio-softbox'
-  | 'cinema-noir'
-  | 'blue-hour';
+  'auto' | 'golden-hour' | 'nordic-overcast' | 'studio-softbox' | 'cinema-noir' | 'blue-hour';
 
 export type ProviderId = 'builtin_free' | 'fal' | 'together' | 'openai' | 'gemini';
 
@@ -45,7 +35,8 @@ export interface AgentNodeSpec {
   order: number;
   name: string;
   role: string;
-  category: 'analysis' | 'creative' | 'optics' | 'routing' | 'synthesis' | 'critic' | 'architecture' | 'ui';
+  category:
+    'analysis' | 'creative' | 'optics' | 'routing' | 'synthesis' | 'critic' | 'architecture' | 'ui';
   description: string;
   systemDirective: string;
   inputs: string[];
@@ -146,7 +137,12 @@ export interface StudioGraphExecutionResult {
 
 export interface BuilderCriticCheck {
   id: string;
-  dimension: 'Visuell Kvalitet' | 'UI & Interaksjon' | 'AI Agent-Pipeline' | 'Pris & Økonomi' | 'Ytelse & Responsivitet';
+  dimension:
+    | 'Visuell Kvalitet'
+    | 'UI & Interaksjon'
+    | 'AI Agent-Pipeline'
+    | 'Pris & Økonomi'
+    | 'Ytelse & Responsivitet';
   check: string;
   passed: boolean;
   score: number;

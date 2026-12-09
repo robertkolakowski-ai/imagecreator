@@ -30,7 +30,16 @@ interface Params {
 }
 
 /** Asynkrone verktøyhandlinger i Mørkerommet: pensel-inpaint, utklipp, auto-kalibrering og eksport. */
-export function useDarkroomActions({ item, apiKeys, adj, setAdj, exportFormat, mask, onSaveEditedCopy, onRecordCostNok }: Params) {
+export function useDarkroomActions({
+  item,
+  apiKeys,
+  adj,
+  setAdj,
+  exportFormat,
+  mask,
+  onSaveEditedCopy,
+  onRecordCostNok,
+}: Params) {
   const [isExporting, setIsExporting] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [autoCalibrating, setAutoCalibrating] = useState(false);
@@ -52,7 +61,7 @@ export function useDarkroomActions({ item, apiKeys, adj, setAdj, exportFormat, m
     setCutoutPreviewUrl(null);
     setToolError(null);
     mask.clearMaskCanvas();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tilbakestilles bare når bildet byttes (item.id); resten er stabile eller bevisst utelatt
   }, [item.id]);
 
   const flashNotice = (msg: string, ms: number) => {
@@ -79,7 +88,14 @@ export function useDarkroomActions({ item, apiKeys, adj, setAdj, exportFormat, m
       );
       if (res.costNok > 0) onRecordCostNok?.(res.costNok);
 
-      onSaveEditedCopy(item, res.compositedDataUrl, res.width, res.height, CLEAN_DARKROOM, 'Pensel-Redigert');
+      onSaveEditedCopy(
+        item,
+        res.compositedDataUrl,
+        res.width,
+        res.height,
+        CLEAN_DARKROOM,
+        'Pensel-Redigert'
+      );
       mask.clearMaskCanvas();
       setInpaintPromptNo('');
       flashNotice('Pensel-endring lagret som nytt bilde!', 3000);
@@ -149,7 +165,8 @@ export function useDarkroomActions({ item, apiKeys, adj, setAdj, exportFormat, m
     setIsExporting(true);
     try {
       const rendered = await renderDarkroomImageToDataUrl(item.imageUrl, adj, exportFormat);
-      const ext = exportFormat === 'image/png' ? 'png' : exportFormat === 'image/webp' ? 'webp' : 'jpg';
+      const ext =
+        exportFormat === 'image/png' ? 'png' : exportFormat === 'image/webp' ? 'webp' : 'jpg';
       const link = document.createElement('a');
       link.href = rendered.dataUrl;
       link.download = `imagecreator-studio-${item.seed}-${rendered.width}x${rendered.height}.${ext}`;
@@ -173,11 +190,26 @@ export function useDarkroomActions({ item, apiKeys, adj, setAdj, exportFormat, m
   };
 
   return {
-    isExporting, savedNotice, autoCalibrating, toolError,
-    inpaintPromptNo, setInpaintPromptNo, inpaintRunning, inpaintStatus,
-    cutoutRawPng, cutoutPreviewUrl, backdropId, cutoutRunning, cutoutProvider,
-    handleRunBrushInpaint, handleRunCutout, handleSelectBackdrop, handleSaveCutoutToStudio,
-    handleAutoCalibrateGrade, handleExportDownload, handleSaveCopyToStudio,
+    isExporting,
+    savedNotice,
+    autoCalibrating,
+    toolError,
+    inpaintPromptNo,
+    setInpaintPromptNo,
+    inpaintRunning,
+    inpaintStatus,
+    cutoutRawPng,
+    cutoutPreviewUrl,
+    backdropId,
+    cutoutRunning,
+    cutoutProvider,
+    handleRunBrushInpaint,
+    handleRunCutout,
+    handleSelectBackdrop,
+    handleSaveCutoutToStudio,
+    handleAutoCalibrateGrade,
+    handleExportDownload,
+    handleSaveCopyToStudio,
   };
 }
 

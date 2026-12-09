@@ -21,8 +21,18 @@ interface Props {
 
 /** Hovedramme: bilde med sanntids filter, pensellerret, vignett og tekst-overlegg. */
 export const DarkroomCanvas: React.FC<Props> = ({
-  item, toolTab, adj, activeLut, liveCssFilter, holdingOriginal, mask, cutoutPreviewUrl, backdropId,
-  inpaintRunning, inpaintStatus, cutoutRunning,
+  item,
+  toolTab,
+  adj,
+  activeLut,
+  liveCssFilter,
+  holdingOriginal,
+  mask,
+  cutoutPreviewUrl,
+  backdropId,
+  inpaintRunning,
+  inpaintStatus,
+  cutoutRunning,
 }) => {
   const { imgRef, maskCanvasRef, syncMaskCanvasSize, canvasHandlers } = mask;
   return (
@@ -38,11 +48,7 @@ export const DarkroomCanvas: React.FC<Props> = ({
       <img
         ref={imgRef}
         onLoad={syncMaskCanvasSize}
-        src={
-          toolTab === 'cutout' && cutoutPreviewUrl
-            ? cutoutPreviewUrl
-            : item.imageUrl
-        }
+        src={toolTab === 'cutout' && cutoutPreviewUrl ? cutoutPreviewUrl : item.imageUrl}
         alt={item.isShowcasePreset ? `Eksempelbilde: ${item.title}` : item.title}
         style={{ filter: liveCssFilter }}
         className="max-h-[34vh] lg:max-h-[64vh] w-auto object-contain block transition-all duration-75"
@@ -70,14 +76,12 @@ export const DarkroomCanvas: React.FC<Props> = ({
         </div>
       )}
 
-      {toolTab === 'grade' &&
-        !holdingOriginal &&
-        activeLut.tintOverlay !== 'transparent' && (
-          <div
-            className="absolute inset-0 pointer-events-none"
-            style={{ backgroundColor: activeLut.tintOverlay }}
-          />
-        )}
+      {toolTab === 'grade' && !holdingOriginal && activeLut.tintOverlay !== 'transparent' && (
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{ backgroundColor: activeLut.tintOverlay }}
+        />
+      )}
 
       {toolTab === 'grade' && !holdingOriginal && adj.vignette > 0 && (
         <div

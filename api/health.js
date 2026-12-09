@@ -81,11 +81,36 @@ var APP_BUILDER_BLUEPRINT = {
     }
   ],
   edges: [
-    { id: "b1", from: "product_strategist", to: "design_system_director", label: "Krav & posisjonering" },
-    { id: "b2", from: "product_strategist", to: "ai_pipeline_engineer", label: "NOK/\xF8re modellstrategi" },
-    { id: "b3", from: "design_system_director", to: "ux_interaction_architect", label: "Obsidian tokens & typografi" },
-    { id: "b4", from: "ux_interaction_architect", to: "fullstack_builder", label: "5-visnings UX-spek" },
-    { id: "b5", from: "ai_pipeline_engineer", to: "fullstack_builder", label: "Studio Agent-motor" },
+    {
+      id: "b1",
+      from: "product_strategist",
+      to: "design_system_director",
+      label: "Krav & posisjonering"
+    },
+    {
+      id: "b2",
+      from: "product_strategist",
+      to: "ai_pipeline_engineer",
+      label: "NOK/\xF8re modellstrategi"
+    },
+    {
+      id: "b3",
+      from: "design_system_director",
+      to: "ux_interaction_architect",
+      label: "Obsidian tokens & typografi"
+    },
+    {
+      id: "b4",
+      from: "ux_interaction_architect",
+      to: "fullstack_builder",
+      label: "5-visnings UX-spek"
+    },
+    {
+      id: "b5",
+      from: "ai_pipeline_engineer",
+      to: "fullstack_builder",
+      label: "Studio Agent-motor"
+    },
     { id: "b6", from: "fullstack_builder", to: "design_qa_critic", label: "Kandidat-bygg" },
     {
       id: "b7",
@@ -188,7 +213,10 @@ var NORWEGIAN_VISUAL_LEXICON = [
   [nw("dressjakke|dress"), "suit jacket"],
   [nw("hvit\\s+skjorte"), "crisp white dress shirt"],
   [nw("skjorte"), "shirt"],
-  [nw("skandinavisk\\s+kontor(milj\xF8)?|nordisk\\s+kontor(milj\xF8)?"), "bright modern Scandinavian office"],
+  [
+    nw("skandinavisk\\s+kontor(milj\xF8)?|nordisk\\s+kontor(milj\xF8)?"),
+    "bright modern Scandinavian office"
+  ],
   [nw("lyst\\s+moderne"), "bright modern"],
   [nw("kontor(et|milj\xF8)?"), "modern office"],
   [nw("studiobakgrunn"), "clean studio backdrop"],
@@ -265,7 +293,9 @@ var NORWEGIAN_VISUAL_LEXICON = [
   [nw("denne\\s+personen"), "this person"],
   [nw("vennlig(,\\s*im\xF8tekommende)?"), "warm and approachable"],
   [
-    nw("betydelig\\s+dempede\\s+rynker,\\s*jevnere\\s+panne\\s+og\\s+uthvilt\\s+naturlig\\s+hudtekstur"),
+    nw(
+      "betydelig\\s+dempede\\s+rynker,\\s*jevnere\\s+panne\\s+og\\s+uthvilt\\s+naturlig\\s+hudtekstur"
+    ),
     "significantly softened facial wrinkles, smoother forehead, and refreshed natural skin"
   ],
   [
@@ -281,11 +311,15 @@ var NORWEGIAN_VISUAL_LEXICON = [
     "with clean eyeglass lenses free of distracting glare"
   ],
   [
-    nw("kan\\s+du\\s+fjerne\\s+(en\\s+)?(st\xF8rre\\s+del\\s+av\\s+|mange\\s+av\\s+|alle\\s+)?rynke(r|ne)?"),
+    nw(
+      "kan\\s+du\\s+fjerne\\s+(en\\s+)?(st\xF8rre\\s+del\\s+av\\s+|mange\\s+av\\s+|alle\\s+)?rynke(r|ne)?"
+    ),
     "significantly smooth and reduce facial wrinkles, forehead lines, crow\u2019s feet, and under-eye creases for a refreshed natural look"
   ],
   [
-    nw("(fjern(e)?|demp(e)?|reduser(e)?|glatt(e)?\\s+ut)\\s+(en\\s+)?(st\xF8rre\\s+del\\s+av\\s+|mange\\s+av\\s+|alle\\s+)?rynke(r|ne)?"),
+    nw(
+      "(fjern(e)?|demp(e)?|reduser(e)?|glatt(e)?\\s+ut)\\s+(en\\s+)?(st\xF8rre\\s+del\\s+av\\s+|mange\\s+av\\s+|alle\\s+)?rynke(r|ne)?"
+    ),
     "significantly smooth and reduce facial wrinkles, forehead lines, crow\u2019s feet, and under-eye creases for a refreshed natural look"
   ],
   [nw("rynke(r|ne)?"), "facial wrinkles, forehead lines, and crow\u2019s feet"],
@@ -659,7 +693,10 @@ async function upstashIncrWindow(key, windowMs) {
   return { count: Number(count), ttlMs };
 }
 async function upstashPeekWindow(key) {
-  const [value, pttl] = await upstashPipeline([["GET", key], ["PTTL", key]]);
+  const [value, pttl] = await upstashPipeline([
+    ["GET", key],
+    ["PTTL", key]
+  ]);
   const ttl = Number(pttl);
   return { count: Number(value) || 0, ttlMs: Number.isFinite(ttl) && ttl > 0 ? ttl : 0 };
 }

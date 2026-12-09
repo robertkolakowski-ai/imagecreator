@@ -12,7 +12,13 @@ interface Props {
 /** 1-klikks bakgrunnsfjerner med valg av ny bakgrunn. */
 export const CutoutPanel: React.FC<Props> = ({ item, actions }) => {
   const {
-    cutoutRunning, cutoutRawPng, cutoutPreviewUrl, backdropId, handleRunCutout, handleSelectBackdrop, handleSaveCutoutToStudio,
+    cutoutRunning,
+    cutoutRawPng,
+    cutoutPreviewUrl,
+    backdropId,
+    handleRunCutout,
+    handleSelectBackdrop,
+    handleSaveCutoutToStudio,
   } = actions;
   return (
     <div className="space-y-4">
@@ -22,7 +28,8 @@ export const CutoutPanel: React.FC<Props> = ({ item, actions }) => {
           <span>1-Klikks Bakgrunnsfjerner (BiRefNet AI)</span>
         </div>
         <p className="text-[11px] text-zinc-300 leading-relaxed">
-          Klipper ut personer, hårstrå og produkter med krystallklar kant på få sekunder – helt gratis via ZeroGPU eller lynraskt via fal.ai (~2 øre).
+          Klipper ut personer, hårstrå og produkter med krystallklar kant på få sekunder – helt
+          gratis via ZeroGPU eller lynraskt via fal.ai (~2 øre).
         </p>
       </div>
 
@@ -39,18 +46,14 @@ export const CutoutPanel: React.FC<Props> = ({ item, actions }) => {
         ) : (
           <>
             <Scissors className="w-4 h-4" />
-            <span>
-              {cutoutRawPng ? 'Klipp ut på nytt' : 'Fjern bakgrunn med 1 klikk'}
-            </span>
+            <span>{cutoutRawPng ? 'Klipp ut på nytt' : 'Fjern bakgrunn med 1 klikk'}</span>
           </>
         )}
       </button>
 
       {cutoutRawPng && (
         <div className="space-y-3 pt-2 border-t border-white/[0.07]">
-          <span className="text-xs font-semibold text-zinc-200 block">
-            Velg ny bakgrunn:
-          </span>
+          <span className="text-xs font-semibold text-zinc-200 block">Velg ny bakgrunn:</span>
           <div className="grid grid-cols-1 gap-2">
             {STUDIO_BACKDROPS.map((bg) => (
               <button

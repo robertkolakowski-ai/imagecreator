@@ -26,7 +26,9 @@ test.describe('Responsivt – ingen horisontal sideoverflyt', () => {
       await goToView(page, label);
       await page.waitForTimeout(400);
       const o = await overflow(page);
-      expect.soft(o.scroll, `${label}: scrollWidth ${o.scroll} > clientWidth ${o.client}`).toBeLessThanOrEqual(o.client);
+      expect
+        .soft(o.scroll, `${label}: scrollWidth ${o.scroll} > clientWidth ${o.client}`)
+        .toBeLessThanOrEqual(o.client);
     }
   });
 
@@ -39,7 +41,9 @@ test.describe('Responsivt – ingen horisontal sideoverflyt', () => {
         await page.setViewportSize({ width, height: 900 });
         await page.waitForTimeout(250);
         const o = await overflow(page);
-        expect.soft(o.scroll, `${label} @${width}: ${o.scroll} > ${o.client}`).toBeLessThanOrEqual(o.client);
+        expect
+          .soft(o.scroll, `${label} @${width}: ${o.scroll} > ${o.client}`)
+          .toBeLessThanOrEqual(o.client);
       }
       await page.setViewportSize({ width: 1440, height: 900 });
     }
@@ -54,14 +58,18 @@ test.describe('Responsivt – Skaperstudio', () => {
     const n = await buttons.count();
     expect(n).toBeGreaterThanOrEqual(15);
     for (let i = 0; i < n; i++) {
-      const clipped = await buttons.nth(i).evaluate((el) =>
-        Array.from(el.querySelectorAll('span,div')).some((c) => c.scrollWidth > c.clientWidth + 1)
-      );
+      const clipped = await buttons
+        .nth(i)
+        .evaluate((el) =>
+          Array.from(el.querySelectorAll('span,div')).some((c) => c.scrollWidth > c.clientWidth + 1)
+        );
       expect(clipped, `knapp ${i}: ${await buttons.nth(i).innerText()}`).toBe(false);
     }
   });
 
-  test('mobil: tekstfelt og Generer-knapp er synlige uten å bla forbi kontrollene', async ({ page }) => {
+  test('mobil: tekstfelt og Generer-knapp er synlige uten å bla forbi kontrollene', async ({
+    page,
+  }) => {
     test.skip(!isMobile(page), 'Kun mobil');
     await openApp(page);
     const viewport = page.viewportSize()!;
@@ -76,7 +84,9 @@ test.describe('Responsivt – Skaperstudio', () => {
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.getByRole('button', { name: 'Fotorealisme', exact: false }).first()).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Fotorealisme', exact: false }).first()
+    ).toBeVisible();
   });
 
   test('mobil: primære knapper er minst 44 px', async ({ page }) => {
@@ -91,7 +101,9 @@ test.describe('Responsivt – Skaperstudio', () => {
       page.getByRole('button', { name: /^Bildeinnstillinger/ }),
       page.getByRole('combobox', { name: 'Velg bildekvalitet' }),
       page.getByRole('navigation', { name: 'Hovednavigasjon (mobil)' }).getByRole('button').first(),
-      page.getByRole('navigation', { name: 'Hovednavigasjon (mobil)' }).getByRole('button', { name: 'Mer' }),
+      page
+        .getByRole('navigation', { name: 'Hovednavigasjon (mobil)' })
+        .getByRole('button', { name: 'Mer' }),
     ];
     for (const t of targets) {
       await t.scrollIntoViewIfNeeded();

@@ -12,10 +12,19 @@ interface Props {
 }
 
 /** Bunn-info: originalstørrelse og eksport-mål. */
-export const DarkroomInfoBar: React.FC<Props> = ({ item, toolTab, adj, cutoutProvider, estOutW, estOutH }) => {
+export const DarkroomInfoBar: React.FC<Props> = ({
+  item,
+  toolTab,
+  adj,
+  cutoutProvider,
+  estOutW,
+  estOutH,
+}) => {
   return (
     <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-zinc-400 font-mono">
-      <span>Original: {item.width}×{item.height}px</span>
+      <span>
+        Original: {item.width}×{item.height}px
+      </span>
       <span>·</span>
       <span className="text-indigo-300">
         {toolTab === 'inpaint'

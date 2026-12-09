@@ -34,9 +34,7 @@ export const StylePresets: React.FC<Props> = ({ selectedPackId, onSelect }) => {
                 <span>{p.label}</span>
                 {active && <Check className="w-3.5 h-3.5 text-indigo-300" />}
               </div>
-              <p className="text-[11px] text-zinc-400 mt-0.5 leading-snug">
-                {p.subtitle}
-              </p>
+              <p className="text-[11px] text-zinc-400 mt-0.5 leading-snug">{p.subtitle}</p>
             </button>
           );
         })}

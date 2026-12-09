@@ -92,7 +92,10 @@ export async function upstashIncrWindow(key: string, windowMs: number): Promise<
 
 /** Les teller og gjenstående levetid uten å endre noe. */
 export async function upstashPeekWindow(key: string): Promise<WindowCount> {
-  const [value, pttl] = await upstashPipeline([['GET', key], ['PTTL', key]]);
+  const [value, pttl] = await upstashPipeline([
+    ['GET', key],
+    ['PTTL', key],
+  ]);
   const ttl = Number(pttl);
   return { count: Number(value) || 0, ttlMs: Number.isFinite(ttl) && ttl > 0 ? ttl : 0 };
 }

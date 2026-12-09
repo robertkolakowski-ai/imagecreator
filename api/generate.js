@@ -170,12 +170,7 @@ var GENRES = {
       "tactile miniature craftsmanship",
       "cinematic volumetric depth"
     ],
-    negativeTokens: [
-      "low-poly",
-      "flat mobile game textures",
-      "jagged aliasing",
-      "unlit shaders"
-    ],
+    negativeTokens: ["low-poly", "flat mobile game textures", "jagged aliasing", "unlit shaders"],
     defaultLens: "50mm-leica",
     defaultLighting: "golden-hour",
     recommendedLut: "vivid-cinema",
@@ -193,12 +188,7 @@ var GENRES = {
       "crisp expressive linework",
       "luminous painterly sky and dramatic light rays"
     ],
-    negativeTokens: [
-      "western 3d CGI",
-      "blurry lineart",
-      "anatomical distortion",
-      "generic sketch"
-    ],
+    negativeTokens: ["western 3d CGI", "blurry lineart", "anatomical distortion", "generic sketch"],
     defaultLens: "35mm-f2",
     defaultLighting: "cinema-noir",
     recommendedLut: "vivid-cinema",
@@ -508,7 +498,10 @@ async function upstashIncrWindow(key, windowMs) {
   return { count: Number(count), ttlMs };
 }
 async function upstashPeekWindow(key) {
-  const [value, pttl] = await upstashPipeline([["GET", key], ["PTTL", key]]);
+  const [value, pttl] = await upstashPipeline([
+    ["GET", key],
+    ["PTTL", key]
+  ]);
   const ttl = Number(pttl);
   return { count: Number(value) || 0, ttlMs: Number.isFinite(ttl) && ttl > 0 ? ttl : 0 };
 }
@@ -878,9 +871,7 @@ async function generateViaGradioQwenFastEdit(input, hfToken, maxWaitMs = 24e3) {
       const apiInfo = await client.view_api();
       const endpoints = apiInfo?.named_endpoints || {};
       if (!endpoints["/infer"]) {
-        const found = Object.keys(endpoints).find(
-          (k) => /infer|edit|predict|generate/i.test(k)
-        );
+        const found = Object.keys(endpoints).find((k) => /infer|edit|predict|generate/i.test(k));
         if (found) endpointName = found;
       }
       const params = endpoints[endpointName]?.parameters || [];
@@ -1026,10 +1017,7 @@ async function pickBestOnlineHordeModel() {
     if (res.ok) {
       const models = await res.json();
       const byName = new Map(models.map((m) => [m.name, m]));
-      for (const fluxCandidate of [
-        "Flux.1-Schnell fp8 (Compact)",
-        "Flux.1-Schnell"
-      ]) {
+      for (const fluxCandidate of ["Flux.1-Schnell fp8 (Compact)", "Flux.1-Schnell"]) {
         const hit = byName.get(fluxCandidate);
         if (hit && hit.count >= 1) {
           return { modelName: hit.name, isFlux: true };
@@ -1290,7 +1278,7 @@ function isNetworkSandboxBlockedError(msg) {
 }
 async function isServerOutboundSandboxed() {
   try {
-    const res = await fetchWithTimeout(
+    await fetchWithTimeout(
       "https://huggingface.co/api/spaces/black-forest-labs/FLUX.1-schnell",
       { method: "HEAD" },
       2500
@@ -1340,9 +1328,7 @@ async function executeServerImageSynthesis(input) {
   );
   const explicitPaidProvider = input.activeProvider === "fal" || input.activeProvider === "together" || input.activeProvider === "openai" || input.activeProvider === "gemini";
   const wantsPaid = input.qualityTier !== "free" || explicitPaidProvider;
-  const hasPaidKey = Boolean(
-    keys.falKey || keys.togetherKey || keys.openaiKey || keys.geminiKey
-  );
+  const hasPaidKey = Boolean(keys.falKey || keys.togetherKey || keys.openaiKey || keys.geminiKey);
   if (await isServerOutboundSandboxed()) {
     return {
       ok: false,
@@ -1400,22 +1386,14 @@ async function executeServerImageSynthesis(input) {
     const hitQwenFast = await runStep(
       "Qwen-Image-Edit Lightning \xB7 Ansikts- & Bilderedigering (Gratis)",
       false,
-      () => generateViaGradioQwenFastEdit(
-        input,
-        keys.hfToken,
-        isVercel2 ? 16e3 : 28e3
-      )
+      () => generateViaGradioQwenFastEdit(input, keys.hfToken, isVercel2 ? 16e3 : 28e3)
     );
     if (hitQwenFast) return hitQwenFast;
     if (!isVercel2 || keys.hfToken?.trim()) {
       const hitKontextFree = await runStep(
         "FLUX.1 Kontext [Dev] \xB7 Bilderedigering (Gratis)",
         false,
-        () => generateViaGradioKontextEdit(
-          input,
-          keys.hfToken,
-          isVercel2 ? 2e4 : 4e4
-        )
+        () => generateViaGradioKontextEdit(input, keys.hfToken, isVercel2 ? 2e4 : 4e4)
       );
       if (hitKontextFree) return hitKontextFree;
     }
@@ -1499,12 +1477,7 @@ async function executeServerImageSynthesis(input) {
     const hitZeroGpu2 = await runStep(
       "FLUX.1 Merged \xB7 HuggingFace ZeroGPU (Gratis)",
       false,
-      () => generateViaGradioFluxSpace(
-        "multimodalart/FLUX.1-merged",
-        input,
-        keys.hfToken,
-        32e3
-      )
+      () => generateViaGradioFluxSpace("multimodalart/FLUX.1-merged", input, keys.hfToken, 32e3)
     );
     if (hitZeroGpu2) return hitZeroGpu2;
   }
@@ -1525,9 +1498,7 @@ async function executeServerImageSynthesis(input) {
     );
     if (hitHorde) return hitHorde;
   }
-  const allBlocked = attempts.every(
-    (a) => isNetworkSandboxBlockedError(a.error || "")
-  );
+  const allBlocked = attempts.every((a) => isNetworkSandboxBlockedError(a.error || ""));
   const allowBrowserFallback = wantsPaid ? !hasPaidKey : true;
   return {
     ok: false,
@@ -1696,7 +1667,10 @@ async function rejectIfRateLimited(req, res) {
   }
   const hdr = req.headers?.["x-studio-pin"] || req.headers?.["x-studio-access-code"];
   const pin = typeof body.accessPin === "string" && body.accessPin || (Array.isArray(hdr) ? hdr[0] : hdr);
-  const verdict = await checkPostRequestAsync(getClientIp(req.headers, req.socket?.remoteAddress), pin);
+  const verdict = await checkPostRequestAsync(
+    getClientIp(req.headers, req.socket?.remoteAddress),
+    pin
+  );
   if (verdict.ok === false) {
     res.setHeader("Retry-After", String(verdict.retryAfterSec));
     sendJson(res, 429, { ok: false, code: "rate_limited", errorMessage: verdict.errorMessage });
@@ -1725,7 +1699,13 @@ var GENRE_IDS = Object.keys(GENRES);
 var ASPECT_RATIO_IDS = Object.keys(ASPECT_RATIOS);
 var LENS_IDS = Object.keys(LENSES);
 var LIGHTING_IDS = Object.keys(LIGHTING_PRESETS);
-var PROVIDER_IDS = ["builtin_free", "fal", "together", "openai", "gemini"];
+var PROVIDER_IDS = [
+  "builtin_free",
+  "fal",
+  "together",
+  "openai",
+  "gemini"
+];
 var ALLOWED_MODEL_IDS = [
   .../* @__PURE__ */ new Set([
     ...Object.values(QUALITY_TIERS).map((t) => t.modelId),

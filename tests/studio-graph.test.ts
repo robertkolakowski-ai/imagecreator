@@ -28,23 +28,20 @@ function baseRequest(overrides: Partial<StudioGenerationRequest> = {}): StudioGe
 }
 
 test('intent parser fjerner negasjoner fra positiv prompt og legger dem i negative', () => {
-  const intent = parseSemanticStudioIntent(
-    'Profesjonelt portrett av en mann uten slips',
-    '',
-  );
+  const intent = parseSemanticStudioIntent('Profesjonelt portrett av en mann uten slips', '');
 
   assert.match(intent.englishVisualDirective.toLowerCase(), /open shirt collar|bare neck/);
   assert.doesNotMatch(intent.englishVisualDirective.toLowerCase(), /\bwithout\b.*\bnecktie\b/);
   assert.ok(
     intent.extractedNegativesEn.some((n) => n.toLowerCase().includes('necktie')),
-    'forventer necktie i negative-liste',
+    'forventer necktie i negative-liste'
   );
 });
 
 test('intent parser gir sterk rynkereduksjon når brukeren ber om større del av rynker', () => {
   const intent = parseSemanticStudioIntent(
     'Kan du fjerne en større del av rynkene i ansiktet, men beholde ansiktstrekkene naturlige?',
-    '',
+    ''
   );
 
   assert.ok(intent.retouchDirectives.wrinkleSmoothPct >= 80);
@@ -55,10 +52,13 @@ test('intent parser gir sterk rynkereduksjon når brukeren ber om større del av
 test('intent parser prioriterer brukerens fritekst over standardklesvalg', () => {
   const intent = parseSemanticStudioIntent(
     'Portrett av en kvinne i studio',
-    'jeg vil ha en mørk grønn ullgenser, ikke dress',
+    'jeg vil ha en mørk grønn ullgenser, ikke dress'
   );
 
-  assert.equal(intent.retouchDirectives.customClothesNo, 'jeg vil ha en mørk grønn ullgenser, ikke dress');
+  assert.equal(
+    intent.retouchDirectives.customClothesNo,
+    'jeg vil ha en mørk grønn ullgenser, ikke dress'
+  );
   assert.match(intent.englishVisualDirective.toLowerCase(), /green|ullgenser|wool/i);
 });
 
@@ -77,7 +77,9 @@ test('executeStudioGraph holder gratis tier gratis og planlegger syntese/critic 
 });
 
 test('executeStudioGraph ruter Master 4K til ultra-modell med korrekt kostnad', () => {
-  const trace = executeStudioGraph(baseRequest({ qualityTier: 'master_4k', preferredProvider: 'fal' }));
+  const trace = executeStudioGraph(
+    baseRequest({ qualityTier: 'master_4k', preferredProvider: 'fal' })
+  );
 
   assert.equal(trace.selectedModelId, 'fal-ai/flux-pro/v1.1-ultra');
   assert.equal(trace.estimatedCostOre, 42);
@@ -93,13 +95,16 @@ test('executeStudioGraph bruker gratis Kontext-edit for referansebilde i gratis 
       specialistModel: 'flux_kontext_edit',
       prompt: 'Gjør dette til et profesjonelt LinkedIn-portrett',
       genre: 'portrait',
-    }),
+    })
   );
 
   assert.equal(trace.selectedModelId, 'black-forest-labs/FLUX.1-Kontext-Dev');
   assert.equal(trace.estimatedCostOre, 0);
   assert.equal(trace.selectedProvider, 'builtin_free');
-  assert.match(trace.masterPrompt.toLowerCase(), /keep the exact same person|facial identity|preserv/);
+  assert.match(
+    trace.masterPrompt.toLowerCase(),
+    /keep the exact same person|facial identity|preserv/
+  );
 });
 
 test('executeStudioGraph bruker betalt Kontext-edit for referansebilde i betalt tier', () => {
@@ -111,7 +116,7 @@ test('executeStudioGraph bruker betalt Kontext-edit for referansebilde i betalt 
       prompt: 'Bytt bakgrunn til lyst kontor',
       genre: 'portrait',
       preferredProvider: 'fal',
-    }),
+    })
   );
 
   assert.equal(trace.selectedModelId, 'fal-ai/flux-pro/kontext');
@@ -122,13 +127,16 @@ test('executeStudioGraph bruker betalt Kontext-edit for referansebilde i betalt 
 test('intent parser bevarer briller men fjerner gjenskinn når bruker ber om det', () => {
   const intent = parseSemanticStudioIntent(
     'Portrett i studio med mykt lys',
-    'behold brillene men fjern gjenskinn i glassene',
+    'behold brillene men fjern gjenskinn i glassene'
   );
 
   assert.ok(intent.detectedActionsNo.some((a) => a.toLowerCase().includes('gjenskinn')));
   assert.ok(intent.extractedNegativesEn.some((n) => n.toLowerCase().includes('glare')));
   assert.doesNotMatch(intent.englishVisualDirective.toLowerCase(), /no eyewear|without glasses/);
-  assert.match(intent.englishVisualDirective.toLowerCase(), /keep eyeglasses|anti-reflective|glare/);
+  assert.match(
+    intent.englishVisualDirective.toLowerCase(),
+    /keep eyeglasses|anti-reflective|glare/
+  );
 });
 
 test('executeStudioGraph inkluderer bruker-prioritet først i masterPrompt', () => {
@@ -136,7 +144,7 @@ test('executeStudioGraph inkluderer bruker-prioritet først i masterPrompt', () 
     baseRequest({
       prompt: 'Portrett i studio med mykt lys',
       userPriorityInstruction: 'behold brillene men fjern gjenskinn i glassene',
-    }),
+    })
   );
 
   const idxPriority = trace.masterPrompt.toLowerCase().indexOf('glare');
@@ -147,11 +155,22 @@ test('executeStudioGraph inkluderer bruker-prioritet først i masterPrompt', () 
 });
 
 test('interiørregi holder dagslys og brukerens stil uten skjult nordisk standard', () => {
-  const result = executeStudioGraph(baseRequest({ genre: 'architecture', prompt: 'Rustikk stue med mørkt tre i dagslys', lighting: 'auto' }));
+  const result = executeStudioGraph(
+    baseRequest({
+      genre: 'architecture',
+      prompt: 'Rustikk stue med mørkt tre i dagslys',
+      lighting: 'auto',
+    })
+  );
   assert.match(result.masterPrompt, /room geometry/);
-  assert.doesNotMatch(result.masterPrompt, /blue hour|scandinavian|warm inviting interior tungsten glow/i);
+  assert.doesNotMatch(
+    result.masterPrompt,
+    /blue hour|scandinavian|warm inviting interior tungsten glow/i
+  );
   assert.doesNotMatch(result.compiledNegativePrompt, /cluttered furniture/i);
   assert.equal(result.estimatedCostNok, 0);
-  const exterior = executeStudioGraph(baseRequest({ genre: 'architecture', prompt: 'A modern building exterior', lighting: 'auto' }));
+  const exterior = executeStudioGraph(
+    baseRequest({ genre: 'architecture', prompt: 'A modern building exterior', lighting: 'auto' })
+  );
   assert.doesNotMatch(exterior.masterPrompt, /plausible room geometry/);
 });

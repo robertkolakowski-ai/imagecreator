@@ -1,7 +1,10 @@
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { cn, focusRing } from './cn';
 
-export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label' | 'children'> {
+export interface IconButtonProps extends Omit<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  'aria-label' | 'children'
+> {
   /** Required: icon-only buttons need an accessible name. */
   'aria-label': string;
   icon: ReactNode;
@@ -14,7 +17,7 @@ const sizes = { sm: 'w-8 h-8', md: 'w-9 h-9', lg: 'w-11 h-11' } as const;
 
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
   { icon, pressed, size = 'md', className, type = 'button', ...rest },
-  ref,
+  ref
 ) {
   return (
     <button
@@ -28,11 +31,13 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
         pressed && 'bg-indigo-500/20 text-white',
         focusRing,
         sizes[size],
-        className,
+        className
       )}
       {...rest}
     >
-      <span aria-hidden="true" className="inline-flex">{icon}</span>
+      <span aria-hidden="true" className="inline-flex">
+        {icon}
+      </span>
     </button>
   );
 });

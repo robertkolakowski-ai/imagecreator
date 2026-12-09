@@ -1,5 +1,15 @@
 import React from 'react';
-import { ArrowRight, BookOpen, Briefcase, Coins, Compass, Film, GitBranch, SlidersHorizontal, Sparkles } from 'lucide-react';
+import {
+  ArrowRight,
+  BookOpen,
+  Briefcase,
+  Coins,
+  Compass,
+  Film,
+  GitBranch,
+  SlidersHorizontal,
+  Sparkles,
+} from 'lucide-react';
 import type { MainTabId } from '../../types/studio';
 
 interface Props {
@@ -84,9 +94,7 @@ export const TabMap: React.FC<Props> = ({ onNavigateTab }) => {
                 </span>
                 <ArrowRight className="w-3.5 h-3.5 text-zinc-400 group-hover:text-indigo-300 transition" />
               </div>
-              <p className="text-[11px] text-zinc-400 leading-relaxed">
-                {card.desc}
-              </p>
+              <p className="text-[11px] text-zinc-400 leading-relaxed">{card.desc}</p>
             </button>
           );
         })}

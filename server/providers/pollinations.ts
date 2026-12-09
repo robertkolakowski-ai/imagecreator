@@ -4,9 +4,7 @@ import { clampDim32, fetchImageAsDataUrl, fetchWithTimeout } from './shared';
 /**
  * GRATIS MOTOR 2: Pollinations 2026 Unified + Legacy Flux Endpoints (uten nologo-restriksjon)
  */
-export async function generateViaPollinationsServer(
-  input: ServerGenerateInput
-): Promise<string> {
+export async function generateViaPollinationsServer(input: ServerGenerateInput): Promise<string> {
   const shortPrompt = input.masterPrompt.slice(0, 340).trim();
   const w = clampDim32(input.width);
   const h = clampDim32(input.height);

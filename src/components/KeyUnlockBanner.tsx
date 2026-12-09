@@ -38,16 +38,14 @@ export const KeyUnlockBanner: React.FC<{ keyStorage: ApiKeyStorage }> = ({ keySt
       aria-label="Lås opp lagrede nøkler"
       className="border-b border-amber-400/25 bg-amber-500/[0.07] px-4 py-3"
     >
-      <form
-        onSubmit={handleUnlock}
-        className="max-w-6xl mx-auto flex flex-wrap items-end gap-3"
-      >
+      <form onSubmit={handleUnlock} className="max-w-6xl mx-auto flex flex-wrap items-end gap-3">
         <div className="flex items-center gap-2 text-xs text-amber-100 min-w-[16rem] flex-1">
           <KeyRound className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
           <div>
             <p className="font-semibold">API-nøklene dine er låst med passfrase</p>
             <p className="text-[11px] text-amber-200/80">
-              Skriv passfrasen for å bruke dem. Passfrasen lagres aldri, og nøklene ligger bare i minnet etter opplåsing.
+              Skriv passfrasen for å bruke dem. Passfrasen lagres aldri, og nøklene ligger bare i
+              minnet etter opplåsing.
             </p>
           </div>
         </div>

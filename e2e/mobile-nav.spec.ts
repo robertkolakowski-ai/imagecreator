@@ -8,11 +8,17 @@ test.describe('Mobilnavigasjon', () => {
   test('bunnmenyen bytter visning', async ({ page }) => {
     await openApp(page);
     const nav = page.getByRole('navigation', { name: 'Hovednavigasjon (mobil)' });
-    await expect(nav.getByRole('button', { name: 'Studio' })).toHaveAttribute('aria-current', 'page');
+    await expect(nav.getByRole('button', { name: 'Studio' })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
 
     await nav.getByRole('button', { name: /^Prompts/ }).click();
     await expect(page.getByText(/profesjonelle prompter/)).toBeVisible();
-    await expect(nav.getByRole('button', { name: /^Prompts/ })).toHaveAttribute('aria-current', 'page');
+    await expect(nav.getByRole('button', { name: /^Prompts/ })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
 
     await nav.getByRole('button', { name: /^Galleri/ }).click();
     await expect(page.getByText(/Studio-galleri/)).toBeVisible();
@@ -28,7 +34,13 @@ test.describe('Mobilnavigasjon', () => {
     await more.click();
     const sheet = page.getByRole('dialog', { name: 'Flere sider' });
     await expect(sheet).toBeVisible();
-    for (const label of ['LinkedIn Studio', 'Mørkerom & Pensel', 'Video', 'Guide', 'Innstillinger & Nøkler']) {
+    for (const label of [
+      'LinkedIn Studio',
+      'Mørkerom & Pensel',
+      'Video',
+      'Guide',
+      'Innstillinger & Nøkler',
+    ]) {
       await expect(sheet.getByRole('button', { name: label, exact: true })).toBeVisible();
     }
     await page.keyboard.press('Escape');

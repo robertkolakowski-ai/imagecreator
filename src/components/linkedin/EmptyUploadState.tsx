@@ -17,7 +17,8 @@ export const EmptyUploadState: React.FC<Props> = ({ onPickFile }) => {
           Last opp et bilde av deg selv for å starte
         </h2>
         <p className="text-xs text-zinc-400 leading-relaxed">
-          Velg et portrettfoto, så vises originalen side om side med arbeidsbildet mens du forbedrer det.
+          Velg et portrettfoto, så vises originalen side om side med arbeidsbildet mens du forbedrer
+          det.
         </p>
       </div>
       <button

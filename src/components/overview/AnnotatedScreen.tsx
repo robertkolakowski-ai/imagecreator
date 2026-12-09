@@ -25,7 +25,13 @@ interface Props {
 }
 
 /** Programvindu-ramme rundt et illustrert, interaktivt skjermbilde for ett kapittel. */
-export const AnnotatedScreen: React.FC<Props> = ({ chapterId, activePin, setPin, onZoom, isModal = false }) => {
+export const AnnotatedScreen: React.FC<Props> = ({
+  chapterId,
+  activePin,
+  setPin,
+  onZoom,
+  isModal = false,
+}) => {
   const screenProps = { activePin, setPin };
   return (
     <div
@@ -45,7 +51,11 @@ export const AnnotatedScreen: React.FC<Props> = ({ chapterId, activePin, setPin,
         </div>
 
         {!isModal && onZoom && (
-          <button type="button" onClick={onZoom} className="text-zinc-400 hover:text-white flex items-center gap-1 font-mono">
+          <button
+            type="button"
+            onClick={onZoom}
+            className="text-zinc-400 hover:text-white flex items-center gap-1 font-mono"
+          >
             <Maximize2 className="w-3 h-3" />
             <span>Forstørr</span>
           </button>

@@ -4,7 +4,13 @@
  * `{ ok: false, errorMessage }`. Validerer kun typer/lengder/verdiområder; gyldige
  * forespørsler endres aldri.
  */
-import { ASPECT_RATIOS, GENRES, LENSES, LIGHTING_PRESETS, QUALITY_TIERS } from '../agents/studio-graph/catalog';
+import {
+  ASPECT_RATIOS,
+  GENRES,
+  LENSES,
+  LIGHTING_PRESETS,
+  QUALITY_TIERS,
+} from '../agents/studio-graph/catalog';
 
 export const MAX_PROMPT_CHARS = 4000;
 export const MIN_DIMENSION = 256;
@@ -21,7 +27,13 @@ const GENRE_IDS: readonly string[] = Object.keys(GENRES);
 const ASPECT_RATIO_IDS: readonly string[] = Object.keys(ASPECT_RATIOS);
 const LENS_IDS: readonly string[] = Object.keys(LENSES);
 const LIGHTING_IDS: readonly string[] = Object.keys(LIGHTING_PRESETS);
-export const PROVIDER_IDS: readonly string[] = ['builtin_free', 'fal', 'together', 'openai', 'gemini'];
+export const PROVIDER_IDS: readonly string[] = [
+  'builtin_free',
+  'fal',
+  'together',
+  'openai',
+  'gemini',
+];
 export const SPECIALIST_MODEL_IDS: readonly string[] = [
   'auto',
   'flux_photoreal',

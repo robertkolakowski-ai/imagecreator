@@ -77,8 +77,7 @@ export async function generateViaFalServer(
   const endpoint =
     input.qualityTier === 'draft'
       ? 'https://fal.run/fal-ai/flux/schnell'
-      : input.qualityTier === 'master_4k' ||
-          input.selectedModelId === 'fal-ai/flux-pro/v1.1-ultra'
+      : input.qualityTier === 'master_4k' || input.selectedModelId === 'fal-ai/flux-pro/v1.1-ultra'
         ? 'https://fal.run/fal-ai/flux-pro/v1.1-ultra'
         : 'https://fal.run/fal-ai/flux-pro/v1.1';
 

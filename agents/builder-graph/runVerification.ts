@@ -73,8 +73,7 @@ export function runFilesystemBuilderVerification() {
   const tiers = Object.values(QUALITY_TIERS).map((t) => t.costNok);
   const real: Record<string, { passed: boolean; evidence: string }> = {
     c1: {
-      passed:
-        has('tailwind.config.js', /#07080C/i) && has('src/index.css', /#07080C/i),
+      passed: has('tailwind.config.js', /#07080C/i) && has('src/index.css', /#07080C/i),
       evidence: 'Søker etter #07080C i tailwind.config.js og src/index.css.',
     },
     c2: {
@@ -102,8 +101,11 @@ export function runFilesystemBuilderVerification() {
       evidence: `Kvalitetsnivåer i katalogen (NOK): ${tiers.join(', ')}.`,
     },
     c8: {
-      passed: has('server/providers.ts', /fal/i) && has('server/providers.ts', /together/i) &&
-        has('server/providers.ts', /openai/i) && has('server/providers.ts', /gemini/i),
+      passed:
+        has('server/providers.ts', /fal/i) &&
+        has('server/providers.ts', /together/i) &&
+        has('server/providers.ts', /openai/i) &&
+        has('server/providers.ts', /gemini/i),
       evidence: 'Sjekker at server/providers.ts har adaptere for fal, Together, OpenAI og Gemini.',
     },
   };
@@ -134,8 +136,12 @@ if (process.argv[1] && /runVerification\.[cm]?[jt]s$/.test(process.argv[1])) {
   console.log('\n=== IMAGECREATOR MULTI-AGENT BUILDER VERIFICATION ===');
   const passedCount = result.checks.filter((c) => c.passed).length;
   console.log(`Graph: ${result.graphId} | Sjekker bestått: ${passedCount}/${result.checks.length}`);
-  console.log(`Filsystem komplett: ${result.filesystemVerified ? 'JA' : `Mangler: ${result.missingFiles.join(', ')}`}`);
-  console.log(`Sample Norsk -> Studio Prompt: "${result.samplePipelineCheck.outputMasterPrompt.slice(0, 110)}..."`);
+  console.log(
+    `Filsystem komplett: ${result.filesystemVerified ? 'JA' : `Mangler: ${result.missingFiles.join(', ')}`}`
+  );
+  console.log(
+    `Sample Norsk -> Studio Prompt: "${result.samplePipelineCheck.outputMasterPrompt.slice(0, 110)}..."`
+  );
   for (const check of result.checks) {
     console.log(`  [${check.passed ? 'OK' : 'FEIL'}] (${check.dimension}) ${check.check}`);
   }

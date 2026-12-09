@@ -7,7 +7,11 @@ async function typePrompt(page: import('@playwright/test').Page) {
 }
 
 test.describe('Generering', () => {
-  test('genererer et bilde som telles som brukerens eget og vises i galleriet', async ({ page, mocks, errors }) => {
+  test('genererer et bilde som telles som brukerens eget og vises i galleriet', async ({
+    page,
+    mocks,
+    errors,
+  }) => {
     await openApp(page);
     await typePrompt(page);
     await page.getByRole('button', { name: 'Generer bilde' }).click();
@@ -32,7 +36,10 @@ test.describe('Generering', () => {
     expect(mocks.blocked).toEqual([]);
   });
 
-  test('viser norsk feilbanner med «Prøv igjen», og lykkes etter at serveren er frisk', async ({ page, mocks }) => {
+  test('viser norsk feilbanner med «Prøv igjen», og lykkes etter at serveren er frisk', async ({
+    page,
+    mocks,
+  }) => {
     mocks.generate = 'fail';
     await openApp(page);
     await typePrompt(page);

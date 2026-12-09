@@ -1,5 +1,12 @@
 import { executeImageToVideo, VideoGenerateInput } from '../studioTools';
-import { NodeReq, NodeRes, readJsonBody, rejectIfInvalid, rejectIfRateLimited, sendJson } from './httpUtil';
+import {
+  NodeReq,
+  NodeRes,
+  readJsonBody,
+  rejectIfInvalid,
+  rejectIfRateLimited,
+  sendJson,
+} from './httpUtil';
 import { validateVideoBody } from '../validation';
 
 export default async function handler(req: NodeReq, res: NodeRes) {
@@ -27,8 +34,7 @@ export default async function handler(req: NodeReq, res: NodeRes) {
       ok: false,
       allowBrowserFallback: true,
       translatedMotionPrompt: 'subtle cinematic camera movement',
-      errorMessage:
-        error instanceof Error ? error.message : 'Feil under videogenerering',
+      errorMessage: error instanceof Error ? error.message : 'Feil under videogenerering',
     });
   }
 }

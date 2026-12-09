@@ -18,7 +18,7 @@ const variants: Record<BadgeVariant, string> = {
 
 export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(function Badge(
   { variant = 'neutral', className, ...rest },
-  ref,
+  ref
 ) {
   return (
     <span
@@ -26,7 +26,7 @@ export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(function Badge(
       className={cn(
         'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-medium leading-none',
         variants[variant],
-        className,
+        className
       )}
       {...rest}
     />

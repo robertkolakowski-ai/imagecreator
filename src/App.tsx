@@ -12,10 +12,7 @@ import { KeyUnlockBanner } from './components/KeyUnlockBanner';
 import type { ServerBudget } from './types/studio';
 import { SHOWCASE_PRESETS } from './data/presets';
 import { BUILT_IN_PRO_RECIPES } from './data/recipes';
-import {
-  runStudioImageSynthesis,
-  SynthesisProgressEvent,
-} from './services/imageEngine';
+import { runStudioImageSynthesis, SynthesisProgressEvent } from './services/imageEngine';
 import {
   exportStudioLibraryJson,
   loadAllRecipes,
@@ -212,9 +209,7 @@ export const App: React.FC = () => {
   // 3. Sjekk serverens PIN-status (/api/health) når nøkler/PIN endres
   useEffect(() => {
     fetch('/api/health', {
-      headers: apiKeys.accessPin
-        ? { 'x-studio-pin': apiKeys.accessPin }
-        : undefined,
+      headers: apiKeys.accessPin ? { 'x-studio-pin': apiKeys.accessPin } : undefined,
     })
       .then((r) => (r.ok ? r.json() : null))
       .then((data: HealthResponse | null) => {
@@ -252,8 +247,7 @@ export const App: React.FC = () => {
   ];
 
   const [selectedId, setSelectedId] = useState<string>(SHOWCASE_PRESETS[0].id);
-  const selectedItem =
-    allItems.find((it) => it.id === selectedId) ?? allItems[0];
+  const selectedItem = allItems.find((it) => it.id === selectedId) ?? allItems[0];
 
   const [studioForm, setStudioForm] = useState<StudioFormState>({
     prompt: SHOWCASE_PRESETS[0].promptNo,
@@ -275,8 +269,7 @@ export const App: React.FC = () => {
   const [uploadPromptBanner, setUploadPromptBanner] = useState(false);
 
   const [isGenerating, setIsGenerating] = useState(false);
-  const [progressEvent, setProgressEvent] =
-    useState<SynthesisProgressEvent | null>(null);
+  const [progressEvent, setProgressEvent] = useState<SynthesisProgressEvent | null>(null);
   const [generationError, setGenerationError] = useState<string | null>(null);
   const [generationErrorDetail, setGenerationErrorDetail] = useState<string | null>(null);
   const [lastEngineNotice, setLastEngineNotice] = useState<string | null>(null);
@@ -298,11 +291,7 @@ export const App: React.FC = () => {
 
       for (let i = 0; i < count; i++) {
         const seedForThis =
-          request.seed && i === 0
-            ? request.seed
-            : request.seed
-              ? request.seed + i
-              : null;
+          request.seed && i === 0 ? request.seed : request.seed ? request.seed + i : null;
 
         const result = await runStudioImageSynthesis(
           { ...request, seed: seedForThis, batchCount: 1 },
@@ -313,8 +302,7 @@ export const App: React.FC = () => {
         const newItem: StudioImageItem = {
           id: `gen-${Date.now()}-${i}`,
           title:
-            request.prompt.trim().slice(0, 48) +
-            (request.prompt.trim().length > 48 ? '…' : ''),
+            request.prompt.trim().slice(0, 48) + (request.prompt.trim().length > 48 ? '…' : ''),
           promptNo: request.prompt.trim(),
           masterPrompt: result.trace.masterPrompt,
           negativePrompt: result.trace.compiledNegativePrompt,
@@ -414,9 +402,7 @@ export const App: React.FC = () => {
       setUserItems((prev) => {
         const exists = prev.some((u) => u.id === item.id);
         if (exists) {
-          return prev.map((u) =>
-            u.id === item.id ? { ...u, darkroom: presetAdjustments } : u
-          );
+          return prev.map((u) => (u.id === item.id ? { ...u, darkroom: presetAdjustments } : u));
         }
         const cloned: StudioImageItem = {
           ...item,
@@ -547,9 +533,7 @@ export const App: React.FC = () => {
         tabIndex={-1}
         className="flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0 outline-none"
       >
-        {(activeTab === 'overview' ||
-          activeTab === 'guide' ||
-          activeTab === 'graph') && (
+        {(activeTab === 'overview' || activeTab === 'guide' || activeTab === 'graph') && (
           <div className="border-b border-white/[0.07] bg-[#0B0D14]">
             <div className="max-w-6xl mx-auto px-4 lg:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
@@ -590,196 +574,202 @@ export const App: React.FC = () => {
           viewName="denne visningen"
           onGoToStudio={() => setActiveTab('studio')}
         >
-        <Suspense
-          fallback={
-            <div
-              role="status"
-              aria-busy="true"
-              aria-label="Laster visning"
-              className="max-w-6xl mx-auto p-4 lg:p-6 grid grid-cols-1 md:grid-cols-3 gap-5 min-h-[60vh]"
-            >
-              <SkeletonCard />
-              <SkeletonCard className="hidden md:flex" />
-              <SkeletonCard className="hidden md:flex" />
-            </div>
-          }
-        >
-        {activeTab === 'overview' && (
-          <AppOverviewView
-            onNavigateTab={setActiveTab}
-            onOpenDarkroomTool={(tool) => {
-              setDarkroomTool(tool);
-              setActiveTab('darkroom');
-            }}
-          />
-        )}
-
-        {activeTab === 'studio' && (
-          <StudioView
-            items={allItems}
-            selectedItem={selectedItem}
-            onSelectItem={(item) => setSelectedId(item.id)}
-            onToggleFavorite={handleToggleFavorite}
-            onOpenInDarkroom={handleOpenInDarkroom}
-            onOpenDarkroomWithTool={handleOpenDarkroomWithTool}
-            onNavigateTab={setActiveTab}
-            onGenerate={handleGenerate}
-            isGenerating={isGenerating}
-            progressEvent={progressEvent}
-            generationError={generationError}
-            generationErrorDetail={generationErrorDetail}
-            onRetryGeneration={retryLastGeneration}
-            onClearError={() => {
-              setGenerationError(null);
-              setGenerationErrorDetail(null);
-            }}
-            lastEngineNotice={lastEngineNotice}
-            uploadPromptBanner={uploadPromptBanner}
-            onDismissUploadBanner={() => setUploadPromptBanner(false)}
-            apiKeys={apiKeys}
-            studioForm={studioForm}
-            setStudioForm={setStudioForm}
-            recipes={allRecipes}
-            onSaveRecipe={handleSaveRecipe}
-            onApplyRecipe={handleApplyRecipe}
-            onDeleteRecipe={handleDeleteRecipe}
-          />
-        )}
-
-        {activeTab === 'linkedin' && (
-          <LinkedInStudioView
-            selectedItem={selectedItem}
-            apiKeys={apiKeys}
-            onSaveApiKeys={setApiKeys}
-            onGeneratePortrait={handleGenerate}
-            isGenerating={isGenerating}
-            progressMessage={progressEvent?.message}
-            generationError={generationError}
-            onClearError={() => {
-              setGenerationError(null);
-              setGenerationErrorDetail(null);
-            }}
-            lastEngineNotice={lastEngineNotice}
-            onRetryGeneration={retryLastGeneration}
-          />
-        )}
-
-        {activeTab === 'video' && (
-          <VideoStudioView
-            items={allItems}
-            selectedItem={selectedItem}
-            onSelectItem={(item) => setSelectedId(item.id)}
-            apiKeys={apiKeys}
-            onRecordCostNok={(nok) =>
-              setTotalSpentNok((prev) => Number((prev + nok).toFixed(2)))
+          <Suspense
+            fallback={
+              <div
+                role="status"
+                aria-busy="true"
+                aria-label="Laster visning"
+                className="max-w-6xl mx-auto p-4 lg:p-6 grid grid-cols-1 md:grid-cols-3 gap-5 min-h-[60vh]"
+              >
+                <SkeletonCard />
+                <SkeletonCard className="hidden md:flex" />
+                <SkeletonCard className="hidden md:flex" />
+              </div>
             }
-            externalMotionPrompt={videoExternalPrompt}
-          />
-        )}
+          >
+            {activeTab === 'overview' && (
+              <AppOverviewView
+                onNavigateTab={setActiveTab}
+                onOpenDarkroomTool={(tool) => {
+                  setDarkroomTool(tool);
+                  setActiveTab('darkroom');
+                }}
+              />
+            )}
 
-        {activeTab === 'interior' && (
-          <InteriorView onOpenStudio={(image, prompt) => {
-            setStudioForm((prev) => ({
-              ...prev, prompt, referenceImageDataUrl: image, genre: 'architecture',
-              specialistModel: image ? 'flux_kontext_edit' : 'auto',
-              lens: 'auto', lighting: 'auto', isInterior: true,
-            }));
-            setActiveTab('studio');
-          }} />
-        )}
+            {activeTab === 'studio' && (
+              <StudioView
+                items={allItems}
+                selectedItem={selectedItem}
+                onSelectItem={(item) => setSelectedId(item.id)}
+                onToggleFavorite={handleToggleFavorite}
+                onOpenInDarkroom={handleOpenInDarkroom}
+                onOpenDarkroomWithTool={handleOpenDarkroomWithTool}
+                onNavigateTab={setActiveTab}
+                onGenerate={handleGenerate}
+                isGenerating={isGenerating}
+                progressEvent={progressEvent}
+                generationError={generationError}
+                generationErrorDetail={generationErrorDetail}
+                onRetryGeneration={retryLastGeneration}
+                onClearError={() => {
+                  setGenerationError(null);
+                  setGenerationErrorDetail(null);
+                }}
+                lastEngineNotice={lastEngineNotice}
+                uploadPromptBanner={uploadPromptBanner}
+                onDismissUploadBanner={() => setUploadPromptBanner(false)}
+                apiKeys={apiKeys}
+                studioForm={studioForm}
+                setStudioForm={setStudioForm}
+                recipes={allRecipes}
+                onSaveRecipe={handleSaveRecipe}
+                onApplyRecipe={handleApplyRecipe}
+                onDeleteRecipe={handleDeleteRecipe}
+              />
+            )}
 
-        {activeTab === 'prompts' && (
-          <PromptLibraryView
-            onUseInStudio={(item, filledPrompt) => {
-              setStudioForm((prev) => ({
-                ...prev,
-                prompt: filledPrompt,
-                negativePrompt:
-                  item.negativePromptNo || item.negativePromptEn || '',
-                genre: item.genre,
-                qualityTier: item.recommendedTier || prev.qualityTier,
-                aspectRatio: item.aspectRatio || prev.aspectRatio,
-                lens: item.lens || prev.lens,
-                lighting: item.lighting || prev.lighting,
-                specialistModel: item.specialistModel || prev.specialistModel,
-                isInterior: false,
-              }));
-              setActiveTab('studio');
-            }}
-            onUseInVideo={(_item, filledPrompt) => {
-              setVideoExternalPrompt(filledPrompt);
-              setActiveTab('video');
-            }}
-          />
-        )}
+            {activeTab === 'linkedin' && (
+              <LinkedInStudioView
+                selectedItem={selectedItem}
+                apiKeys={apiKeys}
+                onSaveApiKeys={setApiKeys}
+                onGeneratePortrait={handleGenerate}
+                isGenerating={isGenerating}
+                progressMessage={progressEvent?.message}
+                generationError={generationError}
+                onClearError={() => {
+                  setGenerationError(null);
+                  setGenerationErrorDetail(null);
+                }}
+                lastEngineNotice={lastEngineNotice}
+                onRetryGeneration={retryLastGeneration}
+              />
+            )}
 
-        {activeTab === 'guide' && (
-          <GuideAndModelsView
-            onApplySetupToStudio={(setup) => {
-              setStudioForm((prev) => ({
-                ...prev,
-                prompt: setup.prompt,
-                genre: setup.genre,
-                aspectRatio: setup.aspectRatio,
-                lens: setup.lens,
-                lighting: setup.lighting,
-                specialistModel: setup.specialistModel,
-                isInterior: false,
-              }));
-              setUploadPromptBanner(Boolean(setup.openUploadHint));
-              setActiveTab('studio');
-            }}
-          />
-        )}
+            {activeTab === 'video' && (
+              <VideoStudioView
+                items={allItems}
+                selectedItem={selectedItem}
+                onSelectItem={(item) => setSelectedId(item.id)}
+                apiKeys={apiKeys}
+                onRecordCostNok={(nok) =>
+                  setTotalSpentNok((prev) => Number((prev + nok).toFixed(2)))
+                }
+                externalMotionPrompt={videoExternalPrompt}
+              />
+            )}
 
-        {activeTab === 'graph' && (
-          <AgentGraphView
-            selectedItem={selectedItem}
-            onSendPromptToStudio={(prompt) => {
-              setStudioForm((prev) => ({ ...prev, prompt, isInterior: false }));
-              setActiveTab('studio');
-            }}
-          />
-        )}
+            {activeTab === 'interior' && (
+              <InteriorView
+                onOpenStudio={(image, prompt) => {
+                  setStudioForm((prev) => ({
+                    ...prev,
+                    prompt,
+                    referenceImageDataUrl: image,
+                    genre: 'architecture',
+                    specialistModel: image ? 'flux_kontext_edit' : 'auto',
+                    lens: 'auto',
+                    lighting: 'auto',
+                    isInterior: true,
+                  }));
+                  setActiveTab('studio');
+                }}
+              />
+            )}
 
-        {activeTab === 'darkroom' && (
-          <DarkroomView
-            item={selectedItem}
-            apiKeys={apiKeys}
-            initialTool={darkroomTool}
-            onSaveEditedCopy={handleSaveDarkroomCopy}
-            onRecordCostNok={(nok) =>
-              setTotalSpentNok((prev) => Number((prev + nok).toFixed(2)))
-            }
-          />
-        )}
+            {activeTab === 'prompts' && (
+              <PromptLibraryView
+                onUseInStudio={(item, filledPrompt) => {
+                  setStudioForm((prev) => ({
+                    ...prev,
+                    prompt: filledPrompt,
+                    negativePrompt: item.negativePromptNo || item.negativePromptEn || '',
+                    genre: item.genre,
+                    qualityTier: item.recommendedTier || prev.qualityTier,
+                    aspectRatio: item.aspectRatio || prev.aspectRatio,
+                    lens: item.lens || prev.lens,
+                    lighting: item.lighting || prev.lighting,
+                    specialistModel: item.specialistModel || prev.specialistModel,
+                    isInterior: false,
+                  }));
+                  setActiveTab('studio');
+                }}
+                onUseInVideo={(_item, filledPrompt) => {
+                  setVideoExternalPrompt(filledPrompt);
+                  setActiveTab('video');
+                }}
+              />
+            )}
 
-        {activeTab === 'gallery' && (
-          <GalleryView
-            items={allItems}
-            onUseRecipeInStudio={handleUseRecipeInStudio}
-            onOpenInDarkroom={handleOpenInDarkroom}
-            onToggleFavorite={handleToggleFavorite}
-            onDeleteItem={handleDeleteUserItem}
-            onExportLibraryJson={() => exportStudioLibraryJson(userItems)}
-            onImportLibraryJson={handleImportJsonFile}
-          />
-        )}
+            {activeTab === 'guide' && (
+              <GuideAndModelsView
+                onApplySetupToStudio={(setup) => {
+                  setStudioForm((prev) => ({
+                    ...prev,
+                    prompt: setup.prompt,
+                    genre: setup.genre,
+                    aspectRatio: setup.aspectRatio,
+                    lens: setup.lens,
+                    lighting: setup.lighting,
+                    specialistModel: setup.specialistModel,
+                    isInterior: false,
+                  }));
+                  setUploadPromptBanner(Boolean(setup.openUploadHint));
+                  setActiveTab('studio');
+                }}
+              />
+            )}
 
-        {activeTab === 'economy' && (
-          <EconomySettingsView
-            apiKeys={apiKeys}
-            onSaveApiKeys={setApiKeys}
-            totalSpentNok={totalSpentNok}
-            sessionGenerations={userItems.length}
-            onResetLedger={() => setTotalSpentNok(0)}
-            serverPinProtected={serverPinProtected}
-            serverPinUnlocked={serverPinUnlocked}
-            serverBudget={serverBudget}
-            keyStorage={keyStorage}
-          />
-        )}
-        </Suspense>
+            {activeTab === 'graph' && (
+              <AgentGraphView
+                selectedItem={selectedItem}
+                onSendPromptToStudio={(prompt) => {
+                  setStudioForm((prev) => ({ ...prev, prompt, isInterior: false }));
+                  setActiveTab('studio');
+                }}
+              />
+            )}
+
+            {activeTab === 'darkroom' && (
+              <DarkroomView
+                item={selectedItem}
+                apiKeys={apiKeys}
+                initialTool={darkroomTool}
+                onSaveEditedCopy={handleSaveDarkroomCopy}
+                onRecordCostNok={(nok) =>
+                  setTotalSpentNok((prev) => Number((prev + nok).toFixed(2)))
+                }
+              />
+            )}
+
+            {activeTab === 'gallery' && (
+              <GalleryView
+                items={allItems}
+                onUseRecipeInStudio={handleUseRecipeInStudio}
+                onOpenInDarkroom={handleOpenInDarkroom}
+                onToggleFavorite={handleToggleFavorite}
+                onDeleteItem={handleDeleteUserItem}
+                onExportLibraryJson={() => exportStudioLibraryJson(userItems)}
+                onImportLibraryJson={handleImportJsonFile}
+              />
+            )}
+
+            {activeTab === 'economy' && (
+              <EconomySettingsView
+                apiKeys={apiKeys}
+                onSaveApiKeys={setApiKeys}
+                totalSpentNok={totalSpentNok}
+                sessionGenerations={userItems.length}
+                onResetLedger={() => setTotalSpentNok(0)}
+                serverPinProtected={serverPinProtected}
+                serverPinUnlocked={serverPinUnlocked}
+                serverBudget={serverBudget}
+                keyStorage={keyStorage}
+              />
+            )}
+          </Suspense>
         </ErrorBoundary>
       </main>
     </div>

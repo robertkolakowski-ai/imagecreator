@@ -1,5 +1,6 @@
 import React from 'react';
-import { PinBadge as BasePinBadge, ringClass as baseRingClass } from './pinHelpers';
+import { PinBadge as BasePinBadge } from './pinHelpers';
+import { ringClass as baseRingClass } from './ringClass';
 
 interface Props {
   activePin: number;
@@ -8,9 +9,6 @@ interface Props {
 
 /** Illustrert skjermbilde: Video Studio. */
 export const VideoScreen: React.FC<Props> = ({ activePin, setPin }) => {
-  const PinBadge: React.FC<{ n: number; className?: string }> = ({ n, className }) => (
-    <BasePinBadge n={n} className={className} activePin={activePin} setPin={setPin} />
-  );
   const ringClass = (n: number) => baseRingClass(activePin, n);
 
   return (
@@ -18,12 +16,18 @@ export const VideoScreen: React.FC<Props> = ({ activePin, setPin }) => {
       <div className="col-span-12 sm:col-span-5 space-y-2">
         {/* ① Videomotorer */}
         <div
+          role="presentation"
           onClick={() => setPin(1)}
           className={`rounded-xl p-2.5 bg-[#0D101A] space-y-1.5 relative cursor-pointer transition-all ${ringClass(
             1
           )}`}
         >
-          <PinBadge n={1} className="absolute -top-2 -left-2" />
+          <BasePinBadge
+            n={1}
+            className="absolute -top-2 -left-2"
+            activePin={activePin}
+            setPin={setPin}
+          />
           <div className="font-semibold text-white">1. Velg Videomotor</div>
           <div className="p-1.5 rounded-lg bg-indigo-500/20 border border-indigo-400/50 flex items-center justify-between">
             <span className="text-white font-medium">Kino-Kameramotor HD</span>
@@ -43,15 +47,19 @@ export const VideoScreen: React.FC<Props> = ({ activePin, setPin }) => {
 
         {/* ② Kamerabane & Atmosfære */}
         <div
+          role="presentation"
           onClick={() => setPin(2)}
           className={`rounded-xl p-2.5 bg-[#0D101A] space-y-1.5 relative cursor-pointer transition-all ${ringClass(
             2
           )}`}
         >
-          <PinBadge n={2} className="absolute -top-2 -left-2" />
-          <div className="font-semibold text-white">
-            2. Kamerabane & Atmosfære
-          </div>
+          <BasePinBadge
+            n={2}
+            className="absolute -top-2 -left-2"
+            activePin={activePin}
+            setPin={setPin}
+          />
+          <div className="font-semibold text-white">2. Kamerabane & Atmosfære</div>
           <div className="text-[11px] text-indigo-200">
             ✓ Rolig Kino-Zoom Inn · + Nordisk Snødrev
           </div>
@@ -60,12 +68,18 @@ export const VideoScreen: React.FC<Props> = ({ activePin, setPin }) => {
 
       {/* ③ Videospiller */}
       <div
+        role="presentation"
         onClick={() => setPin(3)}
         className={`col-span-12 sm:col-span-7 rounded-xl overflow-hidden relative bg-black aspect-[16/10] cursor-pointer transition-all ${ringClass(
           3
         )}`}
       >
-        <PinBadge n={3} className="absolute top-2 left-2" />
+        <BasePinBadge
+          n={3}
+          className="absolute top-2 left-2"
+          activePin={activePin}
+          setPin={setPin}
+        />
         <img
           src="/showcase/nordic-architecture.jpg"
           alt="5 sekunders HD Video"
@@ -78,9 +92,7 @@ export const VideoScreen: React.FC<Props> = ({ activePin, setPin }) => {
                 ▶
               </span>
               <div>
-                <div className="text-white font-semibold">
-                  00:05 HD Loop · 30 fps
-                </div>
+                <div className="text-white font-semibold">00:05 HD Loop · 30 fps</div>
                 <div className="text-[11px] text-emerald-300 font-mono">
                   Klar til nedlasting (.mp4 / .webm)
                 </div>

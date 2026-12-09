@@ -1,5 +1,6 @@
 export { cn, focusRing, touchMin } from './cn';
-export { Button, buttonVariants, buttonSizes } from './Button';
+export { Button } from './Button';
+export { buttonVariants, buttonSizes } from './buttonStyles';
 export type { ButtonProps, ButtonVariant, ButtonSize } from './Button';
 export { IconButton } from './IconButton';
 export type { IconButtonProps } from './IconButton';
