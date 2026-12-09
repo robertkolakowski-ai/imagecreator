@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Check,
   Download,
@@ -23,6 +23,7 @@ interface VideoStudioViewProps {
   onSelectItem: (item: StudioImageItem) => void;
   apiKeys: ProviderApiKeys;
   onRecordCostNok: (nok: number) => void;
+  externalMotionPrompt?: string | null;
 }
 
 export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
@@ -31,6 +32,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
   onSelectItem,
   apiKeys,
   onRecordCostNok,
+  externalMotionPrompt,
 }) => {
   const [customImageUrl, setCustomImageUrl] = useState<string | null>(null);
   const [motionPresetId, setMotionPresetId] =
@@ -38,6 +40,12 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
   const [motionPromptNo, setMotionPromptNo] = useState<string>(
     VIDEO_MOTION_PRESETS[0].aiMotionPromptNo
   );
+
+  useEffect(() => {
+    if (externalMotionPrompt && externalMotionPrompt.trim()) {
+      setMotionPromptNo(externalMotionPrompt);
+    }
+  }, [externalMotionPrompt]);
   const [atmosphere, setAtmosphere] =
     useState<AtmosphereParticleEffect>('none');
   const [engine, setEngine] = useState<VideoEngineChoice>('cinema_free');

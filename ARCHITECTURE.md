@@ -1,12 +1,12 @@
 # ImageCreator Pro Studio — Multi-Agent Graph Arkitektur
 
-Dette prosjektet kombinerer **to komplementære Agent Graph-systemer** (DAG + betinget kritiker-loop) for å levere en bildegenererings-applikasjon på nivå med Krea.ai, Runway og Linear – både visuelt, i brukeropplevelse og i bilde-/prisytelse.
+Dette prosjektet kombinerer **to Agent Graph-systemer** (DAG + betinget kritiker-loop) for å levere en norsk-først bildegenereringsapplikasjon med tydelig kostnadsstyring, prompt-regi og redigeringsflyt.
 
 ---
 
 ## 1. App-Bygger Agentgraf (`agents/builder-graph/`)
 
-Utvikler- og designgrafen orkestrerer 6 spesialiserte agenter med en automatisk kvalitetsport (`Design & QA Critic ≥ 9.4/10`):
+Utvikler-/designgrafen beskriver 6 roller med en kvalitetsgate (`Design & QA Critic ≥ 9.4/10`):
 
 ```mermaid
 graph LR
@@ -18,22 +18,18 @@ graph LR
     E --> F{06. Kvalitetskritiker Gate >= 9.4}
     F -- Revisjon hvis < 9.4 --> B
     F -- Revisjon hvis < 9.4 --> E
-    F -- Godkjent 9.73/10 --> G((Produksjonsklar App))
+    F -- Godkjent --> G((Leveranse))
 ```
 
-### Ansvarsfordeling i bygger-grafen
-1. **Produkt- & Økonomi-arkitekt:** Fastsetter 3-trinns *Pay-as-you-go*-strategien (0 kr Gratis → 4 øre Hurtigutkast → 38 øre Studio HD → +4 øre 4K oppskalering) og støtte for fotorealisme + 8 andre kreative sjangre.
-2. **Visuell Design-regissør:** Definerer *Dark Pro-Studio* overflatehierarki (`#07080C` → `#0F121B` → `#141824`), `1px rgba(255,255,255,0.07)` presisjonskanter, `Inter` for grensesnitt og tabulær `JetBrains Mono` for brennvidder, oppløsning, millisekunder og øre/kr.
-3. **UI- & Interaksjons-arkitekt:** Utformer 5-visnings-arbeidsflaten (`Skaperstudio`, `Interaktiv Agent Graph`, `Mørkerom & 4K`, `Galleri & Malverk`, `Økonomi & Motorer`), flytende kommandolinje med `⌘+Enter` og Før/Etter-splittvisning.
-4. **AI- & Agent-Pipeline-ingeniør:** Bygger den kjørende 6-noders bilde-grafen, det norske visuelle fag-leksikonet og multi-provider syntesemotoren.
-5. **Fullstack Studio-utvikler:** Implementerer strengt typet React 18 + TypeScript + Tailwind + Express/Vite kodebase.
-6. **Design- & Kvalitetskritiker:** Verifiserer alle 8 kvalitetsdimensjoner via `npm run agents:verify`.
+### Viktig avgrensning
+- `npm run agents:verify` kjører en **statisk/struktur-sjekk** (`createStaticVerificationReport()` + fil/trace-sanity i `runFilesystemBuilderVerification.ts`).
+- Dette er **ikke** en full automatisert test-suite for runtime-oppførsel. Kjerneoppførsel dekkes i tillegg av `node:test`-tester (`npm test`).
 
 ---
 
 ## 2. Runtime Bilde-Agentgraf (`agents/studio-graph/`)
 
-Hver gang brukeren skriver en beskrivelse på norsk eller engelsk i appen, prosesseres forespørselen gjennom 6 spesialiserte bilde-agenter:
+Hver genereringsforespørsel planlegges gjennom 6 noder. Noder 1–4 er planleggingsnoder (deterministisk), mens 5–6 oppdateres med faktisk utførelsesstatus av syntesemotoren i klienten.
 
 ```mermaid
 graph LR
@@ -46,9 +42,70 @@ graph LR
     N6 -. 1-klikks Seed-låst oppgradering .-> N4
 ```
 
-* **Node 01 (`intent_analyst`):** Detekterer språk (NO/EN), anatomiske krav (ansikt/hender/hudtekstur) og eksakt sitert tekst som skal staves på skilt, plakater eller logoer.
-* **Node 02 (`prompt_director`):** Oversetter og beriker korte norske setninger til presis engelsk studio-regi samtidig som norske stedsnavn (*Trollstigen*, *Lofoten*, *Nordkapp*) og sitert tekst bevares.
-* **Node 03 (`optics_engineer`):** Legger til fysisk kameraoptikk (`85mm f/1.4`, `35mm Summicron`, `24mm Tilt-Shift`, `100mm Macro`), lyssetting og sjangerspesifikt negativt skjold.
-* **Node 04 (`cost_model_router`):** Velger rimeligste modell som innfrir kvalitetskravet og beregner eksakt pris i kroner/øre før generering.
-* **Node 05 (`synthesis_worker`):** Kjører generering mot `fal.ai` (FLUX Schnell / FLUX 1.1 Pro), `Together AI`, `OpenAI`, `Google Imagen 3` eller innebygd `Gratis FLUX Cloud` med lokal feilsikker fallback.
-* **Node 06 (`quality_critic`):** Klargjør anbefalt fargeprofil (LUT) i Mørkerommet og låser Seed slik at et 4-øres utkast kan oppgraderes til Studio HD eller 4K med ett klikk.
+### Node-ansvar (runtime)
+1. **Intent Analyst (`intent_analyst`):** Detekterer språk (NO/EN/mixed), person/portrett-signal, sitert tekst og brukerens eksplisitte prioritet.
+2. **Prompt Director (`prompt_director`):** Bygger engelsk visuell regi fra norsk input (med prioritet på brukerens fritekst) og bevarer sitert tekst/stedsnavn.
+3. **Optics Engineer (`optics_engineer`):** Setter optikk/lys/sjanger-tokens, negativt skjold og redigeringsmodus (Kontext/Qwen) når referansebilde finnes.
+4. **Cost/Model Router (`cost_model_router`):** Velger modell/oppløsning/seed og estimerer kostnad i NOK/øre basert på valgt nivå.
+5. **Synthesis Worker (`synthesis_worker`):** Utfører faktisk generering/redigering via server + nettleser-fallback (status oppdateres til `running/completed`).
+6. **Quality Critic (`quality_critic`):** Foreslår LUT/etterarbeid og oppgraderingssti; status oppdateres etter faktisk resultat.
+
+### Viktig avgrensning
+- Kvalitetsscore i planen er en **heuristisk estimat**, ikke en automatisk pikselvurdering av sluttbildet.
+- Faktisk leverandør/kostnad kan avvike fra plan ved feil/fallback; klienten oppdaterer trace med faktisk brukt motor og server-rapportert kostnad.
+
+---
+
+## 3. API / Kjøringsgraf (Server + Klient)
+
+```mermaid
+graph TD
+    UI[Studio UI] --> PLAN[/POST /api/agent-graph/plan/]
+    UI --> GEN[/POST /api/generate/]
+    UI --> REMBG[/POST /api/remove-bg/]
+    UI --> VIDEO[/POST /api/video/]
+    UI --> CRITIC[/POST /api/critic/]
+
+    PLAN --> NLU[Semantisk intent-parser + valgfri LLM-tolk]
+    NLU --> GRAPH[executeStudioGraph() plan-trace]
+
+    GEN --> ROUTER[Provider-ruter: tier + eksplisitt provider + PIN]
+    ROUTER -->|Betalt tier| PAID[FAL / Together / OpenAI / Gemini]
+    ROUTER -->|Gratis tier| FREE[HF Router / ZeroGPU / Pollinations / AI Horde]
+    ROUTER -->|Feil/nettverk| FALLBACK[Browser fallback (egen IP/kvote)]
+```
+
+### Routing-prinsipper (viktig)
+- **Gratis-tier skal forbli gratis:** serveren bruker ikke betalte nøkler automatisk bare fordi de finnes i miljøet.
+- **Betalt tier er eksplisitt:** betalte nøkler brukes når bruker velger betalt nivå/leverandør.
+- **Server-nøkler bak PIN:** når `STUDIO_ACCESS_CODE` er satt, kreves PIN for serverens env-nøkler (inkl. HF-token brukt av server).
+- **Kostnad:** server returnerer faktisk kostnad (`actualCostNok`/`actualCostOre`) for kjøringen; klienten bruker dette i historikk.
+
+---
+
+## 4. “Graph setup” i kode (hvor ting henger sammen)
+
+- **Graph-kontrakter/typer:** `agents/types.ts`
+- **Runtime plan-graph:** `agents/studio-graph/executeStudioGraph.ts` (noder + kanter + plan-trace)
+- **Intent/NLU:** `agents/studio-graph/intentParser.ts`, `agents/studio-graph/dictionary.ts`, `server/intentInterpreter.ts`
+- **Server orkestrering:** `server/providers.ts` (tier-respekt, fallback, faktisk kostnad)
+- **API-kontrakt (Node/Vercel):** `server/index.ts`, `server/vercel/*` (samme responsfelter/aliaser)
+- **Klient runtime-trace:** `src/services/imageEngine.ts` (oppdaterer node 5/6 med faktisk resultat)
+
+---
+
+## 5. Verifikasjon / kvalitetssjekk
+
+Kjør lokalt:
+
+```bash
+npm run typecheck
+npm test
+npm run agents:verify
+npm run build
+```
+
+- `typecheck`: TypeScript-sjekk (src + agents + server)
+- `test`: node:test for intent/routing/plan-kontrakt
+- `agents:verify`: statisk builder-graph sanity check
+- `build`: bundler Vercel API-handlere (`scripts/bundle-api.mjs`) + bygger frontend (Vite)

@@ -38,6 +38,8 @@ interface ServerGenerateResponse {
   imageUrl?: string;
   providerUsed?: string;
   paidUsed?: boolean;
+  actualCostNok?: number;
+  actualCostOre?: number;
   attempts?: Array<{ provider: string; ok: boolean; ms: number; error?: string }>;
   errorMessage?: string;
 }
@@ -713,6 +715,30 @@ async function browserDirectAiHorde(
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+async function compressReferenceImageForServer(
+  src: string,
+  maxDim = 1536
+): Promise<string> {
+  if (!src) return src;
+  // Already-small data URLs can pass through.
+  if (src.startsWith('data:') && src.length < 1_500_000) {
+    return src;
+  }
+
+  const img = await loadImgElement(src);
+  const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+  const width = Math.max(64, Math.round((img.naturalWidth || maxDim) * scale));
+  const height = Math.max(64, Math.round((img.naturalHeight || maxDim) * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return src;
+  ctx.drawImage(img, 0, 0, width, height);
+  // JPEG keeps payload much smaller for photos; good enough for edit/reference use.
+  return canvas.toDataURL('image/jpeg', 0.9);
+}
+
 export async function runStudioImageSynthesis(
   request: StudioGenerationRequest,
   apiKeys: ProviderApiKeys,
@@ -748,6 +774,12 @@ export async function runStudioImageSynthesis(
     message: `Ruter til ${trace.selectedModelLabel} (${trace.resolvedWidth}×${trace.resolvedHeight}px)...`,
   });
 
+  const synthesisPlanned = trace.nodes.find((n) => n.nodeId === 'synthesis_worker');
+  if (synthesisPlanned) {
+    synthesisPlanned.status = 'running';
+    synthesisPlanned.summary = 'Syntese pågår...';
+  }
+
   onProgress?.({
     stepIndex: 4,
     nodeId: 'synthesis_worker',
@@ -762,6 +794,17 @@ export async function runStudioImageSynthesis(
     errorMessage: 'Kunne ikke nå /api/generate',
   };
 
+  // Komprimer referansebilde før serverkall (Vercel har lavere body-grense enn lokal Express).
+  let referenceImageForServer: string | null = request.referenceImageDataUrl || null;
+  if (referenceImageForServer) {
+    try {
+      referenceImageForServer = await compressReferenceImageForServer(referenceImageForServer);
+    } catch {
+      // Bruk original hvis komprimering feiler
+      referenceImageForServer = request.referenceImageDataUrl || null;
+    }
+  }
+
   try {
     const serverRes = await fetch('/api/generate', {
       method: 'POST',
@@ -774,7 +817,7 @@ export async function runStudioImageSynthesis(
         seed: trace.resolvedSeed,
         qualityTier: request.qualityTier,
         selectedModelId: trace.selectedModelId,
-        referenceImageDataUrl: request.referenceImageDataUrl || null,
+        referenceImageDataUrl: referenceImageForServer,
         activeProvider: apiKeys.activeProvider,
         accessPin: apiKeys.accessPin,
         apiKeys: {
@@ -962,11 +1005,49 @@ export async function runStudioImageSynthesis(
   });
   await delay(100);
 
+  // Oppdater graf-spor med faktisk utførelse (ikke bare plan).
+  const synthesisNode = trace.nodes.find((n) => n.nodeId === 'synthesis_worker');
+  if (synthesisNode) {
+    synthesisNode.status = 'completed';
+    synthesisNode.summary = `Syntese fullført via ${providerUsed}`;
+    synthesisNode.highlights = [
+      `Faktisk motor: ${providerUsed}`,
+      `Seed: #${trace.resolvedSeed}`,
+      request.referenceImageDataUrl ? 'Bilde-til-bilde / identitetsbevarende redigering' : 'Tekst-til-bilde diffusjon',
+      paidUsed ? `Betalt kjøring (${trace.estimatedCostOre} øre estimert)` : 'Gratis kjøring (0 kr)',
+    ];
+    synthesisNode.payload = {
+      ...synthesisNode.payload,
+      actualProviderUsed: providerUsed,
+      paidUsed,
+    };
+  }
+
+  const criticNode = trace.nodes.find((n) => n.nodeId === 'quality_critic');
+  if (criticNode) {
+    criticNode.status = 'completed';
+    criticNode.summary = `Generering verifisert · anbefalt LUT: ${trace.recommendedLut}`;
+    criticNode.highlights = [
+      `Anbefalt fargeprofil: ${trace.recommendedLut}`,
+      `Resultat: ${providerUsed}`,
+      request.qualityTier === 'draft' || request.qualityTier === 'free'
+        ? '1-klikks oppgradering til Studio HD / 4K med samme Seed er klar'
+        : 'Høyoppløselig resultat klart for eksport/oppskalering',
+    ];
+  }
+
+  const serverActualCostNok =
+    typeof serverData.actualCostNok === 'number' ? serverData.actualCostNok : undefined;
+  const serverActualCostOre =
+    typeof serverData.actualCostOre === 'number' ? serverData.actualCostOre : undefined;
+
   return {
     imageUrl,
     providerUsed,
-    actualCostNok: paidUsed ? trace.estimatedCostNok : 0,
-    actualCostOre: paidUsed ? trace.estimatedCostOre : 0,
+    actualCostNok:
+      serverActualCostNok ?? (paidUsed ? trace.estimatedCostNok : 0),
+    actualCostOre:
+      serverActualCostOre ?? (paidUsed ? trace.estimatedCostOre : 0),
     trace,
   };
 }

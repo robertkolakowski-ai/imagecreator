@@ -171,7 +171,7 @@ export async function interpretStudioInstructionServer(
     (pinOk ? process.env.TOGETHER_API_KEY?.trim() : '') ||
     '';
   const hfToken =
-    input.apiKeys?.hfToken?.trim() || process.env.HF_TOKEN?.trim() || '';
+    input.apiKeys?.hfToken?.trim() || (pinOk ? process.env.HF_TOKEN?.trim() : '') || '';
 
   const userPayloadText = [
     `Mode: ${input.isImageEdit ? 'IMAGE_EDIT (preserve subject identity unless told otherwise)' : `NEW_IMAGE (${input.genre})`}`,

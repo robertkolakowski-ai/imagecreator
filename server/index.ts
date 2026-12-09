@@ -10,7 +10,11 @@ import {
 import { APP_BUILDER_BLUEPRINT } from '../agents/builder-graph/blueprint';
 import { runFilesystemBuilderVerification } from '../agents/builder-graph/runVerification';
 import { StudioGenerationRequest } from '../agents/types';
-import { isRequestPinAuthorized, isServerPinConfigured } from './auth';
+import {
+  getPublicServerKeyConfig,
+  isRequestPinAuthorized,
+  isServerPinConfigured,
+} from './auth';
 import { executeServerImageSynthesis, ServerGenerateInput } from './providers';
 import {
   executeBackgroundRemoval,
@@ -39,21 +43,19 @@ async function startServer() {
       req.headers['x-studio-pin'] || req.headers['x-studio-access-code'];
     const pinStr = Array.isArray(pinHeader) ? pinHeader[0] : pinHeader;
     const authorized = isRequestPinAuthorized(pinStr);
+    const pinProtected = isServerPinConfigured();
     res.json({
       status: 'ok',
       service: 'ImageCreator Pro Studio',
       studioGraphVersion: STUDIO_RUNTIME_BLUEPRINT.version,
       builderGraphVersion: APP_BUILDER_BLUEPRINT.version,
-      pinProtected: isServerPinConfigured(),
+      agentGraphs: ['app-builder-graph', 'studio-runtime-graph'],
+      pinProtected,
       pinAuthorized: authorized,
+      // Backward-compat alias (older frontend builds looked for pinValid)
       pinValid: authorized,
-      serverKeysConfigured: {
-        fal: Boolean(process.env.FAL_KEY),
-        hf: Boolean(process.env.HF_TOKEN),
-        together: Boolean(process.env.TOGETHER_API_KEY),
-        openai: Boolean(process.env.OPENAI_API_KEY),
-        gemini: Boolean(process.env.GEMINI_API_KEY),
-      },
+      serverKeysConfigured: getPublicServerKeyConfig(authorized),
+      serverKeysVisible: !pinProtected || authorized,
       timestamp: new Date().toISOString(),
     });
   });
@@ -63,6 +65,8 @@ async function startServer() {
       studioGraph: STUDIO_RUNTIME_BLUEPRINT,
       builderGraph: APP_BUILDER_BLUEPRINT,
       verification: runFilesystemBuilderVerification(),
+      // Backward-compat alias
+      runtimeGraph: STUDIO_RUNTIME_BLUEPRINT,
     });
   });
 
@@ -147,6 +151,8 @@ async function startServer() {
         ok: false,
         allowBrowserFallback: true,
         attempts: [],
+        actualCostNok: 0,
+        actualCostOre: 0,
         errorMessage:
           error instanceof Error ? error.message : 'Uventet serverfeil under bildegenerering',
       });

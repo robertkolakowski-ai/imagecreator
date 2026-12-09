@@ -9,10 +9,12 @@ En norskspråklig **Dark Pro-Studio** applikasjon for AI-bildegenerering drevet 
 Prosjektet er ferdig konfigurert med `vercel.json` og Serverless Functions i `api/`:
 
 1. Gå til **[vercel.com/new](https://vercel.com/new)** og velg GitHub-repoet **`robertkolakowski-ai/imagecreator`**.
-2. *(Valgfritt, men anbefalt for raskest toppkvalitet)* Åpne **Environment Variables** i Vercel før du trykker Deploy og legg inn én eller flere av:
-   - `HF_TOKEN` = gratis token fra [huggingface.co/settings/tokens](https://huggingface.co/settings/tokens) *(0 kr, uten bankkort – gir rask FLUX.1-schnell tilgang)*
-   - `FAL_KEY` = nøkkel fra [fal.ai](https://fal.ai) *(Pay-as-you-go: ~4 øre per bilde for FLUX Schnell, ~38 øre for FLUX 1.1 Pro HD)*
+2. *(Valgfritt)* Åpne **Environment Variables** i Vercel før du trykker Deploy og legg inn én eller flere av:
+   - `HF_TOKEN` = gratis token fra [huggingface.co/settings/tokens](https://huggingface.co/settings/tokens) *(0 kr, uten bankkort – kan gi bedre gratis ZeroGPU-kvote)*
+   - `FAL_KEY` = nøkkel fra [fal.ai](https://fal.ai) *(Pay-as-you-go: brukes kun når du velger betalt nivå/modell i appen)*
 3. Klikk **Deploy** – både frontend og `/api/*`-backend er live på eget domene i løpet av ~45 sekunder!
+
+**Kostnadssikkerhet:** Gratis-nivået (`0 kr`) bruker gratis motorer. Serverens betalte nøkler brukes ikke automatisk bare fordi de er konfigurert; de brukes når du velger et betalt kvalitetsnivå/leverandør. Hvis du setter `STUDIO_ACCESS_CODE`, låses serverens env-nøkler bak PIN.
 
 ---
 
@@ -40,7 +42,12 @@ npm start
 ## Høydepunkter i arkitekturen
 
 - **Dobbel Agent Graph-arkitektur (`agents/`):**
-  - **Runtime Bilde-Agentgraf (6 noder):** Intensjonsanalyse → Fullspråklig Norsk-til-Engelsk oversettelse & Magisk Prompt → Virtuell kameraoptikk & lys → Pris-/modellruter → Syntesemotor → Kvalitetskritiker.
-  - **App-Bygger Agentgraf (6 noder + QA-kritiker):** Verifiseres med `npm run agents:verify`.
+  - **Runtime Bilde-Agentgraf (6 noder):** Intensjonsanalyse → Norsk-til-engelsk visuell regi (med bruker-prioritet) → virtuell optikk/lys → pris-/modellrute → syntesemotor → kvalitets-/LUT-anbefaling.
+  - **App-Bygger Agentgraf (6 noder + QA-gate):** Struktur-sjekk med `npm run agents:verify` (ikke en full E2E-test).
 - **Innebygd Pro Mørkerom & 4K Eksport:**
-  - 8 kino- og fotofargeprofiler (*Kodak Portra 400*, *Nordisk Skumring*, *Leica Monochrom*, m.fl.), eksponering, kontrast, fargetemperatur, skarphet, vignett, 35mm filmkorn, tekstoverlegg og eksport i **PNG**, **JPG** eller **WebP** opptil **4K**.
+  - 8 kino- og fotofargeprofiler (*Kodak Portra 400*, *Nordisk Skumring*, *Leica Monochrom*, m.fl.), eksponering, kontrast, fargetemperatur, skarphet, vignett, 35mm filmkorn, tekstoverlegg og eksport i **PNG**, **JPG** eller **WebP** (inkl. oppskalering i nettleser).
+- **Kvalitetssikring / verifikasjon:**
+  - `npm run typecheck` (TypeScript)
+  - `npm test` (node:test for intent/ruting/plan-kontrakt)
+  - `npm run agents:verify` (builder-graph sanity check)
+  - `npm run build` (bundler `server/vercel/*` til `api/*` + bygger Vite-frontend)
