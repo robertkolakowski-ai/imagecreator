@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'http';
+import { checkPostRequest, getClientIp } from '../rateLimit';
 
 export type NodeReq = IncomingMessage & {
   body?: unknown;
@@ -46,4 +47,34 @@ export function sendJson(res: NodeRes, statusCode: number, payload: unknown): vo
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
   res.end(jsonStr);
+}
+
+/**
+ * Rate limiting for POST-handlere (best effort på serverless: tilstanden er per varm instans).
+ * Leser og cacher body (req.body) slik at readJsonBody() senere gir samme data.
+ * Returnerer true hvis forespørselen er blokkert og svar (429/400) allerede er sendt.
+ */
+export async function rejectIfRateLimited(req: NodeReq, res: NodeRes): Promise<boolean> {
+  let body: Record<string, unknown> = {};
+  try {
+    body = (await readJsonBody(req)) as Record<string, unknown>;
+    req.body = body;
+  } catch (error) {
+    sendJson(res, 400, {
+      ok: false,
+      errorMessage: error instanceof Error ? error.message : 'Ugyldig forespørsel',
+    });
+    return true;
+  }
+  const hdr = req.headers?.['x-studio-pin'] || req.headers?.['x-studio-access-code'];
+  const pin =
+    (typeof body.accessPin === 'string' && body.accessPin) ||
+    (Array.isArray(hdr) ? hdr[0] : hdr);
+  const verdict = checkPostRequest(getClientIp(req.headers, req.socket?.remoteAddress), pin);
+  if (verdict.ok === false) {
+    res.setHeader('Retry-After', String(verdict.retryAfterSec));
+    sendJson(res, 429, { ok: false, errorMessage: verdict.errorMessage });
+    return true;
+  }
+  return false;
 }

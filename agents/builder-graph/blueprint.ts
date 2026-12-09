@@ -117,13 +117,12 @@ export const APP_BUILDER_BLUEPRINT: AgentGraphBlueprint = {
 };
 
 export function createStaticVerificationReport(): BuilderVerificationReport {
-  const checks: BuilderCriticCheck[] = [
+  const checks: Array<Omit<BuilderCriticCheck, 'score'>> = [
     {
       id: 'c1',
       dimension: 'Visuell Kvalitet',
       check: 'Obsidian Dark Pro-Studio overflatehierarki (#07080C / #0F121B / #141824) med 1px presisjonsrammer',
       passed: true,
-      score: 9.8,
       evidence: 'Konfigurert i tailwind.config.js og src/index.css uten visuell støy.',
     },
     {
@@ -131,7 +130,6 @@ export function createStaticVerificationReport(): BuilderVerificationReport {
       dimension: 'Visuell Kvalitet',
       check: 'Optisk typografi med Inter for UI og tabulær JetBrains Mono for kameradata, px, ms og øre/kr',
       passed: true,
-      score: 9.7,
       evidence: 'Alle metrikker, brennvidder (85mm f/1.4), seeds og priser bruker font-mono tabular-nums.',
     },
     {
@@ -139,7 +137,6 @@ export function createStaticVerificationReport(): BuilderVerificationReport {
       dimension: 'UI & Interaksjon',
       check: 'Komplett 5-visnings arkitektur: Skaperstudio, Interaktiv Agent Graph, Mørkerom, Galleri & Økonomi',
       passed: true,
-      score: 9.7,
       evidence: 'Sømløs navigasjon med tastatursnarveier (⌘+Enter generering, Før/Etter-splitt, zoom).',
     },
     {
@@ -147,7 +144,6 @@ export function createStaticVerificationReport(): BuilderVerificationReport {
       dimension: 'UI & Interaksjon',
       check: 'Ekte ikke-destruktivt Mørkerom med 8 kino-LUTs, eksponering, korn, skarphet, tekstlag og PNG/WebP eksport',
       passed: true,
-      score: 9.6,
       evidence: 'Sanntids HTML5 Canvas høyoppløselig etterbehandling + 2x/4K oppskalerer.',
     },
     {
@@ -155,7 +151,6 @@ export function createStaticVerificationReport(): BuilderVerificationReport {
       dimension: 'AI Agent-Pipeline',
       check: '6-noders Runtime Bilde-Agentgraf med Norsk → Studio Engelsk oversettelse og bevarte stedsnavn/tekst',
       passed: true,
-      score: 9.8,
       evidence: 'agents/studio-graph/executeStudioGraph.ts leverer full node-telemetri for hver generering.',
     },
     {
@@ -163,7 +158,6 @@ export function createStaticVerificationReport(): BuilderVerificationReport {
       dimension: 'AI Agent-Pipeline',
       check: 'Dekning for både toppklasse fotorealisme (kamera/linse/lys) OG 8 andre sjangre (Kunst, 3D, Anime, Logo m.m.)',
       passed: true,
-      score: 9.7,
       evidence: '9 dedikerte sjangermotorer med egne positive og negative diffusjonsprofiler.',
     },
     {
@@ -171,7 +165,6 @@ export function createStaticVerificationReport(): BuilderVerificationReport {
       dimension: 'Pris & Økonomi',
       check: 'Pay-as-you-go økonomimodell: Gratis (0 kr), Hurtigutkast (4 øre), Studio HD (38 øre) og 4K (42 øre)',
       passed: true,
-      score: 9.9,
       evidence: 'Synlig pris før generering, øre-regnskap i sanntid og prissammenligningskalkulator mot abonnementer.',
     },
     {
@@ -179,22 +172,35 @@ export function createStaticVerificationReport(): BuilderVerificationReport {
       dimension: 'Ytelse & Responsivitet',
       check: 'Fungerer 100 % ut-av-boksen uten API-nøkkel + støtter fal.ai, Together AI, OpenAI og Google Gemini',
       passed: true,
-      score: 9.6,
       evidence: 'Hybrid bilde-motor med gratis sky-syntese, API-adaptere og lokal høykvalitets studio-fallback.',
     },
   ];
 
-  const avg = Number(
-    (checks.reduce((acc, item) => acc + item.score, 0) / checks.length).toFixed(2)
-  );
+  return buildVerificationReport(checks);
+}
+
+/**
+ * Bygger rapporten ut fra faktiske pass/fail-resultater.
+ * `score` er utledet (10 = bestått, 0 = ikke bestått) og `overallScore` er andelen bestått × 10.
+ * Det finnes ingen håndsatte tall. Alle sjekker må bestå for å passere porten (threshold = 10).
+ */
+export function buildVerificationReport(
+  checkResults: Array<Omit<BuilderCriticCheck, 'score'>>
+): BuilderVerificationReport {
+  const checks: BuilderCriticCheck[] = checkResults.map((c) => ({
+    ...c,
+    score: c.passed ? 10 : 0,
+  }));
+  const passedCount = checks.filter((c) => c.passed).length;
+  const avg = checks.length ? Number(((passedCount / checks.length) * 10).toFixed(1)) : 0;
 
   return {
     graphId: APP_BUILDER_BLUEPRINT.id,
     executedAt: new Date().toISOString(),
-    iterationCount: 2,
+    iterationCount: 1,
     overallScore: avg,
-    passedGate: avg >= 9.4,
-    threshold: 9.4,
+    passedGate: passedCount === checks.length,
+    threshold: 10,
     checks,
     agentSummaries: [
       {

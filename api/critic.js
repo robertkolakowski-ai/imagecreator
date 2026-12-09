@@ -1,11 +1,37 @@
 // Auto-bundled ESM Serverless Function for Vercel (zero relative .ts imports)
 
 // server/auth.ts
-function isRequestPinAuthorized(providedPin) {
+import { createHash, timingSafeEqual } from "crypto";
+function isServerPinConfigured() {
+  return Boolean(process.env.STUDIO_ACCESS_CODE?.trim());
+}
+function allowUnprotectedServerKeys() {
+  return process.env.ALLOW_UNPROTECTED_SERVER_KEYS?.trim().toLowerCase() === "true";
+}
+function sha256(value) {
+  return createHash("sha256").update(value, "utf8").digest();
+}
+function pinMatches(providedPin) {
   const required = process.env.STUDIO_ACCESS_CODE?.trim();
-  if (!required) return true;
-  if (!providedPin) return false;
-  return providedPin.trim() === required;
+  if (!required || !providedPin) return false;
+  return timingSafeEqual(sha256(providedPin.trim()), sha256(required));
+}
+function isRequestPinAuthorized(providedPin) {
+  if (!isServerPinConfigured()) return allowUnprotectedServerKeys();
+  return pinMatches(providedPin);
+}
+var SERVER_KEY_ENV = {
+  fal: "FAL_KEY",
+  hf: "HF_TOKEN",
+  together: "TOGETHER_API_KEY",
+  openai: "OPENAI_API_KEY",
+  gemini: "GEMINI_API_KEY"
+};
+function resolveServerKey(name, providedPin) {
+  const value = process.env[SERVER_KEY_ENV[name]]?.trim() || "";
+  if (!value) return "";
+  if (name === "hf" && !isServerPinConfigured()) return value;
+  return isRequestPinAuthorized(providedPin) ? value : "";
 }
 
 // agents/studio-graph/dictionary.ts
@@ -380,9 +406,8 @@ function parseImageDataUrl(dataUrl) {
   return { blob: new Blob([buf], { type: mime }), mime, b64 };
 }
 async function executeVisionPhotoCritic(input) {
-  const pinOk = isRequestPinAuthorized(input.accessPin);
-  const geminiKey = input.geminiKey?.trim() || (pinOk ? process.env.GEMINI_API_KEY?.trim() : "") || "";
-  const openaiKey = input.openaiKey?.trim() || (pinOk ? process.env.OPENAI_API_KEY?.trim() : "") || "";
+  const geminiKey = input.geminiKey?.trim() || resolveServerKey("gemini", input.accessPin) || "";
+  const openaiKey = input.openaiKey?.trim() || resolveServerKey("openai", input.accessPin) || "";
   const systemPrompt = `Du er en prisvinnende norsk fotograf og AI-bilderegiss\xF8r. Vurder dette bildet opp mot brukerens intensjon: "${input.originalPrompt}" (Sjanger: ${input.genre}).
 Svar KUN med gyldig JSON p\xE5 denne formen:
 {
@@ -462,6 +487,85 @@ Svar KUN med gyldig JSON p\xE5 denne formen:
   return { ok: false, usedVisionLlm: false };
 }
 
+// server/rateLimit.ts
+function createWindowLimiter(opts) {
+  const { max, windowMs } = opts;
+  const maxKeys = opts.maxKeys ?? 1e4;
+  const hits = /* @__PURE__ */ new Map();
+  let lastPrune = 0;
+  function prune(now) {
+    if (now - lastPrune < Math.min(windowMs, 6e4) && hits.size < maxKeys) return;
+    lastPrune = now;
+    for (const [key, stamps] of hits) {
+      const fresh = stamps.filter((t) => now - t < windowMs);
+      if (fresh.length === 0) hits.delete(key);
+      else hits.set(key, fresh);
+    }
+    while (hits.size >= maxKeys) {
+      const oldest = hits.keys().next().value;
+      if (oldest === void 0) break;
+      hits.delete(oldest);
+    }
+  }
+  function state(key, now) {
+    const stamps = (hits.get(key) || []).filter((t) => now - t < windowMs);
+    if (stamps.length >= max) {
+      const retryAfterSec = Math.max(1, Math.ceil((stamps[0] + windowMs - now) / 1e3));
+      return { stamps, result: { ok: false, retryAfterSec } };
+    }
+    return { stamps, result: { ok: true } };
+  }
+  return {
+    hit(key, now = Date.now()) {
+      prune(now);
+      const { stamps, result } = state(key, now);
+      if (!result.ok) {
+        hits.set(key, stamps);
+        return result;
+      }
+      stamps.push(now);
+      hits.set(key, stamps);
+      return result;
+    },
+    peek(key, now = Date.now()) {
+      return state(key, now).result;
+    },
+    size: () => hits.size
+  };
+}
+function envInt(name, fallback) {
+  const n = Number(process.env[name]);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
+}
+var postLimiter = createWindowLimiter({
+  max: envInt("RATE_LIMIT_POST_PER_MIN", 30),
+  windowMs: 6e4
+});
+var pinFailLimiter = createWindowLimiter({
+  max: envInt("RATE_LIMIT_PIN_FAILS", 8),
+  windowMs: 10 * 6e4
+});
+function getClientIp(headers, socketAddress) {
+  const xff = headers?.["x-forwarded-for"];
+  const raw = Array.isArray(xff) ? xff[0] : xff;
+  const first = raw?.split(",")[0]?.trim();
+  return first || socketAddress || "unknown";
+}
+var RATE_LIMIT_MESSAGE = "For mange foresp\xF8rsler. Vent litt og pr\xF8v igjen.";
+var PIN_LIMIT_MESSAGE = "For mange feil PIN-fors\xF8k. Vent og pr\xF8v igjen senere.";
+function checkPostRequest(ip, pin) {
+  const pinBlocked = pinFailLimiter.peek(ip);
+  if (!pinBlocked.ok) {
+    return { ...pinBlocked, errorMessage: PIN_LIMIT_MESSAGE };
+  }
+  const general = postLimiter.hit(ip);
+  if (!general.ok) return { ...general, errorMessage: RATE_LIMIT_MESSAGE };
+  if (pin && pin.trim() && isServerPinConfigured() && !pinMatches(pin)) {
+    pinFailLimiter.hit(ip);
+  }
+  return { ok: true };
+}
+
 // server/vercel/httpUtil.ts
 var MAX_BODY_BYTES = 8 * 1024 * 1024;
 async function readJsonBody(req) {
@@ -495,6 +599,28 @@ function sendJson(res, statusCode, payload) {
   res.setHeader("Cache-Control", "no-store");
   res.end(jsonStr);
 }
+async function rejectIfRateLimited(req, res) {
+  let body = {};
+  try {
+    body = await readJsonBody(req);
+    req.body = body;
+  } catch (error) {
+    sendJson(res, 400, {
+      ok: false,
+      errorMessage: error instanceof Error ? error.message : "Ugyldig foresp\xF8rsel"
+    });
+    return true;
+  }
+  const hdr = req.headers?.["x-studio-pin"] || req.headers?.["x-studio-access-code"];
+  const pin = typeof body.accessPin === "string" && body.accessPin || (Array.isArray(hdr) ? hdr[0] : hdr);
+  const verdict = checkPostRequest(getClientIp(req.headers, req.socket?.remoteAddress), pin);
+  if (verdict.ok === false) {
+    res.setHeader("Retry-After", String(verdict.retryAfterSec));
+    sendJson(res, 429, { ok: false, errorMessage: verdict.errorMessage });
+    return true;
+  }
+  return false;
+}
 
 // server/vercel/critic.ts
 async function handler(req, res) {
@@ -502,6 +628,7 @@ async function handler(req, res) {
     sendJson(res, 405, { ok: false });
     return;
   }
+  if (await rejectIfRateLimited(req, res)) return;
   try {
     const body = await readJsonBody(req);
     const out = await executeVisionPhotoCritic({

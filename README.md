@@ -14,7 +14,9 @@ Prosjektet er ferdig konfigurert med `vercel.json` og Serverless Functions i `ap
    - `FAL_KEY` = nøkkel fra [fal.ai](https://fal.ai) *(Pay-as-you-go: brukes kun når du velger betalt nivå/modell i appen)*
 3. Klikk **Deploy** – både frontend og `/api/*`-backend er live på eget domene i løpet av ~45 sekunder!
 
-**Kostnadssikkerhet:** Gratis-nivået (`0 kr`) bruker gratis motorer. Serverens betalte nøkler brukes ikke automatisk bare fordi de er konfigurert; de brukes når du velger et betalt kvalitetsnivå/leverandør. Hvis du setter `STUDIO_ACCESS_CODE`, låses serverens env-nøkler bak PIN.
+**Kostnadssikkerhet (sikker som standard):** Gratis-nivået (`0 kr`) bruker gratis motorer. Serverens **betalte** nøkler (`FAL_KEY`, `TOGETHER_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`) kan kun brukes når du har satt `STUDIO_ACCESS_CODE` **og** forespørselen oppgir riktig PIN. Uten PIN er de låst (og meldes ikke som tilgjengelige i `/api/health`). Gratis `HF_TOKEN` kan brukes uten PIN så lenge ingen PIN er konfigurert. Nøkler brukeren selv legger inn i appen fungerer som før. For private/lokale deploys kan du sette `ALLOW_UNPROTECTED_SERVER_KEYS=true` for å bruke serverens nøkler uten PIN (ikke bruk dette på en offentlig URL).
+
+**Rate limiting:** Alle `POST /api/*`-ruter er begrenset per IP (standard 30/min), og gale PIN-forsøk gir `429` etter 8 forsøk per 10 minutter. Tilstanden ligger i minnet; på Vercel/serverless er det best effort (per varm instans). Bak reverse proxy leses første hopp i `X-Forwarded-For`.
 
 ---
 

@@ -553,14 +553,24 @@ var STUDIO_RUNTIME_BLUEPRINT = {
 };
 
 // server/auth.ts
+import { createHash, timingSafeEqual } from "crypto";
 function isServerPinConfigured() {
   return Boolean(process.env.STUDIO_ACCESS_CODE?.trim());
 }
-function isRequestPinAuthorized(providedPin) {
+function allowUnprotectedServerKeys() {
+  return process.env.ALLOW_UNPROTECTED_SERVER_KEYS?.trim().toLowerCase() === "true";
+}
+function sha256(value) {
+  return createHash("sha256").update(value, "utf8").digest();
+}
+function pinMatches(providedPin) {
   const required = process.env.STUDIO_ACCESS_CODE?.trim();
-  if (!required) return true;
-  if (!providedPin) return false;
-  return providedPin.trim() === required;
+  if (!required || !providedPin) return false;
+  return timingSafeEqual(sha256(providedPin.trim()), sha256(required));
+}
+function isRequestPinAuthorized(providedPin) {
+  if (!isServerPinConfigured()) return allowUnprotectedServerKeys();
+  return pinMatches(providedPin);
 }
 function getServerKeyConfig() {
   return {
@@ -571,11 +581,94 @@ function getServerKeyConfig() {
     gemini: Boolean(process.env.GEMINI_API_KEY)
   };
 }
-function getPublicServerKeyConfig(authorized) {
-  if (authorized || !isServerPinConfigured()) {
-    return getServerKeyConfig();
+function getPublicServerKeyConfig(providedPin) {
+  const authorized = isRequestPinAuthorized(providedPin);
+  const cfg = getServerKeyConfig();
+  if (authorized) return cfg;
+  return {
+    fal: false,
+    together: false,
+    openai: false,
+    gemini: false,
+    hf: cfg.hf && !isServerPinConfigured()
+  };
+}
+function areServerKeysVisible(providedPin) {
+  return isRequestPinAuthorized(providedPin) || !isServerPinConfigured();
+}
+
+// server/rateLimit.ts
+function createWindowLimiter(opts) {
+  const { max, windowMs } = opts;
+  const maxKeys = opts.maxKeys ?? 1e4;
+  const hits = /* @__PURE__ */ new Map();
+  let lastPrune = 0;
+  function prune(now) {
+    if (now - lastPrune < Math.min(windowMs, 6e4) && hits.size < maxKeys) return;
+    lastPrune = now;
+    for (const [key, stamps] of hits) {
+      const fresh = stamps.filter((t) => now - t < windowMs);
+      if (fresh.length === 0) hits.delete(key);
+      else hits.set(key, fresh);
+    }
+    while (hits.size >= maxKeys) {
+      const oldest = hits.keys().next().value;
+      if (oldest === void 0) break;
+      hits.delete(oldest);
+    }
   }
-  return { fal: false, hf: false, together: false, openai: false, gemini: false };
+  function state(key, now) {
+    const stamps = (hits.get(key) || []).filter((t) => now - t < windowMs);
+    if (stamps.length >= max) {
+      const retryAfterSec = Math.max(1, Math.ceil((stamps[0] + windowMs - now) / 1e3));
+      return { stamps, result: { ok: false, retryAfterSec } };
+    }
+    return { stamps, result: { ok: true } };
+  }
+  return {
+    hit(key, now = Date.now()) {
+      prune(now);
+      const { stamps, result } = state(key, now);
+      if (!result.ok) {
+        hits.set(key, stamps);
+        return result;
+      }
+      stamps.push(now);
+      hits.set(key, stamps);
+      return result;
+    },
+    peek(key, now = Date.now()) {
+      return state(key, now).result;
+    },
+    size: () => hits.size
+  };
+}
+function envInt(name, fallback) {
+  const n = Number(process.env[name]);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
+}
+var postLimiter = createWindowLimiter({
+  max: envInt("RATE_LIMIT_POST_PER_MIN", 30),
+  windowMs: 6e4
+});
+var pinFailLimiter = createWindowLimiter({
+  max: envInt("RATE_LIMIT_PIN_FAILS", 8),
+  windowMs: 10 * 6e4
+});
+function getClientIp(headers, socketAddress) {
+  const xff = headers?.["x-forwarded-for"];
+  const raw = Array.isArray(xff) ? xff[0] : xff;
+  const first = raw?.split(",")[0]?.trim();
+  return first || socketAddress || "unknown";
+}
+var PIN_LIMIT_MESSAGE = "For mange feil PIN-fors\xF8k. Vent og pr\xF8v igjen senere.";
+function checkPinAttemptOnly(ip, pin) {
+  const blocked = pinFailLimiter.peek(ip);
+  if (!blocked.ok) return { ...blocked, errorMessage: PIN_LIMIT_MESSAGE };
+  if (pin && pin.trim() && isServerPinConfigured() && !pinMatches(pin)) {
+    pinFailLimiter.hit(ip);
+  }
+  return { ok: true };
 }
 
 // server/vercel/httpUtil.ts
@@ -592,6 +685,15 @@ function sendJson(res, statusCode, payload) {
 async function handler(req, res) {
   const rawPin = req.headers?.["x-studio-pin"] || req.headers?.["x-studio-access-code"];
   const pinStr = Array.isArray(rawPin) ? rawPin[0] : rawPin;
+  const limited = checkPinAttemptOnly(
+    getClientIp(req.headers, req.socket?.remoteAddress),
+    pinStr
+  );
+  if (limited.ok === false) {
+    res.setHeader("Retry-After", String(limited.retryAfterSec));
+    sendJson(res, 429, { ok: false, errorMessage: limited.errorMessage });
+    return;
+  }
   const authorized = isRequestPinAuthorized(pinStr);
   const pinProtected = isServerPinConfigured();
   sendJson(res, 200, {
@@ -604,8 +706,8 @@ async function handler(req, res) {
     pinAuthorized: authorized,
     // Backward-compat alias (older frontend builds looked for pinValid)
     pinValid: authorized,
-    serverKeysConfigured: getPublicServerKeyConfig(authorized),
-    serverKeysVisible: !pinProtected || authorized,
+    serverKeysConfigured: getPublicServerKeyConfig(pinStr),
+    serverKeysVisible: areServerKeysVisible(pinStr),
     timestamp: (/* @__PURE__ */ new Date()).toISOString()
   });
 }

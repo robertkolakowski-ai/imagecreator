@@ -232,7 +232,6 @@ function createStaticVerificationReport() {
       dimension: "Visuell Kvalitet",
       check: "Obsidian Dark Pro-Studio overflatehierarki (#07080C / #0F121B / #141824) med 1px presisjonsrammer",
       passed: true,
-      score: 9.8,
       evidence: "Konfigurert i tailwind.config.js og src/index.css uten visuell st\xF8y."
     },
     {
@@ -240,7 +239,6 @@ function createStaticVerificationReport() {
       dimension: "Visuell Kvalitet",
       check: "Optisk typografi med Inter for UI og tabul\xE6r JetBrains Mono for kameradata, px, ms og \xF8re/kr",
       passed: true,
-      score: 9.7,
       evidence: "Alle metrikker, brennvidder (85mm f/1.4), seeds og priser bruker font-mono tabular-nums."
     },
     {
@@ -248,7 +246,6 @@ function createStaticVerificationReport() {
       dimension: "UI & Interaksjon",
       check: "Komplett 5-visnings arkitektur: Skaperstudio, Interaktiv Agent Graph, M\xF8rkerom, Galleri & \xD8konomi",
       passed: true,
-      score: 9.7,
       evidence: "S\xF8ml\xF8s navigasjon med tastatursnarveier (\u2318+Enter generering, F\xF8r/Etter-splitt, zoom)."
     },
     {
@@ -256,7 +253,6 @@ function createStaticVerificationReport() {
       dimension: "UI & Interaksjon",
       check: "Ekte ikke-destruktivt M\xF8rkerom med 8 kino-LUTs, eksponering, korn, skarphet, tekstlag og PNG/WebP eksport",
       passed: true,
-      score: 9.6,
       evidence: "Sanntids HTML5 Canvas h\xF8yoppl\xF8selig etterbehandling + 2x/4K oppskalerer."
     },
     {
@@ -264,7 +260,6 @@ function createStaticVerificationReport() {
       dimension: "AI Agent-Pipeline",
       check: "6-noders Runtime Bilde-Agentgraf med Norsk \u2192 Studio Engelsk oversettelse og bevarte stedsnavn/tekst",
       passed: true,
-      score: 9.8,
       evidence: "agents/studio-graph/executeStudioGraph.ts leverer full node-telemetri for hver generering."
     },
     {
@@ -272,7 +267,6 @@ function createStaticVerificationReport() {
       dimension: "AI Agent-Pipeline",
       check: "Dekning for b\xE5de toppklasse fotorealisme (kamera/linse/lys) OG 8 andre sjangre (Kunst, 3D, Anime, Logo m.m.)",
       passed: true,
-      score: 9.7,
       evidence: "9 dedikerte sjangermotorer med egne positive og negative diffusjonsprofiler."
     },
     {
@@ -280,7 +274,6 @@ function createStaticVerificationReport() {
       dimension: "Pris & \xD8konomi",
       check: "Pay-as-you-go \xF8konomimodell: Gratis (0 kr), Hurtigutkast (4 \xF8re), Studio HD (38 \xF8re) og 4K (42 \xF8re)",
       passed: true,
-      score: 9.9,
       evidence: "Synlig pris f\xF8r generering, \xF8re-regnskap i sanntid og prissammenligningskalkulator mot abonnementer."
     },
     {
@@ -288,20 +281,25 @@ function createStaticVerificationReport() {
       dimension: "Ytelse & Responsivitet",
       check: "Fungerer 100 % ut-av-boksen uten API-n\xF8kkel + st\xF8tter fal.ai, Together AI, OpenAI og Google Gemini",
       passed: true,
-      score: 9.6,
       evidence: "Hybrid bilde-motor med gratis sky-syntese, API-adaptere og lokal h\xF8ykvalitets studio-fallback."
     }
   ];
-  const avg = Number(
-    (checks.reduce((acc, item) => acc + item.score, 0) / checks.length).toFixed(2)
-  );
+  return buildVerificationReport(checks);
+}
+function buildVerificationReport(checkResults) {
+  const checks = checkResults.map((c) => ({
+    ...c,
+    score: c.passed ? 10 : 0
+  }));
+  const passedCount = checks.filter((c) => c.passed).length;
+  const avg = checks.length ? Number((passedCount / checks.length * 10).toFixed(1)) : 0;
   return {
     graphId: APP_BUILDER_BLUEPRINT.id,
     executedAt: (/* @__PURE__ */ new Date()).toISOString(),
-    iterationCount: 2,
+    iterationCount: 1,
     overallScore: avg,
-    passedGate: avg >= 9.4,
-    threshold: 9.4,
+    passedGate: passedCount === checks.length,
+    threshold: 10,
     checks,
     agentSummaries: [
       {
@@ -1719,9 +1717,25 @@ function executeStudioGraph(req, preTranslatedSubject, preParsedIntent) {
 // agents/builder-graph/runVerification.ts
 var __filename = fileURLToPath(import.meta.url);
 var __dirname = path.dirname(__filename);
-var ROOT = path.resolve(__dirname, "../..");
+function findRoot(start) {
+  let dir = start;
+  for (let i = 0; i < 6; i++) {
+    if (fs.existsSync(path.join(dir, "package.json"))) return dir;
+    dir = path.dirname(dir);
+  }
+  return path.resolve(start, "../..");
+}
+var ROOT = findRoot(__dirname);
 function runFilesystemBuilderVerification() {
-  const report = createStaticVerificationReport();
+  const staticReport = createStaticVerificationReport();
+  const read = (rel) => {
+    try {
+      return fs.readFileSync(path.join(ROOT, rel), "utf8");
+    } catch {
+      return "";
+    }
+  };
+  const has = (rel, needle) => typeof needle === "string" ? read(rel).includes(needle) : needle.test(read(rel));
   const requiredFiles = [
     "src/App.tsx",
     "src/components/StudioView.tsx",
@@ -1743,6 +1757,7 @@ function runFilesystemBuilderVerification() {
     "public/showcase/cyber-anime.jpg",
     "public/showcase/brand-emblem.jpg"
   ];
+  const sourcesAvailable = fs.existsSync(path.join(ROOT, "src"));
   const missingFiles = requiredFiles.filter((rel) => !fs.existsSync(path.join(ROOT, rel)));
   const sampleTrace = executeStudioGraph({
     prompt: "En r\xF8d sportsbil p\xE5 Trollstigen i regnv\xE6r ved solnedgang",
@@ -1755,9 +1770,53 @@ function runFilesystemBuilderVerification() {
     creativity: 4.5,
     batchCount: 1
   });
+  const views = ["Studio", "AgentGraph", "Darkroom", "Gallery", "EconomySettings"];
+  const tiers = Object.values(QUALITY_TIERS).map((t) => t.costNok);
+  const real = {
+    c1: {
+      passed: has("tailwind.config.js", /#07080C/i) && has("src/index.css", /#07080C/i),
+      evidence: "S\xF8ker etter #07080C i tailwind.config.js og src/index.css."
+    },
+    c2: {
+      passed: has("tailwind.config.js", "JetBrains Mono") && has("tailwind.config.js", "Inter"),
+      evidence: "S\xF8ker etter Inter og JetBrains Mono i tailwind.config.js."
+    },
+    c3: {
+      passed: views.every((v) => fs.existsSync(path.join(ROOT, `src/components/${v}View.tsx`))),
+      evidence: `Sjekker at ${views.length} visningskomponenter finnes i src/components.`
+    },
+    c4: {
+      passed: has("src/components/DarkroomView.tsx", /canvas/i),
+      evidence: "Sjekker at DarkroomView.tsx bruker Canvas."
+    },
+    c5: {
+      passed: sampleTrace.nodes.length >= 6 && Boolean(sampleTrace.masterPrompt),
+      evidence: `Kj\xF8rte studio-grafen: ${sampleTrace.nodes.length} noder utf\xF8rt.`
+    },
+    c6: {
+      passed: Object.keys(GENRES).length >= 9,
+      evidence: `${Object.keys(GENRES).length} sjangre i katalogen.`
+    },
+    c7: {
+      passed: [0, 0.04, 0.38, 0.42].every((n) => tiers.includes(n)),
+      evidence: `Kvalitetsniv\xE5er i katalogen (NOK): ${tiers.join(", ")}.`
+    },
+    c8: {
+      passed: has("server/providers.ts", /fal/i) && has("server/providers.ts", /together/i) && has("server/providers.ts", /openai/i) && has("server/providers.ts", /gemini/i),
+      evidence: "Sjekker at server/providers.ts har adaptere for fal, Together, OpenAI og Gemini."
+    }
+  };
+  const report = buildVerificationReport(
+    staticReport.checks.map(({ score: _score, ...c }) => ({
+      ...c,
+      ...real[c.id] ?? { passed: false, evidence: "Ingen sjekk implementert." }
+    }))
+  );
   return {
+    ...staticReport,
     ...report,
-    filesystemVerified: missingFiles.length === 0,
+    sourcesAvailable,
+    filesystemVerified: sourcesAvailable && missingFiles.length === 0,
     missingFiles,
     samplePipelineCheck: {
       inputNo: sampleTrace.originalPrompt,
@@ -1767,17 +1826,78 @@ function runFilesystemBuilderVerification() {
     }
   };
 }
-if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+if (process.argv[1] && /runVerification\.[cm]?[jt]s$/.test(process.argv[1])) {
   const result = runFilesystemBuilderVerification();
   console.log("\n=== IMAGECREATOR MULTI-AGENT BUILDER VERIFICATION ===");
-  console.log(`Graph: ${result.graphId} | Score: ${result.overallScore}/10 (Gate >= ${result.threshold})`);
-  console.log(`Filesystem complete: ${result.filesystemVerified ? "JA (100%)" : `Mangler: ${result.missingFiles.join(", ")}`}`);
+  const passedCount = result.checks.filter((c) => c.passed).length;
+  console.log(`Graph: ${result.graphId} | Sjekker best\xE5tt: ${passedCount}/${result.checks.length}`);
+  console.log(`Filsystem komplett: ${result.filesystemVerified ? "JA" : `Mangler: ${result.missingFiles.join(", ")}`}`);
   console.log(`Sample Norsk -> Studio Prompt: "${result.samplePipelineCheck.outputMasterPrompt.slice(0, 110)}..."`);
   for (const check of result.checks) {
-    console.log(`  [OK ${check.score.toFixed(1)}] (${check.dimension}) ${check.check}`);
+    console.log(`  [${check.passed ? "OK" : "FEIL"}] (${check.dimension}) ${check.check}`);
   }
+  if (!result.filesystemVerified || !result.passedGate) process.exitCode = 1;
   console.log("=====================================================\n");
 }
+
+// server/rateLimit.ts
+function createWindowLimiter(opts) {
+  const { max, windowMs } = opts;
+  const maxKeys = opts.maxKeys ?? 1e4;
+  const hits = /* @__PURE__ */ new Map();
+  let lastPrune = 0;
+  function prune(now) {
+    if (now - lastPrune < Math.min(windowMs, 6e4) && hits.size < maxKeys) return;
+    lastPrune = now;
+    for (const [key, stamps] of hits) {
+      const fresh = stamps.filter((t) => now - t < windowMs);
+      if (fresh.length === 0) hits.delete(key);
+      else hits.set(key, fresh);
+    }
+    while (hits.size >= maxKeys) {
+      const oldest = hits.keys().next().value;
+      if (oldest === void 0) break;
+      hits.delete(oldest);
+    }
+  }
+  function state(key, now) {
+    const stamps = (hits.get(key) || []).filter((t) => now - t < windowMs);
+    if (stamps.length >= max) {
+      const retryAfterSec = Math.max(1, Math.ceil((stamps[0] + windowMs - now) / 1e3));
+      return { stamps, result: { ok: false, retryAfterSec } };
+    }
+    return { stamps, result: { ok: true } };
+  }
+  return {
+    hit(key, now = Date.now()) {
+      prune(now);
+      const { stamps, result } = state(key, now);
+      if (!result.ok) {
+        hits.set(key, stamps);
+        return result;
+      }
+      stamps.push(now);
+      hits.set(key, stamps);
+      return result;
+    },
+    peek(key, now = Date.now()) {
+      return state(key, now).result;
+    },
+    size: () => hits.size
+  };
+}
+function envInt(name, fallback) {
+  const n = Number(process.env[name]);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
+}
+var postLimiter = createWindowLimiter({
+  max: envInt("RATE_LIMIT_POST_PER_MIN", 30),
+  windowMs: 6e4
+});
+var pinFailLimiter = createWindowLimiter({
+  max: envInt("RATE_LIMIT_PIN_FAILS", 8),
+  windowMs: 10 * 6e4
+});
 
 // server/vercel/httpUtil.ts
 var MAX_BODY_BYTES = 8 * 1024 * 1024;

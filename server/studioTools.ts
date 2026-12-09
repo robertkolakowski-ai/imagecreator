@@ -1,4 +1,4 @@
-import { isRequestPinAuthorized } from './auth';
+import { resolveServerKey } from './auth';
 import { translateNorwegianSubjectServer } from './translate';
 
 export interface RemoveBgInput {
@@ -94,9 +94,8 @@ async function urlToDataUrl(url: string, mimeFallback = 'image/png'): Promise<st
 export async function executeBackgroundRemoval(
   input: RemoveBgInput
 ): Promise<RemoveBgOutput> {
-  const pinOk = isRequestPinAuthorized(input.accessPin);
-  const falKey = input.falKey?.trim() || (pinOk ? process.env.FAL_KEY?.trim() : '') || '';
-  const hfToken = input.hfToken?.trim() || (pinOk ? process.env.HF_TOKEN?.trim() : '') || '';
+  const falKey = input.falKey?.trim() || resolveServerKey('fal', input.accessPin) || '';
+  const hfToken = input.hfToken?.trim() || resolveServerKey('hf', input.accessPin) || '';
 
   // 1. Hvis FAL_KEY er tilgjengelig (~2 øre, ekstremt presis rundt hårstrå!)
   if (falKey) {
@@ -232,8 +231,7 @@ export async function executeImageToVideo(
     };
   }
 
-  const pinOk = isRequestPinAuthorized(input.accessPin);
-  const falKey = input.falKey?.trim() || (pinOk ? process.env.FAL_KEY?.trim() : '') || '';
+  const falKey = input.falKey?.trim() || resolveServerKey('fal', input.accessPin) || '';
 
   if (falKey && (input.engine === 'kling_fal' || input.engine === 'ltx_fal')) {
     try {
@@ -322,11 +320,10 @@ export async function executeImageToVideo(
 export async function executeVisionPhotoCritic(
   input: VisionCriticInput
 ): Promise<VisionCriticOutput> {
-  const pinOk = isRequestPinAuthorized(input.accessPin);
   const geminiKey =
-    input.geminiKey?.trim() || (pinOk ? process.env.GEMINI_API_KEY?.trim() : '') || '';
+    input.geminiKey?.trim() || resolveServerKey('gemini', input.accessPin) || '';
   const openaiKey =
-    input.openaiKey?.trim() || (pinOk ? process.env.OPENAI_API_KEY?.trim() : '') || '';
+    input.openaiKey?.trim() || resolveServerKey('openai', input.accessPin) || '';
 
   const systemPrompt = `Du er en prisvinnende norsk fotograf og AI-bilderegissør. Vurder dette bildet opp mot brukerens intensjon: "${input.originalPrompt}" (Sjanger: ${input.genre}).
 Svar KUN med gyldig JSON på denne formen:

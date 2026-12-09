@@ -1,7 +1,7 @@
 import { executeStudioGraph } from '../../agents/studio-graph/executeStudioGraph';
 import { StudioGenerationRequest } from '../../agents/types';
 import { interpretStudioInstructionServer } from '../intentInterpreter';
-import { NodeReq, NodeRes, readJsonBody, sendJson } from './httpUtil';
+import { NodeReq, NodeRes, readJsonBody, rejectIfRateLimited, sendJson } from './httpUtil';
 
 type PlanRequestPayload = StudioGenerationRequest & {
   accessPin?: string;
@@ -18,6 +18,8 @@ export default async function handler(req: NodeReq, res: NodeRes) {
     sendJson(res, 405, { error: 'Kun POST støttes' });
     return;
   }
+
+  if (await rejectIfRateLimited(req, res)) return;
 
   try {
     const payload = await readJsonBody<PlanRequestPayload>(req);

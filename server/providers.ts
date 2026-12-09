@@ -1,6 +1,6 @@
 import { QUALITY_TIERS } from '../agents/studio-graph/catalog';
 import { QualityTierId } from '../agents/types';
-import { isRequestPinAuthorized } from './auth';
+import { resolveServerKey } from './auth';
 
 export interface ServerGenerateInput {
   masterPrompt: string;
@@ -998,24 +998,23 @@ export async function executeServerImageSynthesis(
 ): Promise<ServerGenerateOutput> {
   const attempts: ProviderAttempt[] = [];
   const rawKeys = input.apiKeys || {};
-  const pinOk = isRequestPinAuthorized(input.accessPin);
 
   const keys = {
-    falKey: rawKeys.falKey?.trim() || (pinOk ? process.env.FAL_KEY?.trim() : '') || '',
+    falKey: rawKeys.falKey?.trim() || resolveServerKey('fal', input.accessPin) || '',
     // HF-token er gratis-kvote (ikke betalt per generering), men serverens env-token
     // låses bak PIN når STUDIO_ACCESS_CODE er aktivert.
-    hfToken: rawKeys.hfToken?.trim() || (pinOk ? process.env.HF_TOKEN?.trim() : '') || '',
+    hfToken: rawKeys.hfToken?.trim() || resolveServerKey('hf', input.accessPin) || '',
     togetherKey:
       rawKeys.togetherKey?.trim() ||
-      (pinOk ? process.env.TOGETHER_API_KEY?.trim() : '') ||
+      resolveServerKey('together', input.accessPin) ||
       '',
     openaiKey:
       rawKeys.openaiKey?.trim() ||
-      (pinOk ? process.env.OPENAI_API_KEY?.trim() : '') ||
+      resolveServerKey('openai', input.accessPin) ||
       '',
     geminiKey:
       rawKeys.geminiKey?.trim() ||
-      (pinOk ? process.env.GEMINI_API_KEY?.trim() : '') ||
+      resolveServerKey('gemini', input.accessPin) ||
       '',
   };
 

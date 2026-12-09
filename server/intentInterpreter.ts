@@ -1,6 +1,6 @@
 import { parseSemanticStudioIntent, stripConversationalWrappers } from '../agents/studio-graph/intentParser';
 import { ParsedStudioIntent } from '../agents/types';
-import { isRequestPinAuthorized } from './auth';
+import { resolveServerKey } from './auth';
 import { translateNorwegianSubjectServer } from './translate';
 
 export interface InterpretIntentInput {
@@ -157,21 +157,20 @@ export async function interpretStudioInstructionServer(
   const priorityNote = (input.userPriorityInstruction || '').trim();
   const baseline = parseSemanticStudioIntent(rawPrompt, priorityNote);
 
-  const pinOk = isRequestPinAuthorized(input.accessPin);
   const geminiKey =
     input.apiKeys?.geminiKey?.trim() ||
-    (pinOk ? process.env.GEMINI_API_KEY?.trim() : '') ||
+    resolveServerKey('gemini', input.accessPin) ||
     '';
   const openaiKey =
     input.apiKeys?.openaiKey?.trim() ||
-    (pinOk ? process.env.OPENAI_API_KEY?.trim() : '') ||
+    resolveServerKey('openai', input.accessPin) ||
     '';
   const togetherKey =
     input.apiKeys?.togetherKey?.trim() ||
-    (pinOk ? process.env.TOGETHER_API_KEY?.trim() : '') ||
+    resolveServerKey('together', input.accessPin) ||
     '';
   const hfToken =
-    input.apiKeys?.hfToken?.trim() || (pinOk ? process.env.HF_TOKEN?.trim() : '') || '';
+    input.apiKeys?.hfToken?.trim() || resolveServerKey('hf', input.accessPin) || '';
 
   const userPayloadText = [
     `Mode: ${input.isImageEdit ? 'IMAGE_EDIT (preserve subject identity unless told otherwise)' : `NEW_IMAGE (${input.genre})`}`,

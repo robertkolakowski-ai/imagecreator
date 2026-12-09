@@ -3,7 +3,6 @@ import express from 'express';
 import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { createServer as createViteServer } from 'vite';
 import {
   STUDIO_RUNTIME_BLUEPRINT,
   executeStudioGraph,
@@ -12,10 +11,12 @@ import { APP_BUILDER_BLUEPRINT } from '../agents/builder-graph/blueprint';
 import { runFilesystemBuilderVerification } from '../agents/builder-graph/runVerification';
 import { StudioGenerationRequest } from '../agents/types';
 import {
+  areServerKeysVisible,
   getPublicServerKeyConfig,
   isRequestPinAuthorized,
   isServerPinConfigured,
 } from './auth';
+import { checkPinAttemptOnly, checkPostRequest, getClientIp } from './rateLimit';
 import { executeServerImageSynthesis, ServerGenerateInput } from './providers';
 import {
   executeBackgroundRemoval,
@@ -37,12 +38,42 @@ async function startServer() {
   const port = Number(process.env.PORT || 5173);
   const isProd = process.env.NODE_ENV === 'production';
 
+  // Bak reverse proxy (Docker/VPS) kommer klient-IP via X-Forwarded-For; vi leser første hopp selv.
   app.use(express.json({ limit: '25mb' }));
+
+  // Rate limiting for alle POST /api/*-ruter (per IP, i minnet) + grense for gale PIN-forsøk.
+  app.use('/api', (req, res, next) => {
+    if (req.method !== 'POST') return next();
+    const body = (req.body || {}) as { accessPin?: unknown };
+    const pinHeader = req.headers['x-studio-pin'] || req.headers['x-studio-access-code'];
+    const pin =
+      (typeof body.accessPin === 'string' && body.accessPin) ||
+      (Array.isArray(pinHeader) ? pinHeader[0] : pinHeader);
+    const verdict = checkPostRequest(
+      getClientIp(req.headers, req.socket.remoteAddress),
+      pin
+    );
+    if (verdict.ok === false) {
+      res.setHeader('Retry-After', String(verdict.retryAfterSec));
+      res.status(429).json({ ok: false, errorMessage: verdict.errorMessage });
+      return;
+    }
+    next();
+  });
 
   app.get('/api/health', (req, res) => {
     const pinHeader =
       req.headers['x-studio-pin'] || req.headers['x-studio-access-code'];
     const pinStr = Array.isArray(pinHeader) ? pinHeader[0] : pinHeader;
+    const limited = checkPinAttemptOnly(
+      getClientIp(req.headers, req.socket.remoteAddress),
+      pinStr
+    );
+    if (limited.ok === false) {
+      res.setHeader('Retry-After', String(limited.retryAfterSec));
+      res.status(429).json({ ok: false, errorMessage: limited.errorMessage });
+      return;
+    }
     const authorized = isRequestPinAuthorized(pinStr);
     const pinProtected = isServerPinConfigured();
     res.json({
@@ -55,8 +86,8 @@ async function startServer() {
       pinAuthorized: authorized,
       // Backward-compat alias (older frontend builds looked for pinValid)
       pinValid: authorized,
-      serverKeysConfigured: getPublicServerKeyConfig(authorized),
-      serverKeysVisible: !pinProtected || authorized,
+      serverKeysConfigured: getPublicServerKeyConfig(pinStr),
+      serverKeysVisible: areServerKeysVisible(pinStr),
       timestamp: new Date().toISOString(),
     });
   });
@@ -202,6 +233,8 @@ async function startServer() {
   });
 
   if (!isProd) {
+    // Dynamisk import: vite trengs kun i dev, så produksjonsbundelen er uavhengig av den.
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       root: ROOT,
       server: {

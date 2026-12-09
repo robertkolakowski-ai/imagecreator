@@ -1,11 +1,14 @@
 import { executeBackgroundRemoval, RemoveBgInput } from '../studioTools';
-import { NodeReq, NodeRes, readJsonBody, sendJson } from './httpUtil';
+import { NodeReq, NodeRes, readJsonBody, rejectIfRateLimited, sendJson } from './httpUtil';
 
 export default async function handler(req: NodeReq, res: NodeRes) {
   if (req.method !== 'POST') {
     sendJson(res, 405, { ok: false, errorMessage: 'Kun POST støttes' });
     return;
   }
+
+  if (await rejectIfRateLimited(req, res)) return;
+
   try {
     const body = await readJsonBody<RemoveBgInput>(req);
     const out = await executeBackgroundRemoval({
