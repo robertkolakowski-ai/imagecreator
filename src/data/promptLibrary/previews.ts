@@ -111,7 +111,11 @@ export const PROMPT_PREVIEW_IDS = [
   'img-product-pet-025', 'img-product-kids-026',
   'img-product-sport-027', 'img-product-office-028',
   'img-product-sustainable-029', 'img-product-seasonal-030',
-  'img-city-oslo-001', 'img-city-oslo-002',
+  'img-city-oslo-001', 'img-city-oslo-002', 'img-city-oslo-003',
+  'img-city-bergen-004', 'img-city-bergen-005', 'img-city-trondheim-006',
+  'img-city-tromso-007', 'img-city-street-008', 'img-city-street-009',
+  'img-city-architecture-010', 'img-city-architecture-011',
+  'img-city-night-012',
 ] as const;
 const previewIds = new Set<string>(PROMPT_PREVIEW_IDS);
 
