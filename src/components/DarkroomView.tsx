@@ -48,6 +48,9 @@ interface DarkroomViewProps {
   onRecordCostNok?: (nok: number) => void;
 }
 
+/** Ren startstate: Original Master, alle spaker på 0. */
+const CLEAN_DARKROOM = { ...DEFAULT_DARKROOM, lutId: 'neutral', sharpness: 0 };
+
 const INPAINT_SUGGESTIONS = [
   'Fjern dette objektet helt naturlig og fyll inn bakgrunnen sømløst',
   'Bytt klær i det malte området til en mørk marineblå dressjakke',
@@ -65,10 +68,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
 }) => {
   const [toolTab, setToolTab] = useState<DarkroomToolTab>(initialTool);
   const [adj, setAdj] = useState<DarkroomAdjustments>(
-    item.darkroom || {
-      ...DEFAULT_DARKROOM,
-      lutId: item.graphTrace.recommendedLut || 'neutral',
-    }
+    item.darkroom || { ...CLEAN_DARKROOM }
   );
   const [exportFormat, setExportFormat] = useState<
     'image/png' | 'image/jpeg' | 'image/webp'
@@ -103,10 +103,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
 
   useEffect(() => {
     setAdj(
-      item.darkroom || {
-        ...DEFAULT_DARKROOM,
-        lutId: item.graphTrace.recommendedLut || 'neutral',
-      }
+      item.darkroom || { ...CLEAN_DARKROOM }
     );
     setCutoutRawPng(null);
     setCutoutPreviewUrl(null);
@@ -188,7 +185,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
         res.compositedDataUrl,
         res.width,
         res.height,
-        DEFAULT_DARKROOM,
+        CLEAN_DARKROOM,
         'Pensel-Redigert'
       );
       clearMaskCanvas();
@@ -247,7 +244,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
         cutoutPreviewUrl,
         img.naturalWidth,
         img.naturalHeight,
-        DEFAULT_DARKROOM,
+        CLEAN_DARKROOM,
         backdropId === 'transparent' ? 'Utklippet PNG' : 'Ny Bakgrunn'
       );
       setSavedNotice('Utklippet bilde lagret i Studio!');
@@ -292,7 +289,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
           .join(' ');
 
   const handleReset = () => {
-    setAdj({ ...DEFAULT_DARKROOM });
+    setAdj({ ...CLEAN_DARKROOM });
   };
 
   const handleExportDownload = async () => {
@@ -363,6 +360,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
                 <button
                   key={tb.id}
                   onClick={() => setToolTab(tb.id)}
+                  aria-pressed={active}
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition ${
                     active
                       ? 'bg-indigo-600 text-white shadow'
@@ -413,6 +411,13 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
           </div>
         )}
 
+        {item.isShowcasePreset && (
+          <div className="mb-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-400/30 text-xs text-amber-200">
+            <span className="font-semibold">Eksempelbilde</span>
+            <span className="text-amber-200/70">Dette er ikke ditt eget bilde. Velg eller lag et bilde i Studio for å jobbe med dine egne.</span>
+          </div>
+        )}
+
         {/* Hovedramme */}
         <div
           className="relative rounded-2xl overflow-hidden border border-white/10 shadow-[0_28px_70px_-15px_rgba(0,0,0,0.9)] max-w-4xl select-none"
@@ -431,7 +436,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
                 ? cutoutPreviewUrl
                 : item.imageUrl
             }
-            alt={item.title}
+            alt={item.isShowcasePreset ? `Eksempelbilde: ${item.title}` : item.title}
             style={{ filter: liveCssFilter }}
             className="max-h-[64vh] w-auto object-contain block transition-all duration-75"
             draggable={false}
@@ -558,6 +563,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
                 min={14}
                 max={120}
                 value={brushSize}
+                aria-label="Penselstørrelse"
                 onChange={(e) => setBrushSize(Number(e.target.value))}
                 className="w-full studio-slider"
               />
@@ -565,6 +571,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
               <div className="grid grid-cols-2 gap-2 pt-1">
                 <button
                   onClick={() => setEraserMode((v) => !v)}
+                  aria-pressed={eraserMode}
                   className={`py-2 px-3 rounded-xl text-xs border flex items-center justify-center gap-1.5 transition ${
                     eraserMode
                       ? 'bg-amber-500/20 border-amber-400 text-amber-200'
@@ -586,10 +593,11 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
 
             {/* Hva skal endres */}
             <div className="space-y-2 pt-2 border-t border-white/[0.06]">
-              <label className="block text-xs font-semibold text-zinc-200">
+              <label htmlFor="darkroom-inpaint-prompt" className="block text-xs font-semibold text-zinc-200">
                 Hva vil du endre i det malte feltet?
               </label>
               <textarea
+                id="darkroom-inpaint-prompt"
                 rows={3}
                 value={inpaintPromptNo}
                 onChange={(e) => setInpaintPromptNo(e.target.value)}
@@ -598,7 +606,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
               />
 
               <div className="space-y-1">
-                <span className="text-[10px] text-zinc-500 block">
+                <span className="text-[11px] text-zinc-500 block">
                   Hurtigvalg:
                 </span>
                 <div className="flex flex-wrap gap-1.5">
@@ -606,7 +614,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
                     <button
                       key={s}
                       onClick={() => setInpaintPromptNo(s)}
-                      className="text-[10px] px-2 py-1 rounded-lg bg-[#111420] hover:bg-indigo-500/20 border border-white/[0.07] text-zinc-300 text-left"
+                      className="text-[11px] px-2 py-1 rounded-lg bg-[#111420] hover:bg-indigo-500/20 border border-white/[0.07] text-zinc-300 text-left"
                     >
                       {s}
                     </button>
@@ -678,6 +686,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
                     <button
                       key={bg.id}
                       onClick={() => handleSelectBackdrop(bg.id)}
+                      aria-pressed={backdropId === bg.id}
                       className={`p-2 rounded-xl border flex items-center gap-3 text-left transition ${
                         backdropId === bg.id
                           ? 'bg-indigo-500/20 border-indigo-400 text-white'
@@ -735,9 +744,9 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
 
             {/* 1. Film Stock LUTs */}
             <div>
-              <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-2">
+              <div className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-2">
                 Filmprofil / Farge-LUT
-              </label>
+              </div>
               <div className="grid grid-cols-2 gap-1.5">
                 {LUT_PRESETS.map((lut) => {
                   const active = adj.lutId === lut.id;
@@ -745,6 +754,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
                     <button
                       key={lut.id}
                       onClick={() => setAdj((p) => ({ ...p, lutId: lut.id }))}
+                      aria-pressed={active}
                       className={`p-2 rounded-xl border text-left transition-all ${
                         active
                           ? 'bg-indigo-500/20 border-indigo-400/50 text-white'
@@ -754,7 +764,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
                       <div className="text-xs font-medium truncate">
                         {lut.label}
                       </div>
-                      <div className="text-[10px] text-zinc-500 truncate">
+                      <div className="text-[11px] text-zinc-500 truncate">
                         {lut.subtitle}
                       </div>
                     </button>
@@ -765,9 +775,9 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
 
             {/* 2. Eksponering, Kontrast, Fargevarme & Skarphet */}
             <div className="space-y-3 pt-2 border-t border-white/[0.06]">
-              <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+              <div className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
                 Tone, Skarphet & Filmtekstur
-              </label>
+              </div>
 
               {[
                 { key: 'exposure', label: 'Eksponering', min: -40, max: 40 },
@@ -792,6 +802,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
                       min={slider.min}
                       max={slider.max}
                       value={val}
+                      aria-label={slider.label}
                       onChange={(e) =>
                         setAdj((p) => ({
                           ...p,
@@ -807,27 +818,28 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
 
             {/* 3. Plakat-tekst / Typografi */}
             <div className="space-y-2 pt-2 border-t border-white/[0.06]">
-              <label className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+              <label htmlFor="darkroom-overlay-text" className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
                 <Type className="w-3.5 h-3.5 text-indigo-400" />
                 <span>Valgfri Plakat-tekst / Kampanjetittel</span>
               </label>
               <input
+                id="darkroom-overlay-text"
                 type="text"
                 value={adj.overlayText}
                 onChange={(e) =>
                   setAdj((p) => ({ ...p, overlayText: e.target.value }))
                 }
                 placeholder="Skriv tekst som brennes inn ved eksport..."
-                className="w-full bg-[#10131D] border border-white/[0.08] rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-indigo-500/60"
+                className="w-full bg-[#10131D] border border-white/[0.08] rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400 focus:border-indigo-500/60"
               />
             </div>
 
             {/* 4. Super-Resolution Oppskalering & Format */}
             <div className="space-y-3 pt-2 border-t border-white/[0.06]">
-              <label className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
                 <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
                 <span>Oppskalering & Filformat</span>
-              </label>
+              </div>
 
               <div className="grid grid-cols-3 gap-1.5">
                 {[
@@ -837,6 +849,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
                 ].map((opt) => (
                   <button
                     key={opt.factor}
+                    aria-pressed={adj.upscaleFactor === opt.factor}
                     onClick={() =>
                       setAdj((p) => ({ ...p, upscaleFactor: opt.factor }))
                     }
@@ -860,6 +873,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
                   <button
                     key={f.mime}
                     onClick={() => setExportFormat(f.mime)}
+                    aria-pressed={exportFormat === f.mime}
                     className={`py-1.5 px-2 rounded-lg text-[11px] font-mono border transition-all ${
                       exportFormat === f.mime
                         ? 'bg-white/10 border-white/30 text-white'

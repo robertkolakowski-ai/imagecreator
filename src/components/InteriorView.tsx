@@ -136,7 +136,7 @@ export const InteriorView: React.FC<Props> = ({ onOpenStudio }) => {
     onOpenStudio(photo, prompt);
   }
 
-  const inputClass = 'w-full rounded-xl border border-white/10 bg-[#090B11] px-3 py-3 text-sm text-white outline-none focus:border-indigo-400';
+  const inputClass = 'w-full rounded-xl border border-white/10 bg-[#090B11] px-3 py-3 text-sm text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400 focus:border-indigo-400';
   return (
     <div className="max-w-5xl mx-auto px-4 py-8 space-y-6">
       <header className="space-y-2">

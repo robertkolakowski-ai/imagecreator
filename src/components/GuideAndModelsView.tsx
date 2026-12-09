@@ -108,6 +108,7 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
               <button
                 key={tab.id}
                 onClick={() => setSection(tab.id as SubSectionId)}
+                aria-pressed={active}
                 className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition ${
                   active
                     ? 'bg-indigo-500/25 text-white ring-1 ring-indigo-400/40'

@@ -239,9 +239,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
   const [fullPreviewOpen, setFullPreviewOpen] = useState(false);
 
   const [selectedPackId, setSelectedPackId] = useState<string>('custom_only');
-  const [activeMicroIds, setActiveMicroIds] = useState<Record<string, boolean>>({
-    eye_catchlight: true,
-  });
+  const [activeMicroIds, setActiveMicroIds] = useState<Record<string, boolean>>({});
   const [extraNote, setExtraNote] = useState('');
 
   // Sanntids portrett-retusj (4 uavhengige studio-spaker!)
@@ -284,6 +282,9 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
 
   // ORIGINALBILDET til venstre i Side-ved-Side-arbeidsbenken – endres ALDRI underveis!
   const originalReferenceUrl = uploadedSelfie || selectedItem.imageUrl;
+
+  // Eksempelbilder (showcase) er ikke brukerens eget foto – be om opplasting i stedet
+  const needsUpload = !uploadedSelfie && Boolean(selectedItem.isShowcasePreset);
 
   // Grunnlag for det aktive arbeidsbildet til høyre (før sanntids finjusteringsspaker)
   const rawActiveAvatarUrl = generatedHeadshot
@@ -599,6 +600,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                 key={m.id}
                 type="button"
                 onClick={() => setLayoutMode(m.id)}
+                aria-pressed={layoutMode === m.id}
                 className={`px-3 py-1.5 rounded-xl text-xs font-medium border flex items-center gap-1.5 transition ${
                   active
                     ? 'bg-indigo-600 border-indigo-400 text-white shadow'
@@ -650,6 +652,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
             <input
               ref={fileRef}
               type="file"
+              aria-label="Last opp portrettfoto"
               accept="image/*"
               onChange={handleUploadSelfie}
               className="hidden"
@@ -749,10 +752,11 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
 
             <textarea
               rows={2}
+              aria-label="Din instruks til portrettet"
               value={extraNote}
               onChange={(e) => setExtraNote(e.target.value)}
               placeholder="Skriv på vanlig norsk – f.eks. «gjør bildet optimalt for linkedin», «kan du fjerne en større del av rynkene», «uten slips»..."
-              className="w-full bg-[#090B11] border border-white/[0.08] focus:border-indigo-400/60 focus:outline-none rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 resize-none"
+              className="w-full bg-[#090B11] border border-white/[0.08] focus:border-indigo-400/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400 rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 resize-none"
             />
 
             <div className="flex flex-wrap gap-1.5">
@@ -763,6 +767,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                     key={m.id}
                     type="button"
                     onClick={() => toggleMicro(m.id)}
+                    aria-pressed={active}
                     className={`text-[11px] px-2.5 py-1 rounded-lg border transition flex items-center gap-1 ${
                       active
                         ? 'bg-indigo-500/25 border-indigo-400 text-white'
@@ -795,7 +800,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                   {liveIntentPreview.detectedActionsNo.map((act) => (
                     <span
                       key={act}
-                      className="text-[10px] px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/30 text-emerald-200"
+                      className="text-[11px] px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/30 text-emerald-200"
                     >
                       ✓ {act}
                     </span>
@@ -844,6 +849,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                     key={p.id}
                     type="button"
                     onClick={() => setSelectedPackId(p.id)}
+                    aria-pressed={selectedPackId === p.id}
                     className={`w-full p-2.5 rounded-xl text-left border transition ${
                       active
                         ? 'bg-indigo-500/20 border-indigo-400 text-white'
@@ -881,6 +887,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
               {onClearError && (
                 <button
                   type="button"
+                  aria-label="Lukk feilmelding"
                   onClick={onClearError}
                   className="text-rose-300 hover:text-white p-1"
                 >
@@ -940,7 +947,31 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
           )}
 
           {/* === SIDE-VED-SIDE ARBEIDSBENK: ORIGINAL (ALLTID SYNLIG) ↔ AKTIVT BILDE === */}
-          {(layoutMode === 'both' || layoutMode === 'side_by_side') && (
+          {needsUpload && (
+            <div className="rounded-2xl bg-[#0D101A] border border-dashed border-indigo-400/40 p-8 sm:p-12 flex flex-col items-center text-center gap-4 min-h-[320px] justify-center">
+              <div className="w-14 h-14 rounded-2xl bg-indigo-500/15 flex items-center justify-center">
+                <Upload className="w-7 h-7 text-indigo-300" aria-hidden="true" />
+              </div>
+              <div className="space-y-1.5 max-w-sm">
+                <h2 className="text-base font-semibold text-white">
+                  Last opp et bilde av deg selv for å starte
+                </h2>
+                <p className="text-xs text-zinc-400 leading-relaxed">
+                  Velg et portrettfoto, så vises originalen side om side med arbeidsbildet mens du forbedrer det.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400"
+              >
+                <Upload className="w-4 h-4" aria-hidden="true" />
+                Last opp foto
+              </button>
+            </div>
+          )}
+
+          {!needsUpload && (layoutMode === 'both' || layoutMode === 'side_by_side') && (
             <div className="rounded-2xl bg-[#0D101A] border border-white/[0.09] p-4 space-y-4 shadow-2xl">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* VENSTRE KORT: ORIGINAL (Låst referanse – endres ALDRI) */}
@@ -988,6 +1019,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setFullPreviewOpen(true)}
+                        aria-label="Forstørr sammenligning"
                         className="p-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-zinc-300 hover:text-white"
                         title="Forstørr sammenligning"
                       >
@@ -1066,7 +1098,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                       </button>
                     ))}
                   </div>
-                  <span className="text-[10px] text-zinc-500">
+                  <span className="text-[11px] text-zinc-500">
                     Klikk mellom utkastene dine – originalen til venstre blir alltid stående!
                   </span>
                 </div>
@@ -1131,6 +1163,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                     </div>
                     <input
                       type="range"
+                      aria-label="Rynkedemping"
                       min={0}
                       max={100}
                       step={2}
@@ -1149,6 +1182,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                     </div>
                     <input
                       type="range"
+                      aria-label="Lysne under øyne"
                       min={0}
                       max={100}
                       step={2}
@@ -1169,6 +1203,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                     </div>
                     <input
                       type="range"
+                      aria-label="Hudglød / Rødhet"
                       min={-35}
                       max={45}
                       step={2}
@@ -1187,6 +1222,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                     </div>
                     <input
                       type="range"
+                      aria-label="Øyeskarphet"
                       min={0}
                       max={100}
                       step={2}
@@ -1201,7 +1237,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
           )}
 
           {/* === LINKEDIN PROFILKORT & SIRKEL-UTSNITT === */}
-          {(layoutMode === 'both' || layoutMode === 'linkedin_card') && (
+          {!needsUpload && (layoutMode === 'both' || layoutMode === 'linkedin_card') && (
             <>
               <div className="relative rounded-2xl overflow-hidden bg-[#0E111A] border border-white/[0.09] shadow-2xl">
                 {isGenerating && layoutMode === 'linkedin_card' && (
@@ -1267,6 +1303,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setShowEyeGuide((v) => !v)}
+                        aria-pressed={showEyeGuide}
                         className={`px-2.5 py-1.5 rounded-lg text-xs border flex items-center gap-1.5 ${
                           showEyeGuide
                             ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200'
@@ -1291,15 +1328,17 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                   <div className="space-y-1">
                     <input
                       type="text"
+                      aria-label="Navn i profilforhåndsvisning"
                       value={previewName}
                       onChange={(e) => setPreviewName(e.target.value)}
-                      className="bg-transparent text-lg font-bold text-white focus:outline-none focus:border-b border-indigo-400 w-full max-w-md"
+                      className="bg-transparent text-lg font-bold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400 focus:border-b border-indigo-400 w-full max-w-md"
                     />
                     <input
                       type="text"
+                      aria-label="Overskrift i profilforhåndsvisning"
                       value={previewHeadline}
                       onChange={(e) => setPreviewHeadline(e.target.value)}
-                      className="bg-transparent text-xs text-zinc-300 focus:outline-none focus:border-b border-indigo-400 w-full"
+                      className="bg-transparent text-xs text-zinc-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400 focus:border-b border-indigo-400 w-full"
                     />
                     <p className="text-[11px] text-zinc-500">
                       Norge · 500+ forbindelser · Klikk på navn/tittel over for å teste mot din egen profiltekst
@@ -1338,6 +1377,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                     </div>
                     <input
                       type="range"
+                      aria-label="Zoom (Nærhet)"
                       min={1}
                       max={2.2}
                       step={0.02}
@@ -1354,6 +1394,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                     </div>
                     <input
                       type="range"
+                      aria-label="Sideveis (X)"
                       min={-35}
                       max={35}
                       step={1}
@@ -1370,6 +1411,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                     </div>
                     <input
                       type="range"
+                      aria-label="Høyde (Y)"
                       min={-35}
                       max={35}
                       step={1}
@@ -1419,7 +1461,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                       <span className="text-xs font-medium text-white block">
                         {bp.label}
                       </span>
-                      <span className="text-[10px] text-indigo-300 mt-1 block">
+                      <span className="text-[11px] text-indigo-300 mt-1 block">
                         Klikk for å generere banner →
                       </span>
                     </button>
@@ -1462,7 +1504,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                 </span>
                 <img
                   src={originalReferenceUrl}
-                  alt="Original"
+                  alt="Originalbilde før endring"
                   className="max-h-[68vh] mx-auto rounded-xl object-contain border border-white/10"
                 />
               </div>
@@ -1472,7 +1514,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                 </span>
                 <img
                   src={workingPortraitUrl}
-                  alt="Etter"
+                  alt="Bilde etter endring"
                   className="max-h-[68vh] mx-auto rounded-xl object-contain border border-indigo-400/35"
                 />
               </div>

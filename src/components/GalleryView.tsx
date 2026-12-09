@@ -202,7 +202,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                       {g.shortLabel}
                     </span>
                     {item.isShowcasePreset ? (
-                      <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-500/25 backdrop-blur-md text-amber-200 border border-amber-400/30">
+                      <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-black/70 backdrop-blur-md text-amber-200 border border-amber-400/40">
                         Eksempel
                       </span>
                     ) : (

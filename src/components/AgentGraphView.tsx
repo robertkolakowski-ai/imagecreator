@@ -65,6 +65,17 @@ export const AgentGraphView: React.FC<AgentGraphViewProps> = ({
   }, [sandboxPrompt, selectedItem]);
 
   const verificationReport = useMemo(() => createStaticVerificationReport(), []);
+  // Tåler at tallscore mangler: status utledes fra `passed` (evt. score >= terskel)
+  type LooseCheck = { passed?: boolean; score?: number };
+  const checkPassed = (c: LooseCheck): boolean =>
+    typeof c.passed === 'boolean'
+      ? c.passed
+      : typeof c.score === 'number'
+        ? c.score >= 5
+        : false;
+  const looseChecks = verificationReport.checks as LooseCheck[];
+  const passedCount = looseChecks.filter(checkPassed).length;
+  const reportPassed = looseChecks.length > 0 && passedCount === looseChecks.length;
 
   const activeBlueprint =
     graphMode === 'studio' ? STUDIO_RUNTIME_BLUEPRINT : graphMode === 'builder' ? APP_BUILDER_BLUEPRINT : INTERIOR_BLUEPRINT;
@@ -107,6 +118,7 @@ export const AgentGraphView: React.FC<AgentGraphViewProps> = ({
         <div className="flex flex-wrap items-center gap-2 bg-[#090B11] p-1.5 rounded-xl border border-white/[0.08] self-start">
           <button
             onClick={() => handleModeSwitch('studio')}
+            aria-pressed={graphMode === 'studio'}
             className={`px-3.5 py-2 rounded-lg text-xs font-medium flex items-center gap-2 transition ${
               graphMode === 'studio'
                 ? 'bg-indigo-500/25 text-white ring-1 ring-indigo-400/40'
@@ -118,6 +130,7 @@ export const AgentGraphView: React.FC<AgentGraphViewProps> = ({
           </button>
           <button
             onClick={() => handleModeSwitch('builder')}
+            aria-pressed={graphMode === 'builder'}
             className={`px-3.5 py-2 rounded-lg text-xs font-medium flex items-center gap-2 transition ${
               graphMode === 'builder'
                 ? 'bg-emerald-500/20 text-white ring-1 ring-emerald-400/40'
@@ -125,7 +138,7 @@ export const AgentGraphView: React.FC<AgentGraphViewProps> = ({
             }`}
           >
             <Layers className="w-3.5 h-3.5 text-emerald-400" />
-            <span>2. App-Bygger Agentgraf (QA 9.7/10)</span>
+            <span>2. App-Bygger Agentgraf (kvalitetssjekk)</span>
           </button>
           <button type="button" onClick={() => handleModeSwitch('interior')} aria-pressed={graphMode === 'interior'} className={`px-3.5 py-2 rounded-lg text-xs font-medium flex items-center gap-2 transition ${graphMode === 'interior' ? 'bg-cyan-500/20 text-white ring-1 ring-cyan-400/40' : 'text-zinc-400 hover:text-zinc-200'}`}>
             <GitBranch className="w-3.5 h-3.5 text-cyan-400" /> Interiør · arbeidsplan
@@ -145,9 +158,10 @@ export const AgentGraphView: React.FC<AgentGraphViewProps> = ({
           <input
             type="text"
             value={sandboxPrompt}
+            aria-label="Norsk bilde-idé for sanntids agent-ruting"
             onChange={(e) => setSandboxPrompt(e.target.value)}
             placeholder="Skriv en norsk bilde-idé og se hvordan alle 6 noder prosesserer den..."
-            className="flex-1 bg-[#090B11] border border-white/[0.09] rounded-xl px-3.5 py-2 text-xs text-zinc-100 focus:outline-none focus:border-indigo-400"
+            className="flex-1 bg-[#090B11] border border-white/[0.09] rounded-xl px-3.5 py-2 text-xs text-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400 focus:border-indigo-400"
           />
           <button
             onClick={() => onSendPromptToStudio(sandboxPrompt)}
@@ -274,6 +288,7 @@ export const AgentGraphView: React.FC<AgentGraphViewProps> = ({
                 <button
                   key={node.id}
                   onClick={() => setSelectedNodeId(node.id)}
+                  aria-pressed={isSelected}
                   style={{
                     left: `${node.position.x}px`,
                     top: `${node.position.y}px`,
@@ -306,7 +321,7 @@ export const AgentGraphView: React.FC<AgentGraphViewProps> = ({
                     <div className="text-xs font-semibold text-white leading-snug line-clamp-1">
                       {node.name}
                     </div>
-                    <div className="text-[10px] text-zinc-400 line-clamp-2 mt-0.5 leading-snug">
+                    <div className="text-[11px] text-zinc-400 line-clamp-2 mt-0.5 leading-snug">
                       {traceNode ? traceNode.summary : node.role}
                     </div>
                   </div>
@@ -404,8 +419,14 @@ export const AgentGraphView: React.FC<AgentGraphViewProps> = ({
               </p>
             </div>
           </div>
-          <div className="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono text-xs font-semibold">
-            Totalscore: {verificationReport.overallScore} / 10 (Krav ≥ {verificationReport.threshold})
+          <div
+            className={`px-3 py-1.5 rounded-xl border text-xs font-semibold ${
+              reportPassed
+                ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                : 'bg-rose-500/15 border-rose-500/30 text-rose-300'
+            }`}
+          >
+            {reportPassed ? 'Bestått' : 'Feilet'} · {passedCount} av {looseChecks.length} sjekker
           </div>
         </div>
 
@@ -419,8 +440,12 @@ export const AgentGraphView: React.FC<AgentGraphViewProps> = ({
                 <span className="text-[10px] font-mono uppercase text-indigo-300">
                   {chk.dimension}
                 </span>
-                <span className="text-xs font-mono font-semibold text-emerald-400">
-                  {chk.score.toFixed(1)}/10
+                <span
+                  className={`text-xs font-semibold ${
+                    checkPassed(chk) ? 'text-emerald-400' : 'text-rose-400'
+                  }`}
+                >
+                  {checkPassed(chk) ? 'Bestått' : 'Feilet'}
                 </span>
               </div>
               <p className="text-xs text-zinc-200 font-medium leading-snug">

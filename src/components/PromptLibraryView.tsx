@@ -15,14 +15,10 @@ import {
   Star,
   X,
 } from 'lucide-react';
-import {
-  PROMPT_CATEGORIES,
-  PROMPT_LIBRARY,
-  PROMPT_LIBRARY_STATS,
-  applyPromptVariables,
-  getCategoryCount,
-  searchPromptLibrary,
-} from '../data/promptLibrary';
+import { PROMPT_CATEGORIES } from '../data/promptLibrary/categories';
+import { applyPromptVariables } from '../data/promptLibrary/helpers';
+import { searchPromptLibrary } from '../data/promptLibrary/search';
+import { loadCategoryPrompts } from '../data/promptLibrary/lazy';
 import { getPromptPreviewPath, getCategoryPreviewPath, hasIndividualPreview } from '../data/promptLibrary/previews';
 import type {
   PromptCatalogItem,
@@ -93,6 +89,41 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [detailCopied, setDetailCopied] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
+  // Kategoridata lastes på forespørsel (egen chunk per kategori)
+  const [loadedByCategory, setLoadedByCategory] = useState<
+    Record<string, PromptCatalogItem[]>
+  >({});
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      // Første kategori først (rask første visning), resten i bakgrunnen
+      for (const c of PROMPT_CATEGORIES) {
+        const items = await loadCategoryPrompts(c.id);
+        if (cancelled) return;
+        setLoadedByCategory((prev) => ({ ...prev, [c.id]: items }));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const PROMPT_LIBRARY = useMemo(
+    () => PROMPT_CATEGORIES.flatMap((c) => loadedByCategory[c.id] ?? []),
+    [loadedByCategory]
+  );
+  const allLoaded = PROMPT_CATEGORIES.every((c) => loadedByCategory[c.id]);
+  const PROMPT_LIBRARY_STATS = useMemo(() => {
+    const fmt = (n: number) => (allLoaded ? String(n) : '…');
+    return {
+      total: fmt(PROMPT_LIBRARY.length),
+      image: fmt(PROMPT_LIBRARY.filter((p) => p.mediaType === 'image').length),
+      video: fmt(PROMPT_LIBRARY.filter((p) => p.mediaType === 'video').length),
+    };
+  }, [PROMPT_LIBRARY, allLoaded]);
+  const getCategoryCount = (id: string): string =>
+    loadedByCategory[id] ? String(loadedByCategory[id].length) : '…';
 
   useEffect(() => {
     saveFavorites(favorites);
@@ -136,14 +167,14 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
         favoriteIds: favorites,
         sort,
       }),
-    [query, mediaFilter, categoryId, genre, difficulty, onlyFavorites, favorites, sort]
+    [PROMPT_LIBRARY, query, mediaFilter, categoryId, genre, difficulty, onlyFavorites, favorites, sort]
   );
 
   const genres = useMemo(() => {
     const set = new Set<string>();
     for (const p of PROMPT_LIBRARY) set.add(p.genre);
     return Array.from(set).sort();
-  }, []);
+  }, [PROMPT_LIBRARY]);
 
   const filledPreview = useMemo(() => {
     if (!selected) return '';
@@ -254,6 +285,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
               <button
                 key={l.id}
                 onClick={() => setLang(l.id)}
+                aria-pressed={lang === l.id}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
                   lang === l.id
                     ? 'bg-indigo-500/25 text-white ring-1 ring-indigo-400/40'
@@ -271,13 +303,15 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
           <Search className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             ref={searchRef}
+            type="search"
+            aria-label={t('Søk i promptbiblioteket', 'Search the prompt library')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t(
               'Søk på norsk eller engelsk … f.eks. «portrett», «headshot», «produktfoto», «drone»  ( / )',
               'Search in Norwegian or English … e.g. "portrett", "headshot", "produktfoto", "drone"  ( / )'
             )}
-            className="w-full bg-[#090B11] border border-white/[0.08] focus:border-indigo-400/60 rounded-xl pl-10 pr-10 py-3 text-sm text-zinc-100 placeholder:text-zinc-500 outline-none transition"
+            className="w-full bg-[#090B11] border border-white/[0.08] focus:border-indigo-400/60 rounded-xl pl-10 pr-10 py-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400 transition"
           />
           {query && (
             <button
@@ -327,6 +361,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
               <button
                 key={m.id}
                 onClick={() => setMediaFilter(m.id)}
+                aria-pressed={active}
                 className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium transition ${
                   active
                     ? 'bg-indigo-500/25 border-indigo-400/50 text-white'
@@ -344,6 +379,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
 
           <button
             onClick={() => setOnlyFavorites((v) => !v)}
+            aria-pressed={onlyFavorites}
             className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium transition ml-auto ${
               onlyFavorites
                 ? 'bg-amber-500/20 border-amber-400/50 text-amber-200'
@@ -361,6 +397,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
         <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
           <button
             onClick={() => setCategoryId('all')}
+            aria-pressed={categoryId === 'all'}
             className={`shrink-0 px-3 py-1.5 rounded-full border text-xs font-medium transition ${
               categoryId === 'all'
                 ? 'bg-white text-zinc-900 border-white'
@@ -376,6 +413,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
               <button
                 key={c.id}
                 onClick={() => setCategoryId(active ? 'all' : c.id)}
+                aria-pressed={active}
                 className={`shrink-0 px-3 py-1.5 rounded-full border text-xs font-medium transition ${
                   active
                     ? 'bg-indigo-600 border-indigo-400 text-white'
@@ -396,8 +434,9 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
           <div className="relative">
             <select
               value={genre}
+              aria-label={t('Filtrer på sjanger', 'Filter by genre')}
               onChange={(e) => setGenre(e.target.value)}
-              className="appearance-none bg-[#090B11] border border-white/[0.08] rounded-xl pl-3 pr-8 py-2 text-xs text-zinc-200 outline-none focus:border-indigo-400/60"
+              className="appearance-none bg-[#090B11] border border-white/[0.08] rounded-xl pl-3 pr-8 py-2 text-xs text-zinc-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400 focus:border-indigo-400/60"
             >
               <option value="all">{t('Alle sjangre', 'All genres')}</option>
               {genres.map((g) => (
@@ -412,8 +451,9 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
           <div className="relative">
             <select
               value={difficulty}
+              aria-label={t('Filtrer på vanskelighetsgrad', 'Filter by difficulty')}
               onChange={(e) => setDifficulty(e.target.value)}
-              className="appearance-none bg-[#090B11] border border-white/[0.08] rounded-xl pl-3 pr-8 py-2 text-xs text-zinc-200 outline-none focus:border-indigo-400/60"
+              className="appearance-none bg-[#090B11] border border-white/[0.08] rounded-xl pl-3 pr-8 py-2 text-xs text-zinc-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400 focus:border-indigo-400/60"
             >
               <option value="all">{t('Alle nivåer', 'All levels')}</option>
               <option value="enkel">{DIFFICULTY_LABEL.enkel[lang]}</option>
@@ -428,10 +468,11 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
           <div className="relative">
             <select
               value={sort}
+              aria-label={t('Sorter prompter', 'Sort prompts')}
               onChange={(e) =>
                 setSort(e.target.value as 'relevance' | 'title' | 'difficulty')
               }
-              className="appearance-none bg-[#090B11] border border-white/[0.08] rounded-xl pl-3 pr-8 py-2 text-xs text-zinc-200 outline-none focus:border-indigo-400/60"
+              className="appearance-none bg-[#090B11] border border-white/[0.08] rounded-xl pl-3 pr-8 py-2 text-xs text-zinc-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400 focus:border-indigo-400/60"
             >
               <option value="relevance">
                 {t('Sortering: Relevans', 'Sort: Relevance')}
@@ -455,13 +496,17 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
           )}
 
           <span className="ml-auto text-xs text-zinc-500 font-mono">
-            {results.length} / {PROMPT_LIBRARY_STATS.total}
+            {results.length} / {PROMPT_LIBRARY_STATS.total}{!allLoaded && <span className="sr-only"> {t('laster', 'loading')}</span>}
           </span>
         </div>
       </div>
 
       {/* Results */}
-      {results.length === 0 ? (
+      {results.length === 0 && !allLoaded ? (
+        <div role="status" className="rounded-2xl border border-white/[0.08] bg-[#0D101A] p-10 text-center text-sm text-zinc-400">
+          {t('Laster prompter …', 'Loading prompts …')}
+        </div>
+      ) : results.length === 0 ? (
         <div className="rounded-2xl border border-white/[0.08] bg-[#0D101A] p-10 text-center space-y-3">
           <Search className="w-8 h-8 text-zinc-600 mx-auto" />
           <p className="text-sm text-zinc-300 font-medium">
@@ -502,7 +547,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                 <div className="w-full aspect-[4/3] bg-[#090B11] overflow-hidden">
                   <img
                     src={previewUrl}
-                    alt=""
+                    alt={lang === 'no' ? item.titleNo : item.titleEn}
                     loading="lazy"
                     onError={(e) => {
                       const fallback = getCategoryPreviewPath(item.categoryId);
@@ -536,10 +581,11 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                     >
                       {DIFFICULTY_LABEL[item.difficulty][lang]}
                     </span>
-                  <span className="text-[10px] text-zinc-400">{hasIndividualPreview(item) ? t("Eksempelbilde", "Example image") : t("Kategoriillustrasjon", "Category illustration")}</span>
+                  <span className="text-[11px] text-zinc-400">{hasIndividualPreview(item) ? t("Eksempelbilde", "Example image") : t("Kategoriillustrasjon", "Category illustration")}</span>
                   <button
                     type="button"
                     onClick={() => toggleFavorite(item.id)}
+                    aria-pressed={Boolean(favorites[item.id])}
                     className="ml-auto p-1.5 rounded-lg bg-white/[0.05] text-zinc-300 hover:text-amber-300 transition shrink-0"
                     aria-label={t('Favoritt', 'Favorite')}
                     title={t('Favoritt', 'Favorite')}
@@ -659,6 +705,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
               <div className="flex items-center gap-1 shrink-0">
                 <button
                   onClick={() => toggleFavorite(selected.id)}
+                  aria-pressed={Boolean(favorites[selected.id])}
                   className="p-2 rounded-xl border border-white/[0.08] bg-[#090B11] text-zinc-400 hover:text-amber-300 transition"
                   aria-label={t('Favoritt', 'Favorite')}
                 >
@@ -704,7 +751,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                           placeholder={
                             lang === 'no' ? v.exampleNo : v.exampleEn
                           }
-                          className="w-full bg-[#090B11] border border-white/[0.08] focus:border-indigo-400/60 rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-600 outline-none transition"
+                          className="w-full bg-[#090B11] border border-white/[0.08] focus:border-indigo-400/60 rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400 transition"
                         />
                       </label>
                     ))}

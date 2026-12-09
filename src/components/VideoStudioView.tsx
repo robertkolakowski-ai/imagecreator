@@ -157,6 +157,8 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
               return (
                 <button
                   key={opt.id}
+                  type="button"
+                  aria-pressed={active}
                   onClick={() => setEngine(opt.id)}
                   className={`w-full p-2.5 rounded-xl border text-left transition ${
                     active
@@ -197,6 +199,8 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
               return (
                 <button
                   key={mp.id}
+                  type="button"
+                  aria-pressed={active}
                   onClick={() => handleSelectMotion(mp.id)}
                   className={`p-2 rounded-xl border text-left transition ${
                     active
@@ -205,17 +209,18 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
                   }`}
                 >
                   <div className="text-xs font-medium">{mp.label}</div>
-                  <div className="text-[10px] text-zinc-400">{mp.subtitle}</div>
+                  <div className="text-[11px] text-zinc-400">{mp.subtitle}</div>
                 </button>
               );
             })}
           </div>
 
           <div>
-            <label className="block text-[11px] text-zinc-400 mb-1">
+            <label htmlFor="video-motion-prompt" className="block text-[11px] text-zinc-400 mb-1">
               Bevegelsesbeskrivelse på norsk (for AI-videomotorer)
             </label>
             <textarea
+              id="video-motion-prompt"
               rows={2}
               value={motionPromptNo}
               onChange={(e) => setMotionPromptNo(e.target.value)}
@@ -225,10 +230,10 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
 
           {/* Atmosfære-effekter */}
           <div>
-            <label className="block text-[11px] text-zinc-400 mb-1.5">
+            <label id="video-atmosphere-label" className="block text-[11px] text-zinc-400 mb-1.5">
               Valgfri nordisk atmosfære (for Kino-Kameramotoren)
             </label>
-            <div className="grid grid-cols-4 gap-1.5">
+            <div role="group" aria-labelledby="video-atmosphere-label" className="grid grid-cols-4 gap-1.5">
               {[
                 { id: 'none', label: 'Ingen' },
                 { id: 'light_dust', label: 'Lysstøv' },
@@ -237,6 +242,8 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
               ].map((at) => (
                 <button
                   key={at.id}
+                  type="button"
+                  aria-pressed={atmosphere === at.id}
                   onClick={() =>
                     setAtmosphere(at.id as AtmosphereParticleEffect)
                   }
@@ -294,6 +301,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
               <input
                 ref={uploadRef}
                 type="file"
+                aria-label="Last opp eget startbilde"
                 accept="image/*"
                 onChange={handleUploadStartFrame}
                 className="hidden"
@@ -379,6 +387,9 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
               return (
                 <button
                   key={it.id}
+                  type="button"
+                  aria-label={`Velg startbilde: ${it.title}`}
+                  aria-pressed={selected}
                   onClick={() => {
                     setCustomImageUrl(null);
                     setVideoOutput(null);
