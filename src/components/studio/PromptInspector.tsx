@@ -27,7 +27,7 @@ export const PromptInspector: React.FC<PromptInspectorProps> = ({ item: selected
                   setCopiedPrompt(true);
                   setTimeout(() => setCopiedPrompt(false), 1800);
                 }}
-                className="text-[11px] flex items-center gap-1 px-2 py-1 rounded bg-white/[0.06] hover:bg-white/[0.12] text-zinc-300"
+                className="text-[11px] flex items-center gap-1 px-2 py-1 rounded bg-white/[0.06] hover:bg-white/[0.12] text-zinc-300 [@media(pointer:coarse)]:min-h-[44px]"
               >
                 {copiedPrompt ? (
                   <>
@@ -42,7 +42,7 @@ export const PromptInspector: React.FC<PromptInspectorProps> = ({ item: selected
               <button
                 type="button"
                 aria-label="Lukk promptinspektør" onClick={() => onClose()}
-                className="p-1 text-zinc-400 hover:text-white"
+                className="p-1 text-zinc-400 hover:text-white [@media(pointer:coarse)]:min-h-[44px] [@media(pointer:coarse)]:min-w-[44px] [@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:items-center [@media(pointer:coarse)]:justify-center"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -50,7 +50,7 @@ export const PromptInspector: React.FC<PromptInspectorProps> = ({ item: selected
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
             <div className="bg-[#090B11] rounded-xl p-3 border border-white/[0.06]">
-              <span className="text-[11px] font-mono uppercase text-zinc-500 block mb-1">
+              <span className="text-[11px] font-mono uppercase text-zinc-400 block mb-1">
                 Din norske beskrivelse
               </span>
               <p className="text-zinc-200 leading-relaxed">

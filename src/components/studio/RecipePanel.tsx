@@ -6,6 +6,7 @@ import {
   LENSES,
   QUALITY_TIERS,
 } from '@agents/studio-graph/catalog';
+import { Badge } from '../ui';
 import { StudioRecipe } from '../../types/studio';
 
 interface RecipePanelProps {
@@ -37,7 +38,7 @@ export const RecipePanel: React.FC<RecipePanelProps> = ({
               <button
                 type="button"
                 aria-label="Lukk oppskrifter" onClick={() => onClose()}
-                className="p-1 text-zinc-400 hover:text-white"
+                className="p-1 text-zinc-400 hover:text-white [@media(pointer:coarse)]:min-h-[44px] [@media(pointer:coarse)]:min-w-[44px] [@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:items-center [@media(pointer:coarse)]:justify-center"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -49,7 +50,7 @@ export const RecipePanel: React.FC<RecipePanelProps> = ({
                 value={recipeName}
                 onChange={(e) => onRecipeNameChange(e.target.value)}
                 placeholder="Navn på oppskrift (f.eks. «Min kinoportrett-stil»)…"
-                className="flex-1 bg-[#10131D] border border-white/[0.08] rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/60 focus:border-indigo-400"
+                className="flex-1 bg-[#10131D] border border-white/[0.08] rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 placeholder:text-zinc-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/60 focus:border-indigo-400"
               />
               <button
                 type="button"
@@ -59,7 +60,7 @@ export const RecipePanel: React.FC<RecipePanelProps> = ({
                   onSaveRecipe(recipeName);
                   onRecipeNameChange('');
                 }}
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white transition"
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white transition [@media(pointer:coarse)]:min-h-[44px]"
               >
                 Lagre nåværende
               </button>
@@ -67,7 +68,7 @@ export const RecipePanel: React.FC<RecipePanelProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-1">
               {recipes.length === 0 && (
-                <p className="text-[11px] text-zinc-500 col-span-full py-2">
+                <p className="text-[11px] text-zinc-400 col-span-full py-2">
                   Ingen lagrede oppskrifter ennå — lagre gjerne dagens innstillinger ovenfor.
                 </p>
               )}
@@ -81,9 +82,7 @@ export const RecipePanel: React.FC<RecipePanelProps> = ({
                       {r.name}
                     </span>
                     {r.isBuiltIn && (
-                      <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 shrink-0">
-                        PRO
-                      </span>
+                      <Badge variant="info" className="font-mono shrink-0">PRO</Badge>
                     )}
                   </div>
                   <div className="flex flex-wrap gap-1 text-[11px] font-mono text-zinc-400">
@@ -107,7 +106,7 @@ export const RecipePanel: React.FC<RecipePanelProps> = ({
                     <button
                       type="button"
                       onClick={() => onApplyRecipe?.(r)}
-                      className="flex-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-emerald-600 hover:bg-emerald-500 text-white transition"
+                      className="flex-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-emerald-700 hover:bg-emerald-600 text-white transition [@media(pointer:coarse)]:min-h-[44px]"
                     >
                       Bruk i studio
                     </button>
@@ -116,7 +115,7 @@ export const RecipePanel: React.FC<RecipePanelProps> = ({
                         type="button"
                         onClick={() => onDeleteRecipe(r.id)}
                         title="Slett oppskrift" aria-label="Slett oppskrift"
-                        className="px-2 py-1.5 rounded-lg text-xs bg-white/[0.05] hover:bg-rose-500/20 text-zinc-400 hover:text-rose-300 transition"
+                        className="px-2 py-1.5 rounded-lg text-xs bg-white/[0.05] hover:bg-rose-500/20 text-zinc-400 hover:text-rose-300 transition [@media(pointer:coarse)]:min-h-[44px]"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>

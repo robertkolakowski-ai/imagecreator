@@ -59,7 +59,7 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
   const handleDownloadQuick = () => downloadQuick(selectedItem);
   return (
       <div className="mt-3 w-full flex flex-wrap items-center justify-between gap-2 px-1">
-        <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-zinc-500">
+        <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-zinc-400">
           <span className="px-2 py-0.5 rounded bg-white/[0.04] text-zinc-300">
             {GENRES[selectedItem.genre].shortLabel}
           </span>
@@ -73,7 +73,7 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
         <div className="flex flex-wrap items-center gap-1.5 relative">
           {isInteriorItem(selectedItem) && (
             <>
-              <button type="button" onClick={() => onLoadItem(selectedItem)} className="px-3 py-1.5 rounded-lg text-xs bg-cyan-900/50 hover:bg-cyan-800 text-cyan-100 border border-cyan-400/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-400">Bruk brief på nytt</button>
+              <button type="button" onClick={() => onLoadItem(selectedItem)} className="px-3 py-1.5 rounded-lg text-xs bg-cyan-900/50 hover:bg-cyan-800 text-cyan-100 border border-cyan-400/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-400 [@media(pointer:coarse)]:min-h-[44px]">Bruk brief på nytt</button>
               <span className="text-[11px] text-zinc-400">Ny generering kan endre rom og møbler. Leverandør velges i økonomi.</span>
             </>
           )}
@@ -81,7 +81,7 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
             type="button"
             onClick={onEditWithKontext}
             title="Bruk dette bildet som kilde og beskriv hva du vil endre"
-            className="px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5 bg-[#10131D] hover:bg-white/[0.08] text-zinc-200 border border-white/[0.08] transition"
+            className="px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5 bg-[#10131D] hover:bg-white/[0.08] text-zinc-200 border border-white/[0.08] transition [@media(pointer:coarse)]:min-h-[44px]"
           >
             <Wand2 className="w-3.5 h-3.5 text-indigo-400" />
             <span>Rediger bildet</span>
@@ -90,7 +90,7 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
           <button
             type="button"
             onClick={() => onOpenInDarkroom(selectedItem)}
-            className="px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5 bg-[#10131D] hover:bg-white/[0.08] text-zinc-200 border border-white/[0.08] transition"
+            className="px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5 bg-[#10131D] hover:bg-white/[0.08] text-zinc-200 border border-white/[0.08] transition [@media(pointer:coarse)]:min-h-[44px]"
           >
             <SlidersHorizontal className="w-3.5 h-3.5 text-violet-400" />
             <span>Mørkerom & Pensel</span>
@@ -100,7 +100,7 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
             type="button"
             aria-label="Vis fullskjerm"
             onClick={onOpenLightbox}
-            className="p-1.5 rounded-lg bg-[#10131D] border border-white/[0.08] text-zinc-300 hover:text-white transition"
+            className="p-1.5 rounded-lg bg-[#10131D] border border-white/[0.08] text-zinc-300 hover:text-white transition [@media(pointer:coarse)]:min-h-[44px] [@media(pointer:coarse)]:min-w-[44px] [@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:items-center [@media(pointer:coarse)]:justify-center"
             title="Fullskjermsvisning"
           >
             <Maximize2 className="w-3.5 h-3.5" />
@@ -109,7 +109,7 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
           <button
             type="button"
             onClick={handleDownloadQuick}
-            className="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 text-white transition"
+            className="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 text-white transition [@media(pointer:coarse)]:min-h-[44px]"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Last ned</span>
@@ -120,7 +120,7 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
             <button
               type="button"
               onClick={() => setMoreMenuOpen((v) => !v)}
-              className={`px-2.5 py-1.5 rounded-lg text-xs border flex items-center gap-1 transition ${
+              className={`[@media(pointer:coarse)]:min-h-[44px] px-2.5 py-1.5 rounded-lg text-xs border flex items-center gap-1 transition ${
                 moreMenuOpen
                   ? 'bg-indigo-500/25 border-indigo-400 text-white'
                   : 'bg-[#10131D] border-white/[0.08] text-zinc-300 hover:text-white'
@@ -139,7 +139,7 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
                     onToggleSplit();
                     setMoreMenuOpen(false);
                   }}
-                  className="w-full px-3 py-2 rounded-lg hover:bg-white/[0.07] text-zinc-200 flex items-center gap-2 text-left"
+                  className="w-full px-3 py-2 rounded-lg hover:bg-white/[0.07] text-zinc-200 flex items-center gap-2 text-left [@media(pointer:coarse)]:min-h-[44px]"
                 >
                   <Columns2 className="w-3.5 h-3.5 text-indigo-400" />
                   <span>
@@ -155,7 +155,7 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
                     setMoreMenuOpen(false);
                     onRunCritique();
                   }}
-                  className="w-full px-3 py-2 rounded-lg hover:bg-white/[0.07] text-zinc-200 flex items-center gap-2 text-left"
+                  className="w-full px-3 py-2 rounded-lg hover:bg-white/[0.07] text-zinc-200 flex items-center gap-2 text-left [@media(pointer:coarse)]:min-h-[44px]"
                 >
                   <ScanEye className="w-3.5 h-3.5 text-emerald-400" />
                   <span>AI Foto-Regissør (Bildekritikk)</span>
@@ -167,7 +167,7 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
                     setMoreMenuOpen(false);
                     onUpgradeSameSeed();
                   }}
-                  className="w-full px-3 py-2 rounded-lg hover:bg-white/[0.07] text-zinc-200 flex items-center gap-2 text-left"
+                  className="w-full px-3 py-2 rounded-lg hover:bg-white/[0.07] text-zinc-200 flex items-center gap-2 text-left [@media(pointer:coarse)]:min-h-[44px]"
                 >
                   <ArrowUpRight className="w-3.5 h-3.5 text-amber-400" />
                   <span>Oppskaler til Studio HD / 4K</span>
@@ -179,7 +179,7 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
                     setMoreMenuOpen(false);
                     onNavigateTab('video');
                   }}
-                  className="w-full px-3 py-2 rounded-lg hover:bg-white/[0.07] text-zinc-200 flex items-center gap-2 text-left"
+                  className="w-full px-3 py-2 rounded-lg hover:bg-white/[0.07] text-zinc-200 flex items-center gap-2 text-left [@media(pointer:coarse)]:min-h-[44px]"
                 >
                   <Film className="w-3.5 h-3.5 text-sky-400" />
                   <span>Lag 5s Video av bildet</span>
@@ -191,7 +191,7 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
                     onToggleFavorite(selectedItem.id);
                     setMoreMenuOpen(false);
                   }}
-                  className="w-full px-3 py-2 rounded-lg hover:bg-white/[0.07] text-zinc-200 flex items-center gap-2 text-left"
+                  className="w-full px-3 py-2 rounded-lg hover:bg-white/[0.07] text-zinc-200 flex items-center gap-2 text-left [@media(pointer:coarse)]:min-h-[44px]"
                 >
                   <Heart
                     className={`w-3.5 h-3.5 text-rose-400 ${
@@ -211,7 +211,7 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
                     onTogglePromptInspector();
                     setMoreMenuOpen(false);
                   }}
-                  className="w-full px-3 py-2 rounded-lg hover:bg-white/[0.07] text-zinc-200 flex items-center gap-2 text-left border-t border-white/[0.06]"
+                  className="w-full px-3 py-2 rounded-lg hover:bg-white/[0.07] text-zinc-200 flex items-center gap-2 text-left border-t border-white/[0.06] [@media(pointer:coarse)]:min-h-[44px]"
                 >
                   <Eye className="w-3.5 h-3.5 text-zinc-400" />
                   <span>Vis AI-oppskrift (Engelsk prompt)</span>

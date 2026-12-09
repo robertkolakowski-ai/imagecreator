@@ -15,6 +15,9 @@ import {
   Star,
   X,
 } from 'lucide-react';
+import { Button, Chip, EmptyState, Select, SkeletonCard } from './ui';
+import { PromptPreviewImage } from './prompts/PromptPreviewImage';
+import { Dialog } from './ui';
 import { PROMPT_CATEGORIES } from '../data/promptLibrary/categories';
 import { applyPromptVariables } from '../data/promptLibrary/helpers';
 import { searchPromptLibrary } from '../data/promptLibrary/search';
@@ -135,17 +138,15 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
     setDetailCopied(false);
   }, [selected?.id]);
 
-  // Keyboard: "/" focuses search, Esc closes detail
+  // Tastatur: "/" fokuserer søkefeltet (aldri mens man skriver, eller når en dialog er åpen). Esc lukkes av Dialog.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === '/' && document.activeElement !== searchRef.current) {
-        const tag = (document.activeElement?.tagName || '').toLowerCase();
-        if (tag !== 'input' && tag !== 'textarea' && tag !== 'select') {
-          e.preventDefault();
-          searchRef.current?.focus();
-        }
-      }
-      if (e.key === 'Escape' && selected) setSelected(null);
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || selected) return;
+      const el = document.activeElement as HTMLElement | null;
+      const tag = (el?.tagName || '').toLowerCase();
+      if (el === searchRef.current || tag === 'input' || tag === 'textarea' || tag === 'select' || el?.isContentEditable) return;
+      e.preventDefault();
+      searchRef.current?.focus();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -286,7 +287,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                 key={l.id}
                 onClick={() => setLang(l.id)}
                 aria-pressed={lang === l.id}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition [@media(pointer:coarse)]:min-h-[44px] [@media(pointer:coarse)]:min-w-[44px] ${
                   lang === l.id
                     ? 'bg-indigo-500/25 text-white ring-1 ring-indigo-400/40'
                     : 'text-zinc-400 hover:text-zinc-200'
@@ -300,7 +301,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
 
         {/* Search */}
         <div className="mt-4 relative">
-          <Search className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             ref={searchRef}
             type="search"
@@ -311,12 +312,12 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
               'Søk på norsk eller engelsk … f.eks. «portrett», «headshot», «produktfoto», «drone»  ( / )',
               'Search in Norwegian or English … e.g. "portrett", "headshot", "produktfoto", "drone"  ( / )'
             )}
-            className="w-full bg-[#090B11] border border-white/[0.08] focus:border-indigo-400/60 rounded-xl pl-10 pr-10 py-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400 transition"
+            className="w-full bg-[#090B11] border border-white/[0.08] focus:border-indigo-400/60 rounded-xl pl-10 pr-10 py-3 text-sm text-zinc-100 placeholder:text-zinc-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400 transition"
           />
           {query && (
             <button
               onClick={() => setQuery('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-zinc-500 hover:text-white hover:bg-white/[0.06] transition"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.06] transition"
               aria-label={t('Tøm søk', 'Clear search')}
             >
               <X className="w-4 h-4" />
@@ -327,7 +328,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
         <div className="mt-3 flex flex-wrap items-center gap-2" aria-label={t('Finn interiør', 'Find interiors')}>
           <span className="text-xs text-zinc-400">{t('Interiør:', 'Interior:')}</span>
           {(lang === 'no' ? ['interiør', 'stue', 'kjøkken', 'soverom', 'bad', 'hjemmekontor'] : ['interior', 'living room', 'kitchen', 'bedroom', 'bathroom', 'home office']).map((room) => (
-            <button key={room} type="button" onClick={() => { resetFilters(); setMediaFilter('image'); setCategoryId('architecture'); setQuery(room); }} className="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-zinc-200 hover:bg-white/10">{room}</button>
+            <Button key={room} variant="secondary" size="sm" onClick={() => { resetFilters(); setMediaFilter('image'); setCategoryId('architecture'); setQuery(room); }} className="font-normal text-zinc-200">{room}</Button>
           ))}
         </div>
 
@@ -362,7 +363,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                 key={m.id}
                 onClick={() => setMediaFilter(m.id)}
                 aria-pressed={active}
-                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium transition ${
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium transition [@media(pointer:coarse)]:min-h-[44px] ${
                   active
                     ? 'bg-indigo-500/25 border-indigo-400/50 text-white'
                     : 'bg-[#090B11] border-white/[0.07] text-zinc-400 hover:text-white hover:border-white/15'
@@ -370,7 +371,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
               >
                 <Icon className="w-3.5 h-3.5" />
                 <span>{m.label}</span>
-                <span className="font-mono text-[10px] opacity-70">
+                <span className="font-mono text-[11px]">
                   {m.count}
                 </span>
               </button>
@@ -380,7 +381,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
           <button
             onClick={() => setOnlyFavorites((v) => !v)}
             aria-pressed={onlyFavorites}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium transition ml-auto ${
+            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium transition ml-auto [@media(pointer:coarse)]:min-h-[44px] ${
               onlyFavorites
                 ? 'bg-amber-500/20 border-amber-400/50 text-amber-200'
                 : 'bg-[#090B11] border-white/[0.07] text-zinc-400 hover:text-white'
@@ -394,37 +395,30 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
         </div>
 
         {/* Category chips */}
-        <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
-          <button
+        <div
+          className="mt-3 flex gap-1.5 overflow-x-auto pb-2 -mx-1 px-1 [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)]"
+          role="group"
+          aria-label={t('Kategorier', 'Categories')}
+        >
+          <Chip
+            pressed={categoryId === 'all'}
             onClick={() => setCategoryId('all')}
-            aria-pressed={categoryId === 'all'}
-            className={`shrink-0 px-3 py-1.5 rounded-full border text-xs font-medium transition ${
-              categoryId === 'all'
-                ? 'bg-white text-zinc-900 border-white'
-                : 'bg-[#090B11] border-white/[0.08] text-zinc-400 hover:text-white'
-            }`}
+            className={`shrink-0 whitespace-nowrap ${categoryId === 'all' ? '!bg-white !text-zinc-900 !border-white' : ''}`}
           >
             {t('Alle kategorier', 'All categories')}
-          </button>
+          </Chip>
           {PROMPT_CATEGORIES.map((c) => {
             const active = categoryId === c.id;
-            const count = getCategoryCount(c.id);
             return (
-              <button
+              <Chip
                 key={c.id}
+                pressed={active}
                 onClick={() => setCategoryId(active ? 'all' : c.id)}
-                aria-pressed={active}
-                className={`shrink-0 px-3 py-1.5 rounded-full border text-xs font-medium transition ${
-                  active
-                    ? 'bg-indigo-600 border-indigo-400 text-white'
-                    : 'bg-[#090B11] border-white/[0.08] text-zinc-400 hover:text-white hover:border-white/15'
-                }`}
+                className="shrink-0 whitespace-nowrap"
               >
                 {lang === 'no' ? c.labelNo : c.labelEn}
-                <span className="ml-1.5 font-mono text-[10px] opacity-70">
-                  {count}
-                </span>
-              </button>
+                <span className="font-mono text-[11px]">{getCategoryCount(c.id)}</span>
+              </Chip>
             );
           })}
         </div>
@@ -432,11 +426,11 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
         {/* Secondary filters */}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <div className="relative">
-            <select
+            <Select
               value={genre}
               aria-label={t('Filtrer på sjanger', 'Filter by genre')}
               onChange={(e) => setGenre(e.target.value)}
-              className="appearance-none bg-[#090B11] border border-white/[0.08] rounded-xl pl-3 pr-8 py-2 text-xs text-zinc-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400 focus:border-indigo-400/60"
+              className="appearance-none text-xs text-zinc-200 py-2 rounded-xl bg-[#090B11]"
             >
               <option value="all">{t('Alle sjangre', 'All genres')}</option>
               {genres.map((g) => (
@@ -444,16 +438,16 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                   {g}
                 </option>
               ))}
-            </select>
-            <ChevronDown className="w-3.5 h-3.5 text-zinc-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </Select>
+            <ChevronDown className="w-3.5 h-3.5 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
           </div>
 
           <div className="relative">
-            <select
+            <Select
               value={difficulty}
               aria-label={t('Filtrer på vanskelighetsgrad', 'Filter by difficulty')}
               onChange={(e) => setDifficulty(e.target.value)}
-              className="appearance-none bg-[#090B11] border border-white/[0.08] rounded-xl pl-3 pr-8 py-2 text-xs text-zinc-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400 focus:border-indigo-400/60"
+              className="appearance-none text-xs text-zinc-200 py-2 rounded-xl bg-[#090B11]"
             >
               <option value="all">{t('Alle nivåer', 'All levels')}</option>
               <option value="enkel">{DIFFICULTY_LABEL.enkel[lang]}</option>
@@ -461,18 +455,18 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
               <option value="avansert">
                 {DIFFICULTY_LABEL.avansert[lang]}
               </option>
-            </select>
-            <ChevronDown className="w-3.5 h-3.5 text-zinc-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </Select>
+            <ChevronDown className="w-3.5 h-3.5 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
           </div>
 
           <div className="relative">
-            <select
+            <Select
               value={sort}
               aria-label={t('Sorter prompter', 'Sort prompts')}
               onChange={(e) =>
                 setSort(e.target.value as 'relevance' | 'title' | 'difficulty')
               }
-              className="appearance-none bg-[#090B11] border border-white/[0.08] rounded-xl pl-3 pr-8 py-2 text-xs text-zinc-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400 focus:border-indigo-400/60"
+              className="appearance-none text-xs text-zinc-200 py-2 rounded-xl bg-[#090B11]"
             >
               <option value="relevance">
                 {t('Sortering: Relevans', 'Sort: Relevance')}
@@ -481,21 +475,17 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
               <option value="difficulty">
                 {t('Sortering: Enkel → Avansert', 'Sort: Easy → Advanced')}
               </option>
-            </select>
-            <ChevronDown className="w-3.5 h-3.5 text-zinc-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </Select>
+            <ChevronDown className="w-3.5 h-3.5 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
           </div>
 
           {hasActiveFilters && (
-            <button
-              onClick={resetFilters}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-white/[0.08] bg-[#090B11] text-xs text-zinc-400 hover:text-white transition"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
+            <Button variant="secondary" size="sm" onClick={resetFilters} icon={<RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />} className="font-normal text-zinc-300">
               {t('Nullstill', 'Reset')}
-            </button>
+            </Button>
           )}
 
-          <span className="ml-auto text-xs text-zinc-500 font-mono">
+          <span className="ml-auto text-xs text-zinc-400 font-mono">
             {results.length} / {PROMPT_LIBRARY_STATS.total}{!allLoaded && <span className="sr-only"> {t('laster', 'loading')}</span>}
           </span>
         </div>
@@ -503,28 +493,31 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
 
       {/* Results */}
       {results.length === 0 && !allLoaded ? (
-        <div role="status" className="rounded-2xl border border-white/[0.08] bg-[#0D101A] p-10 text-center text-sm text-zinc-400">
-          {t('Laster prompter …', 'Loading prompts …')}
+        <div>
+          <p role="status" className="sr-only">
+            {t('Laster prompter …', 'Loading prompts …')}
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5" aria-hidden="true">
+            {Array.from({ length: 6 }, (_, i) => (
+              <SkeletonCard key={i} lines={3} className="[&>div:first-child]:aspect-[4/3]" />
+            ))}
+          </div>
         </div>
       ) : results.length === 0 ? (
-        <div className="rounded-2xl border border-white/[0.08] bg-[#0D101A] p-10 text-center space-y-3">
-          <Search className="w-8 h-8 text-zinc-600 mx-auto" />
-          <p className="text-sm text-zinc-300 font-medium">
-            {t('Ingen treff', 'No results')}
-          </p>
-          <p className="text-xs text-zinc-500 max-w-md mx-auto leading-relaxed">
-            {t(
-              'Prøv et annet søkeord (norsk eller engelsk), eller nullstill filtrene. Tips: «portrett», «produktfoto», «drone», «mat», «logo».',
-              'Try another search term (Norwegian or English), or reset filters. Tip: "portrett", "produktfoto", "drone", "mat", "logo".'
-            )}
-          </p>
-          <button
-            onClick={resetFilters}
-            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition"
-          >
-            {t('Nullstill alle filtre', 'Reset all filters')}
-          </button>
-        </div>
+        <EmptyState
+          className="rounded-2xl border border-white/[0.08] bg-[#0D101A] py-10"
+          icon={<Search className="w-6 h-6" />}
+          title={t('Ingen treff', 'No results')}
+          description={t(
+            'Prøv et annet søkeord (norsk eller engelsk), eller nullstill filtrene. Tips: «portrett», «produktfoto», «drone», «mat», «logo».',
+            'Try another search term (Norwegian or English), or reset filters. Tip: "portrett", "produktfoto", "drone", "mat", "logo".'
+          )}
+          action={
+            <Button size="sm" onClick={resetFilters}>
+              {t('Nullstill alle filtre', 'Reset all filters')}
+            </Button>
+          }
+        />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
           {results.map((item) => {
@@ -544,28 +537,21 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                 key={item.id}
                 className="rounded-2xl bg-[#0D101A] border border-white/[0.08] hover:border-indigo-400/40 overflow-hidden flex flex-col transition group"
               >
-                <div className="w-full aspect-[4/3] bg-[#090B11] overflow-hidden">
-                  <img
-                    src={previewUrl}
-                    alt={lang === 'no' ? item.titleNo : item.titleEn}
-                    loading="lazy"
-                    onError={(e) => {
-                      const fallback = getCategoryPreviewPath(item.categoryId);
-                      if (hasIndividualPreview(item) && fallback && !e.currentTarget.dataset.fallback) {
-                        e.currentTarget.dataset.fallback = 'true';
-                        e.currentTarget.src = `${import.meta.env.BASE_URL}${fallback}`;
-                      } else {
-                        e.currentTarget.style.visibility = 'hidden';
-                      }
-                    }}
-                    className="w-full h-full object-contain"
-                  />
-                </div>
+                <PromptPreviewImage
+                  src={previewUrl}
+                  alt={lang === 'no' ? item.titleNo : item.titleEn}
+                  allowFallback={hasIndividualPreview(item)}
+                  fallbackSrc={
+                    getCategoryPreviewPath(item.categoryId)
+                      ? `${import.meta.env.BASE_URL}${getCategoryPreviewPath(item.categoryId)}`
+                      : null
+                  }
+                />
 
                 <div className="p-4 flex-1 flex flex-col gap-3">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span
-                      className={`inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded border backdrop-blur-md ${
+                      className={`inline-flex items-center gap-1 text-[11px] font-mono px-1.5 py-0.5 rounded border backdrop-blur-md ${
                         item.mediaType === 'image'
                           ? 'bg-sky-500/20 text-sky-200 border-sky-400/30'
                           : 'bg-violet-500/20 text-violet-200 border-violet-400/30'
@@ -577,7 +563,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                         : t('Video', 'Video')}
                     </span>
                     <span
-                      className={`text-[10px] font-mono px-1.5 py-0.5 rounded border backdrop-blur-md ${DIFFICULTY_STYLE[item.difficulty]}`}
+                      className={`text-[11px] font-mono px-1.5 py-0.5 rounded border backdrop-blur-md ${DIFFICULTY_STYLE[item.difficulty]}`}
                     >
                       {DIFFICULTY_LABEL[item.difficulty][lang]}
                     </span>
@@ -586,7 +572,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                     type="button"
                     onClick={() => toggleFavorite(item.id)}
                     aria-pressed={Boolean(favorites[item.id])}
-                    className="ml-auto p-1.5 rounded-lg bg-white/[0.05] text-zinc-300 hover:text-amber-300 transition shrink-0"
+                    className="ml-auto p-1.5 rounded-lg bg-white/[0.05] text-zinc-300 hover:text-amber-300 transition shrink-0 [@media(pointer:coarse)]:min-w-[44px] [@media(pointer:coarse)]:min-h-[44px] inline-flex items-center justify-center"
                     aria-label={t('Favoritt', 'Favorite')}
                     title={t('Favoritt', 'Favorite')}
                   >
@@ -598,12 +584,12 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
 
                 <button
                   onClick={() => setSelected(item)}
-                  className="text-left space-y-1.5"
+                  className="text-left space-y-1.5 rounded-lg"
                 >
                   <h3 className="text-sm font-semibold text-white leading-snug group-hover:text-indigo-200 transition">
                     {title}
                   </h3>
-                  <p className="text-[11px] text-zinc-500">
+                  <p className="text-[11px] text-zinc-400">
                     {lang === 'no' ? item.categoryNo : item.categoryEn} ·{' '}
                     {lang === 'no' ? item.subcategoryNo : item.subcategoryEn}
                   </p>
@@ -617,7 +603,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                     <button
                       key={tag}
                       onClick={() => setQuery(tag)}
-                      className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/[0.05] border border-white/[0.07] text-zinc-400 hover:text-white hover:border-indigo-400/40 transition"
+                      className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-white/[0.05] border border-white/[0.07] text-zinc-400 hover:text-white hover:border-indigo-400/40 transition [@media(pointer:coarse)]:min-h-[44px]"
                     >
                       #{tag}
                     </button>
@@ -625,32 +611,26 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                 </div>
 
                 <div className="mt-auto flex items-center gap-1.5 pt-1">
-                  <button
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     onClick={() => handleCopy(item)}
-                    className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-white/[0.08] bg-[#090B11] text-xs font-medium text-zinc-300 hover:text-white hover:border-white/20 transition"
+                    className="flex-1 !font-medium text-zinc-300"
+                    icon={isCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />}
                   >
-                    {isCopied ? (
-                      <Check className="w-3.5 h-3.5 text-emerald-400" />
-                    ) : (
-                      <Copy className="w-3.5 h-3.5" />
-                    )}
                     {isCopied ? t('Kopiert!', 'Copied!') : t('Kopier', 'Copy')}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    size="sm"
                     onClick={() => handleCardUse(item)}
-                    className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition"
+                    className="flex-1"
+                    icon={<Sparkles className="w-3.5 h-3.5" aria-hidden="true" />}
                   >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    {item.mediaType === 'image'
-                      ? t('Bruk i Studio', 'Use in Studio')
-                      : t('Bruk i Video', 'Use in Video')}
-                  </button>
-                  <button
-                    onClick={() => setSelected(item)}
-                    className="px-3 py-2 rounded-xl border border-white/[0.08] bg-[#090B11] text-xs font-medium text-zinc-300 hover:text-white transition"
-                  >
+                    {item.mediaType === 'image' ? t('Bruk i Studio', 'Use in Studio') : t('Bruk i Video', 'Use in Video')}
+                  </Button>
+                  <Button variant="secondary" size="sm" onClick={() => setSelected(item)} className="!font-medium text-zinc-300">
                     {t('Detaljer', 'Details')}
-                  </button>
+                  </Button>
                 </div>
                 </div>
               </article>
@@ -659,71 +639,46 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
         </div>
       )}
 
-      {/* Detail modal */}
-      {selected && (
-        <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6 bg-black/70 backdrop-blur-sm"
-          onClick={() => setSelected(null)}
-        >
-          <div
-            className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-[#0D101A] border border-white/[0.1] shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="sticky top-0 bg-[#0D101A]/95 backdrop-blur border-b border-white/[0.07] px-5 py-4 flex items-start justify-between gap-3 z-10">
-              <div className="space-y-1 min-w-0">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span
-                    className={`inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded border ${
-                      selected.mediaType === 'image'
-                        ? 'bg-sky-500/15 text-sky-300 border-sky-500/25'
-                        : 'bg-violet-500/15 text-violet-300 border-violet-500/25'
-                    }`}
-                  >
-                    {selected.mediaType === 'image'
-                      ? t('Bilde', 'Image')
-                      : t('Video', 'Video')}
-                  </span>
-                  <span
-                    className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${DIFFICULTY_STYLE[selected.difficulty]}`}
-                  >
-                    {DIFFICULTY_LABEL[selected.difficulty][lang]}
-                  </span>
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/[0.05] border border-white/[0.08] text-zinc-400">
-                    {selected.id}
-                  </span>
-                </div>
-                <h2 className="text-base font-semibold text-white leading-snug">
-                  {lang === 'no' ? selected.titleNo : selected.titleEn}
-                </h2>
-                <p className="text-[11px] text-zinc-500">
-                  {lang === 'no' ? selected.categoryNo : selected.categoryEn} ·{' '}
-                  {lang === 'no'
-                    ? selected.subcategoryNo
-                    : selected.subcategoryEn}
-                </p>
-              </div>
-              <div className="flex items-center gap-1 shrink-0">
+      {/* Detaljvisning (Dialog: fokusfelle, Escape og fokus tilbake) */}
+      <Dialog
+        open={Boolean(selected)}
+        onClose={() => setSelected(null)}
+        title={selected ? (lang === 'no' ? selected.titleNo : selected.titleEn) : ''}
+        description={
+          selected
+            ? `${lang === 'no' ? selected.categoryNo : selected.categoryEn} · ${lang === 'no' ? selected.subcategoryNo : selected.subcategoryEn}`
+            : undefined
+        }
+        className="!max-w-2xl"
+      >
+        {selected && (
+            <div className="space-y-5">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span
+                  className={`inline-flex items-center gap-1 text-[11px] font-mono px-1.5 py-0.5 rounded border ${
+                    selected.mediaType === 'image'
+                      ? 'bg-sky-500/15 text-sky-300 border-sky-500/25'
+                      : 'bg-violet-500/15 text-violet-300 border-violet-500/25'
+                  }`}
+                >
+                  {selected.mediaType === 'image' ? t('Bilde', 'Image') : t('Video', 'Video')}
+                </span>
+                <span className={`text-[11px] font-mono px-1.5 py-0.5 rounded border ${DIFFICULTY_STYLE[selected.difficulty]}`}>
+                  {DIFFICULTY_LABEL[selected.difficulty][lang]}
+                </span>
+                <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-white/[0.05] border border-white/[0.08] text-zinc-400">
+                  {selected.id}
+                </span>
                 <button
+                  type="button"
                   onClick={() => toggleFavorite(selected.id)}
                   aria-pressed={Boolean(favorites[selected.id])}
-                  className="p-2 rounded-xl border border-white/[0.08] bg-[#090B11] text-zinc-400 hover:text-amber-300 transition"
+                  className="ml-auto p-2 rounded-xl border border-white/[0.08] bg-[#090B11] text-zinc-300 hover:text-amber-300 transition [@media(pointer:coarse)]:min-w-[44px] [@media(pointer:coarse)]:min-h-[44px] inline-flex items-center justify-center"
                   aria-label={t('Favoritt', 'Favorite')}
                 >
-                  <Heart
-                    className={`w-4 h-4 ${favorites[selected.id] ? 'fill-amber-300 text-amber-300' : ''}`}
-                  />
-                </button>
-                <button
-                  onClick={() => setSelected(null)}
-                  className="p-2 rounded-xl border border-white/[0.08] bg-[#090B11] text-zinc-400 hover:text-white transition"
-                  aria-label={t('Lukk', 'Close')}
-                >
-                  <X className="w-4 h-4" />
+                  <Heart className={`w-4 h-4 ${favorites[selected.id] ? 'fill-amber-300 text-amber-300' : ''}`} />
                 </button>
               </div>
-            </div>
-
-            <div className="px-5 py-4 space-y-5">
               {/* Variables */}
               {(selected.variables?.length ?? 0) > 0 && (
                 <section className="space-y-2.5">
@@ -735,7 +690,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                       <label key={v.key} className="space-y-1 block">
                         <span className="text-[11px] text-zinc-400">
                           {lang === 'no' ? v.labelNo : v.labelEn}
-                          <span className="font-mono text-zinc-600">
+                          <span className="font-mono text-zinc-400">
                             {' '}
                             [{v.key}]
                           </span>
@@ -751,7 +706,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                           placeholder={
                             lang === 'no' ? v.exampleNo : v.exampleEn
                           }
-                          className="w-full bg-[#090B11] border border-white/[0.08] focus:border-indigo-400/60 rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400 transition"
+                          className="w-full bg-[#090B11] border border-white/[0.08] focus:border-indigo-400/60 rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400 transition"
                         />
                       </label>
                     ))}
@@ -765,7 +720,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                   <h3 className="text-xs font-semibold text-white">
                     {t('Ferdig prompt (forhåndsvisning)', 'Finished prompt (preview)')}
                   </h3>
-                  <span className="text-[10px] font-mono text-zinc-500 uppercase">
+                  <span className="text-[11px] font-mono text-zinc-400 uppercase">
                     {lang}
                   </span>
                 </div>
@@ -850,7 +805,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                           setQuery(tag);
                           setSelected(null);
                         }}
-                        className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/[0.05] border border-white/[0.07] text-zinc-400 hover:text-white transition"
+                        className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-white/[0.05] border border-white/[0.07] text-zinc-400 hover:text-white transition"
                       >
                         #{tag}
                       </button>
@@ -858,7 +813,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                   )}
                 </div>
                 {(selected.notesNo || selected.notesEn) && (
-                  <p className="text-[11px] text-zinc-500 leading-relaxed pt-1">
+                  <p className="text-[11px] text-zinc-400 leading-relaxed pt-1">
                     {lang === 'no' ? selected.notesNo : selected.notesEn}
                   </p>
                 )}
@@ -866,31 +821,27 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
 
               {/* Actions */}
               <div className="flex flex-col sm:flex-row gap-2 pt-1 pb-2">
-                <button
+                <Button
+                  variant="secondary"
+                  size="lg"
                   onClick={() => handleCopy(selected, filledPreview)}
-                  className="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-white/[0.1] bg-[#090B11] text-xs font-semibold text-zinc-200 hover:text-white hover:border-white/25 transition"
+                  className="flex-1 !text-xs text-zinc-200"
+                  icon={detailCopied ? <Check className="w-4 h-4 text-emerald-400" aria-hidden="true" /> : <Copy className="w-4 h-4" aria-hidden="true" />}
                 >
-                  {detailCopied ? (
-                    <Check className="w-4 h-4 text-emerald-400" />
-                  ) : (
-                    <Copy className="w-4 h-4" />
-                  )}
                   {detailCopied ? t('Kopiert!', 'Copied!') : t('Kopier prompt', 'Copy prompt')}
-                </button>
-                <button
+                </Button>
+                <Button
+                  size="lg"
                   onClick={() => handleUse(selected)}
-                  className="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-400 hover:to-violet-500 text-white text-xs font-semibold transition shadow-lg shadow-indigo-500/25"
+                  className="flex-1 !text-xs bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-400 hover:to-violet-500 shadow-lg shadow-indigo-500/25"
+                  icon={<Sparkles className="w-4 h-4" aria-hidden="true" />}
                 >
-                  <Sparkles className="w-4 h-4" />
-                  {selected.mediaType === 'image'
-                    ? t('Bruk i Skaperstudio', 'Use in Studio')
-                    : t('Bruk i Video', 'Use in Video')}
-                </button>
+                  {selected.mediaType === 'image' ? t('Bruk i Skaperstudio', 'Use in Studio') : t('Bruk i Video', 'Use in Video')}
+                </Button>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+        )}
+      </Dialog>
     </div>
   );
 };

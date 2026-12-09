@@ -147,7 +147,7 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
                 >
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">
+                      <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">
                         {uc.badge}
                       </span>
                       <span className="text-[11px] font-mono text-emerald-400">
@@ -200,11 +200,11 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
                         <h3 className="text-base font-semibold text-white">
                           {gen.name}
                         </h3>
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
+                        <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
                           {gen.categoryBadge}
                         </span>
                       </div>
-                      <p className="text-xs text-zinc-500 mt-0.5">
+                      <p className="text-xs text-zinc-400 mt-0.5">
                         Utvikler: {gen.maker} · {gen.priceInfo} · {gen.speedInfo}
                       </p>
                     </div>
@@ -329,7 +329,7 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
                       <span className="text-sm font-semibold text-white">
                         {lp.label}
                       </span>
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300">
+                      <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300">
                         {lp.mode === 'edit_uploaded' ? 'Eget foto (Kontext)' : 'Fra tekst'}
                       </span>
                     </div>
@@ -447,11 +447,11 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-sm font-semibold text-white">{vid.name}</h3>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white/[0.06] text-zinc-300">
+                    <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-white/[0.06] text-zinc-300">
                       Lyd: {vid.audioSupport}
                     </span>
                   </div>
-                  <p className="text-[11px] text-zinc-500">
+                  <p className="text-[11px] text-zinc-400">
                     {vid.maker} · Moderering: {vid.censorship}
                   </p>
                   <p className="text-xs text-zinc-300 leading-relaxed">
@@ -518,7 +518,7 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
                     {step.nr}
                   </span>
                   <p className="font-medium text-white">«{step.ex}»</p>
-                  <p className="text-[11px] text-zinc-500">{step.desc}</p>
+                  <p className="text-[11px] text-zinc-400">{step.desc}</p>
                 </div>
               ))}
             </div>
@@ -559,13 +559,13 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
                   </span>
                 </div>
                 <div className="p-2.5 rounded-lg bg-rose-950/30 border border-rose-500/20 text-xs">
-                  <span className="text-rose-300 font-mono text-[10px] uppercase block">
+                  <span className="text-rose-300 font-mono text-[11px] uppercase block">
                     Svak prompt (for vag – AI må gjette alt):
                   </span>
                   <span className="text-zinc-300">«{item.weak}»</span>
                 </div>
                 <div className="p-3 rounded-lg bg-emerald-950/30 border border-emerald-500/25 text-xs space-y-1">
-                  <span className="text-emerald-300 font-mono text-[10px] uppercase block">
+                  <span className="text-emerald-300 font-mono text-[11px] uppercase block">
                     Mester-prompt (tydelig motiv, lys, miljø og utsnitt):
                   </span>
                   <p className="text-zinc-100 leading-relaxed">«{item.strong}»</p>

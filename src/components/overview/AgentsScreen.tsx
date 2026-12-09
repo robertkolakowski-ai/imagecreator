@@ -15,7 +15,7 @@ export const AgentsScreen: React.FC<Props> = ({ activePin, setPin }) => {
 
   return (
     <div className="p-4 bg-[#07080C] space-y-3 text-[11px]">
-      <div className="text-[10px] font-mono text-zinc-400 flex items-center justify-between">
+      <div className="text-[11px] font-mono text-zinc-400 flex items-center justify-between">
         <span>DIN NORSKE TEKST INN: «Portrett ved Operaen i Oslo i blåtime»</span>
         <span className="text-emerald-400">Behandlingstid: ~0,2 sek</span>
       </div>
@@ -28,7 +28,7 @@ export const AgentsScreen: React.FC<Props> = ({ activePin, setPin }) => {
           )}`}
         >
           <PinBadge n={1} className="absolute -top-2 -left-2" />
-          <div className="font-mono text-[9px] text-indigo-300">
+          <div className="font-mono text-[11px] text-indigo-300">
             NODE 1–2 · SPRÅK & STED
           </div>
           <div className="font-semibold text-white">Norsk Stedsnavn-tolk</div>
@@ -44,7 +44,7 @@ export const AgentsScreen: React.FC<Props> = ({ activePin, setPin }) => {
           )}`}
         >
           <PinBadge n={2} className="absolute -top-2 -left-2" />
-          <div className="font-mono text-[9px] text-indigo-300">
+          <div className="font-mono text-[11px] text-indigo-300">
             NODE 3 · FOTO-REGISSØR
           </div>
           <div className="font-semibold text-white">Optikk & Lysfysikk</div>
@@ -60,7 +60,7 @@ export const AgentsScreen: React.FC<Props> = ({ activePin, setPin }) => {
           )}`}
         >
           <PinBadge n={3} className="absolute -top-2 -left-2" />
-          <div className="font-mono text-[9px] text-indigo-300">
+          <div className="font-mono text-[11px] text-indigo-300">
             NODE 4 · KVALITETSVAKT
           </div>
           <div className="font-semibold text-white">Anti-AI Sikkerhetsfilter</div>
@@ -76,7 +76,7 @@ export const AgentsScreen: React.FC<Props> = ({ activePin, setPin }) => {
           )}`}
         >
           <PinBadge n={4} className="absolute -top-2 -left-2" />
-          <div className="font-mono text-[9px] text-emerald-300">
+          <div className="font-mono text-[11px] text-emerald-300">
             NODE 5–6 · MODELL-RUTER
           </div>
           <div className="font-semibold text-white">Riktig AI-motor hver gang</div>

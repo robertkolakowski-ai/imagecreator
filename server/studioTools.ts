@@ -39,6 +39,7 @@ export interface VideoGenerateOutput {
   translatedMotionPrompt: string;
   providerUsed?: string;
   costNok?: number;
+  code?: 'budget_exceeded';
   errorMessage?: string;
 }
 
@@ -58,6 +59,7 @@ export interface VisionCriticOutput {
   strengthsNo?: string[];
   improvementsNo?: string[];
   suggestedKontextPromptNo?: string;
+  code?: 'budget_exceeded';
   errorMessage?: string;
 }
 
@@ -261,6 +263,7 @@ export async function executeImageToVideo(
       ok: false,
       allowBrowserFallback: true,
       translatedMotionPrompt,
+      code: 'budget_exceeded',
       errorMessage: BUDGET_EXHAUSTED_MESSAGE,
     };
   }
@@ -455,6 +458,6 @@ Svar KUN med gyldig JSON på denne formen:
   }
 
   return budgetBlocked
-    ? { ok: false, usedVisionLlm: false, errorMessage: BUDGET_EXHAUSTED_MESSAGE }
+    ? { ok: false, usedVisionLlm: false, code: 'budget_exceeded', errorMessage: BUDGET_EXHAUSTED_MESSAGE }
     : { ok: false, usedVisionLlm: false };
 }

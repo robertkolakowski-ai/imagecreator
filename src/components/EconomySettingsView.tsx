@@ -13,6 +13,7 @@ import { keyStorageStatusLabel } from '../services/apiKeyStorage';
 import type { ApiKeyStorage } from '../services/useApiKeyStorage';
 import { ProviderApiKeys, ServerBudget } from '../types/studio';
 import { KeyStoragePanel } from './KeyStoragePanel';
+import { Button } from './ui';
 import { ApiKeySetupGuide } from './ApiKeySetupGuide';
 
 interface EconomySettingsViewProps {
@@ -57,7 +58,7 @@ function ServerBudgetMeter({ budget }: { budget: ServerBudget }) {
           />
         </div>
       )}
-      <p className="text-[11px] text-zinc-500">Nullstilles ved midnatt UTC. Når budsjettet er brukt opp, bruker appen gratis motorer eller dine egne nøkler.</p>
+      <p className="text-[11px] text-zinc-400">Nullstilles ved midnatt UTC. Når budsjettet er brukt opp, bruker appen gratis motorer eller dine egne nøkler.</p>
     </div>
   );
 }
@@ -133,12 +134,12 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
           <div className="text-2xl font-mono font-semibold text-emerald-400 mt-1">
             {totalSpentNok.toFixed(2).replace('.', ',')} kr
           </div>
-          <div className="flex items-center justify-between mt-2 text-xs text-zinc-500">
+          <div className="flex items-center justify-between mt-2 text-xs text-zinc-400">
             <span>{sessionGenerations} genererte bilder</span>
             {totalSpentNok > 0 && (
               <button
                 onClick={onResetLedger}
-                className="text-indigo-400 hover:underline"
+                className="text-indigo-400 hover:underline [@media(pointer:coarse)]:min-h-[44px]"
               >
                 Nullstill teller
               </button>
@@ -153,7 +154,7 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
           <div className="text-2xl font-mono font-semibold text-white mt-1">
             ~4 øre <span className="text-xs font-normal text-zinc-400">/ bilde</span>
           </div>
-          <p className="text-xs text-zinc-500 mt-2">
+          <p className="text-xs text-zinc-400 mt-2">
             25 raske komposisjonstester koster kun ~1 krone totalt.
           </p>
         </div>
@@ -165,7 +166,7 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
           <div className="text-2xl font-mono font-semibold text-indigo-300 mt-1">
             38–42 øre <span className="text-xs font-normal text-zinc-400">/ bilde</span>
           </div>
-          <p className="text-xs text-zinc-500 mt-2">
+          <p className="text-xs text-zinc-400 mt-2">
             Betal kun for blinkskuddene du faktisk vil beholde i toppkvalitet.
           </p>
         </div>
@@ -343,7 +344,7 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
                 onClick={() =>
                   setDraftKeys((p) => ({ ...p, activeProvider: id }))
                 }
-                className={`py-2 px-3 rounded-xl text-xs font-medium border transition ${
+                className={`[@media(pointer:coarse)]:min-h-[44px] py-2 px-3 rounded-xl text-xs font-medium border transition ${
                   draftKeys.activeProvider === id
                     ? 'bg-indigo-500/25 border-indigo-400 text-white'
                     : 'bg-[#0C0F18] border-white/[0.07] text-zinc-400 hover:text-zinc-200'
@@ -460,7 +461,7 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
                   : 'Server krever PIN for betalte nøkler'}
               </span>
             ) : (
-              <span className="text-[11px] font-mono text-zinc-500">
+              <span className="text-[11px] font-mono text-zinc-400">
                 Valgfritt på Vercel
               </span>
             )}
@@ -489,15 +490,16 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
               <Check className="w-4 h-4" /> Innstillinger lagret!
             </span>
           )}
-          <button
+          <Button
             type="submit"
+            size="sm"
             disabled={keyStorage.locked}
             title={keyStorage.locked ? 'Lås opp nøklene før du lagrer nye' : undefined}
-            className="disabled:opacity-50 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-2 transition"
+            icon={<Zap className="w-3.5 h-3.5" aria-hidden="true" />}
+            className="px-5 py-2.5"
           >
-            <Zap className="w-3.5 h-3.5" />
-            <span>Lagre motor-innstillinger</span>
-          </button>
+            Lagre motor-innstillinger
+          </Button>
         </div>
       </form>
     </div>

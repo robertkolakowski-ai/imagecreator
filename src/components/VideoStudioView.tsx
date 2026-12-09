@@ -16,6 +16,7 @@ import {
   VideoMotionPresetId,
 } from '../services/videoEngine';
 import { ProviderApiKeys, StudioImageItem } from '../types/studio';
+import { Button, Chip, Field, TextArea } from './ui';
 
 interface VideoStudioViewProps {
   items: StudioImageItem[];
@@ -215,18 +216,9 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
             })}
           </div>
 
-          <div>
-            <label htmlFor="video-motion-prompt" className="block text-[11px] text-zinc-400 mb-1">
-              Bevegelsesbeskrivelse på norsk (for AI-videomotorer)
-            </label>
-            <textarea
-              id="video-motion-prompt"
-              rows={2}
-              value={motionPromptNo}
-              onChange={(e) => setMotionPromptNo(e.target.value)}
-              className="w-full bg-[#090B11] border border-white/[0.08] rounded-xl p-2.5 text-xs text-zinc-100 resize-none"
-            />
-          </div>
+          <Field label="Bevegelsesbeskrivelse på norsk (for AI-videomotorer)">
+            <TextArea id="video-motion-prompt" rows={2} value={motionPromptNo} onChange={(e) => setMotionPromptNo(e.target.value)} className="resize-none" />
+          </Field>
 
           {/* Atmosfære-effekter */}
           <div>
@@ -240,42 +232,27 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
                 { id: 'snow', label: 'Snø' },
                 { id: 'rain', label: 'Regn' },
               ].map((at) => (
-                <button
+                <Chip
                   key={at.id}
-                  type="button"
-                  aria-pressed={atmosphere === at.id}
-                  onClick={() =>
-                    setAtmosphere(at.id as AtmosphereParticleEffect)
-                  }
-                  className={`py-1.5 rounded-lg text-[11px] border transition ${
-                    atmosphere === at.id
-                      ? 'bg-indigo-500/25 border-indigo-400 text-white'
-                      : 'bg-[#090B11] border-white/[0.07] text-zinc-400'
-                  }`}
+                  pressed={atmosphere === at.id}
+                  onClick={() => setAtmosphere(at.id as AtmosphereParticleEffect)}
+                  className="justify-center rounded-lg"
                 >
                   {at.label}
-                </button>
+                </Chip>
               ))}
             </div>
           </div>
 
-          <button
+          <Button
+            size="lg"
             onClick={handleRunVideo}
             disabled={isRendering}
-            className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-400 hover:to-violet-500 disabled:opacity-50 text-white text-xs font-semibold flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/25 transition"
+            className="w-full rounded-xl text-xs bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-400 hover:to-violet-500 shadow-lg shadow-indigo-500/25"
+            icon={isRendering ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Play className="w-4 h-4 fill-current" aria-hidden="true" />}
           >
-            {isRendering ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>{statusMsg || 'Produserer video...'}</span>
-              </>
-            ) : (
-              <>
-                <Play className="w-4 h-4 fill-current" />
-                <span>Lag 5 sek Video nå</span>
-              </>
-            )}
-          </button>
+            {isRendering ? statusMsg || 'Produserer video...' : 'Lag 5 sek Video nå'}
+          </Button>
         </div>
       </div>
 
@@ -307,13 +284,9 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
                 onChange={handleUploadStartFrame}
                 className="hidden"
               />
-              <button
-                onClick={() => uploadRef.current?.click()}
-                className="px-3 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs text-zinc-200 flex items-center gap-1.5"
-              >
-                <ImagePlus className="w-3.5 h-3.5 text-indigo-400" />
-                <span>Last opp startbilde</span>
-              </button>
+              <Button variant="secondary" size="sm" onClick={() => uploadRef.current?.click()} className="font-normal text-zinc-200" icon={<ImagePlus className="w-3.5 h-3.5 text-indigo-400" aria-hidden="true" />}>
+                Last opp startbilde
+              </Button>
 
               {videoOutput && (
                 <a
@@ -349,6 +322,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
               <img
                 src={activeSourceUrl}
                 alt="Startbilde for video"
+                decoding="async"
                 className="max-h-[26vh] lg:max-h-[58vh] w-full object-contain"
               />
             )}
@@ -405,6 +379,8 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
                   <img
                     src={it.imageUrl}
                     alt={it.title}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover"
                   />
                 </button>

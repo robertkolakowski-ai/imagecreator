@@ -43,6 +43,18 @@ export function isStudioApiError(e: unknown): e is StudioApiError {
   return e instanceof StudioApiError;
 }
 
+const SERVER_CODES: ReadonlySet<string> = new Set([
+  'rate_limited',
+  'validation',
+  'budget_exceeded',
+  'unauthorized',
+]);
+
+/** Koder serveren sender i feil-JSON (`{ ok:false, code, errorMessage }`). */
+export function isServerCode(x: unknown): x is StudioApiErrorCode {
+  return typeof x === 'string' && SERVER_CODES.has(x);
+}
+
 const BUDGET_TEXT = /budsjett|budget/i;
 
 /** Koder der serveren har gitt et endelig svar: klienten skal IKKE falle tilbake til direkte leverandørkall. */
@@ -96,8 +108,8 @@ export function apiErrorFromResponse(
 ): StudioApiError {
   const errorMessage = extractMessage(body);
   const explicit = body && typeof body === 'object' ? (body as { code?: unknown }).code : undefined;
-  const code =
-    explicit === 'budget_exceeded' ? 'budget_exceeded' : codeFromStatus(res.status, errorMessage);
+  // Serverens maskinlesbare kode har forrang; statuskode og tekst er reserve for eldre servere.
+  const code = isServerCode(explicit) ? explicit : codeFromStatus(res.status, errorMessage);
   return new StudioApiError({
     status: res.status,
     code,

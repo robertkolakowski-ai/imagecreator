@@ -629,7 +629,7 @@ Svar KUN med gyldig JSON p\xE5 denne formen:
     } catch {
     }
   }
-  return budgetBlocked ? { ok: false, usedVisionLlm: false, errorMessage: BUDGET_EXHAUSTED_MESSAGE } : { ok: false, usedVisionLlm: false };
+  return budgetBlocked ? { ok: false, usedVisionLlm: false, code: "budget_exceeded", errorMessage: BUDGET_EXHAUSTED_MESSAGE } : { ok: false, usedVisionLlm: false };
 }
 
 // server/rateLimit.ts
@@ -791,7 +791,7 @@ async function rejectIfRateLimited(req, res) {
   const verdict = await checkPostRequestAsync(getClientIp(req.headers, req.socket?.remoteAddress), pin);
   if (verdict.ok === false) {
     res.setHeader("Retry-After", String(verdict.retryAfterSec));
-    sendJson(res, 429, { ok: false, errorMessage: verdict.errorMessage });
+    sendJson(res, 429, { ok: false, code: "rate_limited", errorMessage: verdict.errorMessage });
     return true;
   }
   return false;
@@ -799,7 +799,7 @@ async function rejectIfRateLimited(req, res) {
 function rejectIfInvalid(req, res, validate) {
   const errorMessage = validate(req.body ?? {});
   if (!errorMessage) return false;
-  sendJson(res, 400, { ok: false, errorMessage });
+  sendJson(res, 400, { ok: false, code: "validation", errorMessage });
   return true;
 }
 

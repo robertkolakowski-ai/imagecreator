@@ -34,7 +34,7 @@ export const DarkroomScreen: React.FC<Props> = ({ activePin, setPin }) => {
             ✂️ Fjern Bakgrunn
           </span>
         </div>
-        <span className="text-[9px] font-mono text-indigo-300 pr-2">
+        <span className="text-[11px] font-mono text-indigo-300 pr-2">
           Piksel-lås utenfor penselen: PÅ
         </span>
       </div>
@@ -57,7 +57,7 @@ export const DarkroomScreen: React.FC<Props> = ({ activePin, setPin }) => {
           <div
             className="absolute bottom-3 left-1/4 right-1/4 h-14 rounded-full bg-violet-500/55 blur-[4px] border border-violet-300/70 flex items-center justify-center"
           >
-            <span className="text-[9px] font-mono font-semibold text-white drop-shadow">
+            <span className="text-[11px] font-mono font-semibold text-white drop-shadow">
               Malt med pensel
             </span>
           </div>
@@ -109,7 +109,7 @@ export const DarkroomScreen: React.FC<Props> = ({ activePin, setPin }) => {
             <div className="p-1.5 rounded bg-indigo-500/20 border border-indigo-400/40 text-indigo-100 text-[11px]">
               LUT: Kodak Portra 400
             </div>
-            <div className="text-[9px] text-zinc-400 font-mono">
+            <div className="text-[11px] text-zinc-400 font-mono">
               Eksponering: +8 · Skarphet: +24
             </div>
           </div>

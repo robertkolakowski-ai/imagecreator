@@ -82,7 +82,7 @@ export const TabMap: React.FC<Props> = ({ onNavigateTab }) => {
                   <Icon className="w-4 h-4 text-indigo-400" />
                   {card.name}
                 </span>
-                <ArrowRight className="w-3.5 h-3.5 text-zinc-600 group-hover:text-indigo-300 transition" />
+                <ArrowRight className="w-3.5 h-3.5 text-zinc-400 group-hover:text-indigo-300 transition" />
               </div>
               <p className="text-[11px] text-zinc-400 leading-relaxed">
                 {card.desc}

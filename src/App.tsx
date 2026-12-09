@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { SkeletonCard, SkipLink } from './components/ui';
 import { StudioGenerationRequest } from '@agents/types';
 import type { DarkroomToolTab } from './components/DarkroomView';
 import { StudioFormState, StudioView } from './components/StudioView';
@@ -93,11 +93,45 @@ interface HealthResponse {
   serverBudget?: { limitNok: number; spentNok: number };
 }
 
+const TAB_TITLES: Record<MainTabId, string> = {
+  overview: 'Guide',
+  studio: 'Skaperstudio',
+  linkedin: 'LinkedIn Studio',
+  video: 'Video',
+  prompts: 'Promptbibliotek',
+  interior: 'Interiør',
+  guide: 'AI-modeller og tips',
+  graph: 'AI-agentene',
+  darkroom: 'Mørkerom og pensel',
+  gallery: 'Galleri',
+  economy: 'Innstillinger og nøkler',
+};
+
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<MainTabId>('studio');
   const [videoExternalPrompt, setVideoExternalPrompt] = useState<string | null>(null);
   const [darkroomTool, setDarkroomTool] = useState<DarkroomToolTab>('grade');
   const [dbHydrated, setDbHydrated] = useState(false);
+  const mainRef = useRef<HTMLElement>(null);
+  const firstTabRender = useRef(true);
+
+  // Sidetittel per visning, og fokus til visningens overskrift ved fanebytte (tastatur/skjermleser).
+  useEffect(() => {
+    document.title = `${TAB_TITLES[activeTab]} – ImageCreator`;
+    if (firstTabRender.current) {
+      firstTabRender.current = false;
+      return;
+    }
+    const raf = requestAnimationFrame(() => {
+      const main = mainRef.current;
+      if (!main) return;
+      const heading = main.querySelector<HTMLElement>('h1');
+      const target = heading ?? main;
+      if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+      target.focus({ preventScroll: false });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [activeTab]);
 
   const [userItems, setUserItems] = useState<StudioImageItem[]>(() => {
     try {
@@ -494,6 +528,7 @@ export const App: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#07080C] text-zinc-100 flex flex-col">
+      <SkipLink />
       <TopNav
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -506,7 +541,12 @@ export const App: React.FC = () => {
 
       <KeyUnlockBanner keyStorage={keyStorage} />
 
-      <div className="flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0">
+      <main
+        id="main-content"
+        ref={mainRef}
+        tabIndex={-1}
+        className="flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0 outline-none"
+      >
         {(activeTab === 'overview' ||
           activeTab === 'guide' ||
           activeTab === 'graph') && (
@@ -552,8 +592,15 @@ export const App: React.FC = () => {
         >
         <Suspense
           fallback={
-            <div className="min-h-[60vh] flex items-center justify-center text-zinc-500 text-sm">
-              <RefreshCw className="w-4 h-4 animate-spin mr-2" /> Laster visning…
+            <div
+              role="status"
+              aria-busy="true"
+              aria-label="Laster visning"
+              className="max-w-6xl mx-auto p-4 lg:p-6 grid grid-cols-1 md:grid-cols-3 gap-5 min-h-[60vh]"
+            >
+              <SkeletonCard />
+              <SkeletonCard className="hidden md:flex" />
+              <SkeletonCard className="hidden md:flex" />
             </div>
           }
         >
@@ -734,7 +781,7 @@ export const App: React.FC = () => {
         )}
         </Suspense>
         </ErrorBoundary>
-      </div>
+      </main>
     </div>
   );
 };

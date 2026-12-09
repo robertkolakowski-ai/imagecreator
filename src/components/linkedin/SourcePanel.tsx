@@ -51,7 +51,7 @@ export const SourcePanel: React.FC<Props> = ({ s, isGenerating }) => {
                 >
                   Bytt foto
                 </button>
-                <span className="text-zinc-600">·</span>
+                <span className="text-zinc-400">·</span>
                 <button
                   type="button"
                   onClick={removeSelfie}

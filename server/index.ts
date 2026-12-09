@@ -73,7 +73,7 @@ async function startServer() {
     );
     if (verdict.ok === false) {
       res.setHeader('Retry-After', String(verdict.retryAfterSec));
-      res.status(429).json({ ok: false, errorMessage: verdict.errorMessage });
+      res.status(429).json({ ok: false, code: 'rate_limited', errorMessage: verdict.errorMessage });
       return;
     }
     next();
@@ -85,7 +85,7 @@ async function startServer() {
     const validate = ROUTE_VALIDATORS[req.baseUrl + req.path];
     const errorMessage = validate ? validate(req.body ?? {}) : null;
     if (errorMessage) {
-      res.status(400).json({ ok: false, errorMessage });
+      res.status(400).json({ ok: false, code: 'validation', errorMessage });
       return;
     }
     next();
@@ -101,7 +101,7 @@ async function startServer() {
     );
     if (limited.ok === false) {
       res.setHeader('Retry-After', String(limited.retryAfterSec));
-      res.status(429).json({ ok: false, errorMessage: limited.errorMessage });
+      res.status(429).json({ ok: false, code: 'rate_limited', errorMessage: limited.errorMessage });
       return;
     }
     const authorized = isRequestPinAuthorized(pinStr);

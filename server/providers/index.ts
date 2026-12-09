@@ -291,6 +291,7 @@ export async function executeServerImageSynthesis(
       actualCostNok: 0,
       actualCostOre: 0,
       attempts,
+      ...(budgetBlocked ? { code: 'budget_exceeded' as const } : {}),
       errorMessage: budgetBlocked
         ? BUDGET_EXHAUSTED_MESSAGE
         : 'Betalt nivå er valgt, men ingen gyldig betalt API-nøkkel er tilgjengelig. Legg inn nøkkel i Økonomi & Motorer, eller bytt til Gratis Studio.',

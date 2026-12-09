@@ -1468,6 +1468,7 @@ async function executeServerImageSynthesis(input) {
       actualCostNok: 0,
       actualCostOre: 0,
       attempts,
+      ...budgetBlocked ? { code: "budget_exceeded" } : {},
       errorMessage: budgetBlocked ? BUDGET_EXHAUSTED_MESSAGE : "Betalt niv\xE5 er valgt, men ingen gyldig betalt API-n\xF8kkel er tilgjengelig. Legg inn n\xF8kkel i \xD8konomi & Motorer, eller bytt til Gratis Studio."
     };
   }
@@ -1698,7 +1699,7 @@ async function rejectIfRateLimited(req, res) {
   const verdict = await checkPostRequestAsync(getClientIp(req.headers, req.socket?.remoteAddress), pin);
   if (verdict.ok === false) {
     res.setHeader("Retry-After", String(verdict.retryAfterSec));
-    sendJson(res, 429, { ok: false, errorMessage: verdict.errorMessage });
+    sendJson(res, 429, { ok: false, code: "rate_limited", errorMessage: verdict.errorMessage });
     return true;
   }
   return false;
@@ -1706,7 +1707,7 @@ async function rejectIfRateLimited(req, res) {
 function rejectIfInvalid(req, res, validate) {
   const errorMessage = validate(req.body ?? {});
   if (!errorMessage) return false;
-  sendJson(res, 400, { ok: false, errorMessage });
+  sendJson(res, 400, { ok: false, code: "validation", errorMessage });
   return true;
 }
 

@@ -69,7 +69,7 @@ export const KeyUnlockBanner: React.FC<{ keyStorage: ApiKeyStorage }> = ({ keySt
         <button
           type="submit"
           disabled={!passphrase || busy}
-          className="px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-black text-xs font-semibold flex items-center gap-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-200"
+          className="px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-black text-xs font-semibold flex items-center gap-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-200 [@media(pointer:coarse)]:min-h-[44px]"
         >
           <Unlock className="w-3.5 h-3.5" aria-hidden="true" />
           {busy ? 'Låser opp…' : 'Lås opp'}
@@ -83,14 +83,14 @@ export const KeyUnlockBanner: React.FC<{ keyStorage: ApiKeyStorage }> = ({ keySt
                 keyStorage.forget();
                 setConfirmForget(false);
               }}
-              className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold"
+              className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold [@media(pointer:coarse)]:min-h-[44px]"
             >
               Ja, glem nøklene
             </button>
             <button
               type="button"
               onClick={() => setConfirmForget(false)}
-              className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-200 text-xs"
+              className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-200 text-xs [@media(pointer:coarse)]:min-h-[44px]"
             >
               Avbryt
             </button>
@@ -99,7 +99,7 @@ export const KeyUnlockBanner: React.FC<{ keyStorage: ApiKeyStorage }> = ({ keySt
           <button
             type="button"
             onClick={() => setConfirmForget(true)}
-            className="px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-zinc-200 text-xs flex items-center gap-1.5"
+            className="px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-zinc-200 text-xs flex items-center gap-1.5 [@media(pointer:coarse)]:min-h-[44px]"
           >
             <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
             Glem nøklene

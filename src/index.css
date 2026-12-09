@@ -124,3 +124,8 @@ input[type='range'].studio-slider::-webkit-slider-thumb:hover {
     scroll-behavior: auto !important;
   }
 }
+
+/* Programmatisk fokus på overskrift/hovedområde ved fanebytte skal ikke tegne en ramme. */
+[tabindex='-1']:focus {
+  outline: none;
+}

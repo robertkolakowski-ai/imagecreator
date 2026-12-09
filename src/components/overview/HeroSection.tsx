@@ -94,7 +94,7 @@ export const HeroSection: React.FC<Props> = ({ onNavigateTab, onOpenDarkroomTool
                 <div>
                   <div className="text-xs font-semibold text-white flex items-center justify-between gap-1">
                     <span>{goal.title}</span>
-                    <ArrowRight className="w-3.5 h-3.5 text-zinc-500 group-hover:text-indigo-300 group-hover:translate-x-0.5 transition-all shrink-0" />
+                    <ArrowRight className="w-3.5 h-3.5 text-zinc-400 group-hover:text-indigo-300 group-hover:translate-x-0.5 transition-all shrink-0" />
                   </div>
                   <p className="text-[11px] text-zinc-400 mt-0.5">{goal.how}</p>
                 </div>

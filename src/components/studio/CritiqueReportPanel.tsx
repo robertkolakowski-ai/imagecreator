@@ -40,7 +40,7 @@ export const CritiqueReportPanel: React.FC<CritiqueReportPanelProps> = ({
             <button
               type="button"
               aria-label="Lukk kritikk" onClick={() => onClose()}
-              className="text-zinc-400 hover:text-white"
+              className="text-zinc-400 hover:text-white [@media(pointer:coarse)]:min-h-[44px]"
             >
               <X className="w-4 h-4" />
             </button>
@@ -88,7 +88,7 @@ export const CritiqueReportPanel: React.FC<CritiqueReportPanelProps> = ({
                 }
                 onClose();
               }}
-              className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5"
+              className="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold flex items-center gap-1.5 [@media(pointer:coarse)]:min-h-[44px]"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
               <span>
@@ -100,7 +100,7 @@ export const CritiqueReportPanel: React.FC<CritiqueReportPanelProps> = ({
               type="button"
               onClick={onApplyKontext}
               disabled={isGenerating}
-              className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5"
+              className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5 [@media(pointer:coarse)]:min-h-[44px]"
             >
               <Wand2 className="w-3.5 h-3.5" />
               <span>1-Klikks FLUX Kontext-forbedring</span>

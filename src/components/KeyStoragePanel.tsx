@@ -101,7 +101,7 @@ export const KeyStoragePanel: React.FC<{ keyStorage: ApiKeyStorage }> = ({ keySt
               <button
                 type="button"
                 onClick={() => void keyStorage.disableEncryption()}
-                className="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-zinc-200 text-xs"
+                className="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-zinc-200 text-xs [@media(pointer:coarse)]:min-h-[44px]"
               >
                 Fjern passfrase
               </button>
@@ -148,7 +148,7 @@ export const KeyStoragePanel: React.FC<{ keyStorage: ApiKeyStorage }> = ({ keySt
                 type="button"
                 onClick={() => void enable()}
                 disabled={busy}
-                className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold"
+                className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold [@media(pointer:coarse)]:min-h-[44px]"
               >
                 {busy ? 'Beskytter…' : 'Slå på passfrase'}
               </button>
@@ -158,7 +158,7 @@ export const KeyStoragePanel: React.FC<{ keyStorage: ApiKeyStorage }> = ({ keySt
                   setEncOpen(false);
                   setError(null);
                 }}
-                className="px-3 py-1.5 rounded-lg bg-white/[0.06] text-zinc-300 text-xs"
+                className="px-3 py-1.5 rounded-lg bg-white/[0.06] text-zinc-300 text-xs [@media(pointer:coarse)]:min-h-[44px]"
               >
                 Avbryt
               </button>
@@ -167,7 +167,7 @@ export const KeyStoragePanel: React.FC<{ keyStorage: ApiKeyStorage }> = ({ keySt
             <button
               type="button"
               onClick={() => setEncOpen(true)}
-              className="px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-zinc-200 text-xs"
+              className="px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-zinc-200 text-xs [@media(pointer:coarse)]:min-h-[44px]"
             >
               Beskytt den lagrede kopien med passfrase (valgfritt)
             </button>
@@ -205,14 +205,14 @@ export const KeyStoragePanel: React.FC<{ keyStorage: ApiKeyStorage }> = ({ keySt
                 setConfirmForget(false);
                 setEncOpen(false);
               }}
-              className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold"
+              className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold [@media(pointer:coarse)]:min-h-[44px]"
             >
               Ja, glem nøklene
             </button>
             <button
               type="button"
               onClick={() => setConfirmForget(false)}
-              className="px-2.5 py-1 rounded-lg bg-white/10 text-zinc-200 text-xs"
+              className="px-2.5 py-1 rounded-lg bg-white/10 text-zinc-200 text-xs [@media(pointer:coarse)]:min-h-[44px]"
             >
               Avbryt
             </button>
@@ -221,7 +221,7 @@ export const KeyStoragePanel: React.FC<{ keyStorage: ApiKeyStorage }> = ({ keySt
           <button
             type="button"
             onClick={() => setConfirmForget(true)}
-            className="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-rose-500/20 text-zinc-300 hover:text-rose-200 text-xs flex items-center gap-1.5"
+            className="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-rose-500/20 text-zinc-300 hover:text-rose-200 text-xs flex items-center gap-1.5 [@media(pointer:coarse)]:min-h-[44px]"
           >
             <Trash2 className="w-3 h-3" aria-hidden="true" />
             Glem nøklene

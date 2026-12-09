@@ -24,7 +24,7 @@ export const StudioScreen: React.FC<Props> = ({ activePin, setPin }) => {
         )}`}
       >
         <PinBadge n={1} className="absolute -top-2 -left-2" />
-        <div className="text-[9px] font-mono uppercase text-indigo-300">
+        <div className="text-[11px] font-mono uppercase text-indigo-300">
           Kamera & Sjanger
         </div>
         <div className="p-1.5 rounded-lg border border-dashed border-indigo-400/40 bg-indigo-500/10 text-indigo-200 flex items-center gap-1.5">
@@ -45,7 +45,7 @@ export const StudioScreen: React.FC<Props> = ({ activePin, setPin }) => {
             • Kunst / 3D
           </span>
         </div>
-        <div className="flex justify-between text-[9px] font-mono text-zinc-400 pt-1 border-t border-white/5">
+        <div className="flex justify-between text-[11px] font-mono text-zinc-400 pt-1 border-t border-white/5">
           <span>Format: 16:9 Kino</span>
           <span className="text-emerald-400">0,00 kr</span>
         </div>
@@ -66,7 +66,7 @@ export const StudioScreen: React.FC<Props> = ({ activePin, setPin }) => {
             alt="Skaperstudio eksempelbilde fra Trollstigen"
             className="w-full h-full object-cover"
           />
-          <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/75 border border-white/15 font-mono text-[9px] text-zinc-200">
+          <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/75 border border-white/15 font-mono text-[11px] text-zinc-200">
             1344×768 · 35mm f/1.8 · FLUX
           </div>
         </div>
@@ -111,7 +111,7 @@ export const StudioScreen: React.FC<Props> = ({ activePin, setPin }) => {
         >
           <PinBadge n={4} className="absolute -top-2 -left-2" />
           <div className="flex items-center justify-between mb-1">
-            <span className="text-[9px] font-mono text-emerald-300">
+            <span className="text-[11px] font-mono text-emerald-300">
               Prompt-Coach: kvalitetsmåler (eksempel)
             </span>
             <span className="text-[11px] text-indigo-300">

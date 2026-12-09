@@ -48,6 +48,7 @@ interface ServerGenerateResponse {
   actualCostOre?: number;
   attempts?: Array<{ provider: string; ok: boolean; ms: number; error?: string }>;
   errorMessage?: string;
+  code?: string;
 }
 
 async function translateBrowserFallback(rawPrompt: string): Promise<string | undefined> {
@@ -874,7 +875,7 @@ export async function runStudioImageSynthesis(
     !serverData.ok &&
     serverData.allowBrowserFallback === false &&
     serverData.errorMessage &&
-    /budsjett/i.test(serverData.errorMessage)
+    (serverData.code === 'budget_exceeded' || /budsjett/i.test(serverData.errorMessage))
   ) {
     throw new StudioApiError({
       status: 200,

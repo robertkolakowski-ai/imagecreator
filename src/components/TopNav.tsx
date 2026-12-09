@@ -8,7 +8,6 @@ import {
   HelpCircle,
   Lock,
   MoreHorizontal,
-  X,
   Settings,
   Sofa,
   SlidersHorizontal,
@@ -16,6 +15,7 @@ import {
   Unlock,
 } from 'lucide-react';
 import { MainTabId, ProviderApiKeys } from '../types/studio';
+import { Sheet } from './ui';
 
 interface TopNavProps {
   activeTab: MainTabId;
@@ -75,7 +75,6 @@ export const TopNav: React.FC<TopNavProps> = ({
 
   const [moreOpen, setMoreOpen] = useState(false);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
-  const sheetRef = useRef<HTMLDivElement>(null);
 
   const primaryIds: MainTabId[] = ['studio', 'interior', 'gallery', 'prompts'];
   const primaryTabs = primaryIds
@@ -86,19 +85,6 @@ export const TopNav: React.FC<TopNavProps> = ({
     moreTabs.some((t) => t.id === activeTab) ||
     isGuideSection ||
     isSettingsSection;
-
-  useEffect(() => {
-    if (!moreOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setMoreOpen(false);
-        moreButtonRef.current?.focus();
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    sheetRef.current?.querySelector<HTMLElement>('button')?.focus();
-    return () => document.removeEventListener('keydown', onKey);
-  }, [moreOpen]);
 
   useEffect(() => {
     setMoreOpen(false);
@@ -120,17 +106,17 @@ export const TopNav: React.FC<TopNavProps> = ({
         <button
           onClick={() => onSelectTab('studio')}
           aria-label="ImageCreator – gå til Skaperstudio"
-          className={`flex items-center gap-2 group text-left rounded-lg ${focusRing}`}
+          className={`flex items-center gap-2 group text-left rounded-lg [@media(pointer:coarse)]:min-h-[44px] ${focusRing}`}
         >
           <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 via-indigo-600 to-violet-600 flex items-center justify-center shadow-lg shadow-indigo-500/20 ring-1 ring-white/15">
             <Aperture className="w-4 h-4 text-white" aria-hidden="true" />
           </div>
-          <div className="leading-tight">
+          <div className="leading-tight lg:hidden xl:block">
             <div className="flex items-center gap-1.5">
               <span className="font-semibold text-sm tracking-tight text-zinc-100">
                 ImageCreator
               </span>
-              <span className="hidden sm:inline text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">
+              <span className="hidden sm:inline text-[11px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">
                 Studio
               </span>
             </div>
@@ -148,6 +134,8 @@ export const TopNav: React.FC<TopNavProps> = ({
               key={item.id}
               onClick={() => onSelectTab(item.id)}
               aria-current={isActive ? 'page' : undefined}
+              aria-label={item.badge ? `${item.label} ${item.badge}` : item.label}
+              title={item.label}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all ${focusRing} ${
                 isActive
                   ? 'bg-indigo-600 text-white shadow-sm'
@@ -157,15 +145,17 @@ export const TopNav: React.FC<TopNavProps> = ({
               <Icon
                 aria-hidden="true"
                 className={`w-3.5 h-3.5 ${
-                  isActive ? 'text-white' : 'text-zinc-500'
+                  isActive ? 'text-white' : 'text-zinc-400'
                 }`}
               />
-              <span>{item.label}</span>
+              <span className="xl:hidden" aria-hidden="true">{item.short}</span>
+              <span className="hidden xl:inline" aria-hidden="true">{item.label}</span>
               {item.badge && (
                 <span
+                  aria-hidden="true"
                   className={`text-[11px] font-mono px-1.5 py-0.5 rounded ${
                     isActive
-                      ? 'bg-white/20 text-white'
+                      ? 'bg-indigo-950/60 text-white'
                       : 'bg-white/[0.06] text-zinc-400'
                   }`}
                 >
@@ -192,7 +182,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                 ? 'Server-API er låst opp med PIN'
                 : 'Server-API er beskyttet med PIN'
             }
-            className={`flex items-center gap-1 px-2 py-1.5 rounded-lg border text-[11px] font-mono transition ${focusRing} ${
+            className={`flex items-center gap-1 px-2 py-1.5 [@media(pointer:coarse)]:min-h-[44px] rounded-lg border text-[11px] font-mono transition ${focusRing} ${
               serverPinUnlocked
                 ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
                 : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
@@ -210,6 +200,7 @@ export const TopNav: React.FC<TopNavProps> = ({
         <button
           onClick={() => onSelectTab('overview')}
           title="Brukerveiledning, AI-modeller og teknisk arkitektur"
+          aria-label="Guide"
           aria-current={isGuideSection ? 'page' : undefined}
           className={`hidden lg:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-medium transition ${focusRing} ${
             isGuideSection
@@ -218,12 +209,13 @@ export const TopNav: React.FC<TopNavProps> = ({
           }`}
         >
           <HelpCircle className="w-3.5 h-3.5 text-indigo-400" aria-hidden="true" />
-          <span>Guide</span>
+          <span className="hidden xl:inline">Guide</span>
         </button>
 
         <button
           onClick={() => onSelectTab('economy')}
           title="App-innstillinger, API-nøkler og kostnadsoversikt"
+          aria-label="Innstillinger & Nøkler"
           aria-current={isSettingsSection ? 'page' : undefined}
           className={`hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-medium transition ${focusRing} ${
             isSettingsSection
@@ -241,7 +233,7 @@ export const TopNav: React.FC<TopNavProps> = ({
             }`}
           />
           <Settings className="w-3.5 h-3.5 text-zinc-400" aria-hidden="true" />
-          <span>Innstillinger & Nøkler</span>
+          <span className="hidden xl:inline">Innstillinger & Nøkler</span>
           {totalSpentNok > 0 && (
             <span className="hidden lg:inline font-mono text-[11px] text-emerald-300 pl-1 border-l border-white/10">
               {totalSpentNok.toFixed(2).replace('.', ',')} kr
@@ -252,64 +244,34 @@ export const TopNav: React.FC<TopNavProps> = ({
     </header>
 
       {/* Mobil: fast bunnmeny (under lg) */}
-      {moreOpen && (
-        <div className="lg:hidden fixed inset-0 z-50" role="presentation">
-          <div
-            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-            onClick={() => setMoreOpen(false)}
-            aria-hidden="true"
-          />
-          <div
-            ref={sheetRef}
-            id="mobile-more-menu"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Flere sider"
-            className="absolute inset-x-0 bottom-0 rounded-t-2xl border-t border-white/10 bg-[#0B0E16] px-3 pt-3 pb-[calc(4.5rem+env(safe-area-inset-bottom))] shadow-2xl"
-          >
-            <div className="flex items-center justify-between px-1 pb-2">
-              <span className="text-sm font-semibold text-zinc-100">Flere sider</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setMoreOpen(false);
-                  moreButtonRef.current?.focus();
-                }}
-                aria-label="Lukk meny"
-                className={`p-2 rounded-lg text-zinc-400 hover:text-white ${focusRing}`}
-              >
-                <X className="w-5 h-5" aria-hidden="true" />
-              </button>
-            </div>
-            <ul className="grid grid-cols-2 gap-2">
-              {[
-                ...moreTabs.map((t) => ({ id: t.id, label: t.label, icon: t.icon, active: activeTab === t.id })),
-                { id: 'overview' as MainTabId, label: 'Guide', icon: HelpCircle, active: isGuideSection },
-                { id: 'economy' as MainTabId, label: 'Innstillinger & Nøkler', icon: Settings, active: isSettingsSection },
-              ].map((t) => {
-                const Icon = t.icon;
-                return (
-                  <li key={t.id}>
-                    <button
-                      type="button"
-                      onClick={() => selectFromSheet(t.id)}
-                      aria-current={t.active ? 'page' : undefined}
-                      className={`w-full flex items-center gap-2.5 rounded-xl border px-3 py-3 text-sm text-left ${focusRing} ${
-                        t.active
-                          ? 'bg-indigo-500/20 border-indigo-400/50 text-white'
-                          : 'bg-[#111420] border-white/[0.07] text-zinc-200'
-                      }`}
-                    >
-                      <Icon className="w-4 h-4 text-indigo-300 shrink-0" aria-hidden="true" />
-                      <span>{t.label}</span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        </div>
-      )}
+      <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title="Flere sider">
+        <ul className="grid grid-cols-2 gap-2">
+          {[
+            ...moreTabs.map((t) => ({ id: t.id, label: t.label, icon: t.icon, active: activeTab === t.id })),
+            { id: 'overview' as MainTabId, label: 'Guide', icon: HelpCircle, active: isGuideSection },
+            { id: 'economy' as MainTabId, label: 'Innstillinger & Nøkler', icon: Settings, active: isSettingsSection },
+          ].map((t) => {
+            const Icon = t.icon;
+            return (
+              <li key={t.id}>
+                <button
+                  type="button"
+                  onClick={() => selectFromSheet(t.id)}
+                  aria-current={t.active ? 'page' : undefined}
+                  className={`w-full min-h-[44px] flex items-center gap-2.5 rounded-xl border px-3 py-3 text-sm text-left ${focusRing} ${
+                    t.active
+                      ? 'bg-indigo-500/20 border-indigo-400/50 text-white'
+                      : 'bg-[#111420] border-white/[0.07] text-zinc-200'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 text-indigo-300 shrink-0" aria-hidden="true" />
+                  <span>{t.label}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </Sheet>
 
       <nav
         aria-label="Hovednavigasjon (mobil)"
@@ -350,7 +312,6 @@ export const TopNav: React.FC<TopNavProps> = ({
               type="button"
               onClick={() => setMoreOpen((v) => !v)}
               aria-expanded={moreOpen}
-              aria-controls="mobile-more-menu"
               aria-haspopup="dialog"
               className={`w-full flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${focusRing} ${
                 moreActive ? 'text-white' : 'text-zinc-400'

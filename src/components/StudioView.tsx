@@ -99,7 +99,12 @@ export const StudioView: React.FC<StudioViewProps> = ({
       />
 
       {/* SENTER-SCENE: Rolig, rent lerret + fokusert tekstboks */}
-      <main className="flex flex-col justify-between studio-dot-grid relative min-h-[640px] p-4 lg:p-6">
+      <section
+        aria-label="Skaperstudio"
+        id="studio-main"
+        className="order-1 lg:order-2 flex flex-col justify-between studio-dot-grid relative lg:min-h-[640px] p-4 lg:p-6"
+      >
+        <h1 className="sr-only">Skaperstudio</h1>
         <Canvas
           selectedItem={selectedItem}
           studioForm={studioForm}
@@ -136,7 +141,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
           onApplyRecipe={onApplyRecipe}
           onDeleteRecipe={onDeleteRecipe}
         />
-      </main>
+      </section>
 
       <RecentStrip
         items={items}

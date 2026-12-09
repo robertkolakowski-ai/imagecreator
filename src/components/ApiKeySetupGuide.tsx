@@ -109,7 +109,7 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
           <button
             type="button"
             onClick={onCloseModal}
-            className="px-3 py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] text-xs text-white flex items-center gap-1 shrink-0"
+            className="px-3 py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] text-xs text-white flex items-center gap-1 shrink-0 [@media(pointer:coarse)]:min-h-[44px]"
           >
             <X className="w-4 h-4" />
             <span>Lukk</span>
@@ -182,7 +182,7 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
             key={tab.id}
             type="button"
             onClick={() => setActiveTab(tab.id)}
-            className={`px-3 py-2 rounded-xl text-xs font-medium border transition flex items-center gap-1.5 ${
+            className={`[@media(pointer:coarse)]:min-h-[44px] px-3 py-2 rounded-xl text-xs font-medium border transition flex items-center gap-1.5 ${
               activeTab === tab.id
                 ? 'bg-indigo-600 border-indigo-400 text-white shadow'
                 : 'bg-[#080A11] border-white/[0.08] text-zinc-300 hover:text-white'
@@ -254,7 +254,7 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
                   type="button"
                   onClick={() => setShowSecret((v) => !v)}
                   aria-label={showSecret ? "Skjul nøkkel" : "Vis nøkkel"}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white [@media(pointer:coarse)]:min-h-[44px]"
                   title={showSecret ? 'Skjul nøkkel' : 'Vis nøkkel'}
                 >
                   {showSecret ? (
@@ -267,7 +267,7 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
               <button
                 type="button"
                 onClick={handleQuickSave}
-                className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0"
+                className="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0 [@media(pointer:coarse)]:min-h-[44px]"
               >
                 <Check className="w-4 h-4" />
                 <span>Lagre nøkkel nå</span>
@@ -344,7 +344,7 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
                   type="button"
                   onClick={() => setShowSecret((v) => !v)}
                   aria-label={showSecret ? "Skjul nøkkel" : "Vis nøkkel"}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white [@media(pointer:coarse)]:min-h-[44px]"
                 >
                   {showSecret ? (
                     <EyeOff className="w-4 h-4" />
@@ -356,7 +356,7 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
               <button
                 type="button"
                 onClick={handleQuickSave}
-                className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0"
+                className="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0 [@media(pointer:coarse)]:min-h-[44px]"
               >
                 <Check className="w-4 h-4" />
                 <span>Lagre token nå</span>
@@ -428,7 +428,7 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
                   type="button"
                   onClick={() => setShowSecret((v) => !v)}
                   aria-label={showSecret ? "Skjul nøkkel" : "Vis nøkkel"}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white [@media(pointer:coarse)]:min-h-[44px]"
                 >
                   {showSecret ? (
                     <EyeOff className="w-4 h-4" />
@@ -440,7 +440,7 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
               <button
                 type="button"
                 onClick={handleQuickSave}
-                className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0"
+                className="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0 [@media(pointer:coarse)]:min-h-[44px]"
               >
                 <Check className="w-4 h-4" />
                 <span>Lagre Gemini-nøkkel</span>
@@ -528,7 +528,7 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
             <button
               type="button"
               onClick={handleQuickSave}
-              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5"
+              className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold flex items-center gap-1.5 [@media(pointer:coarse)]:min-h-[44px]"
             >
               <Check className="w-4 h-4" />
               <span>Lagre nøkler</span>
@@ -585,7 +585,7 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
             <button
               type="button"
               onClick={handleQuickSave}
-              className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0"
+              className="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0 [@media(pointer:coarse)]:min-h-[44px]"
             >
               <Check className="w-4 h-4" />
               <span>Lagre PIN-kode</span>
@@ -604,7 +604,7 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
             <button
               type="button"
               onClick={onCloseModal}
-              className="px-2.5 py-1 rounded-lg bg-emerald-500/30 hover:bg-emerald-500/40 text-white font-semibold"
+              className="px-2.5 py-1 rounded-lg bg-emerald-500/30 hover:bg-emerald-500/40 text-white font-semibold [@media(pointer:coarse)]:min-h-[44px]"
             >
               Tilbake til bildet mitt →
             </button>

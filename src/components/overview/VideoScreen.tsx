@@ -81,7 +81,7 @@ export const VideoScreen: React.FC<Props> = ({ activePin, setPin }) => {
                 <div className="text-white font-semibold">
                   00:05 HD Loop · 30 fps
                 </div>
-                <div className="text-[9px] text-emerald-300 font-mono">
+                <div className="text-[11px] text-emerald-300 font-mono">
                   Klar til nedlasting (.mp4 / .webm)
                 </div>
               </div>

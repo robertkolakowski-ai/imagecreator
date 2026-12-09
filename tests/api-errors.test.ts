@@ -134,3 +134,13 @@ describe('isInteriorItem', () => {
     assert.equal(isInteriorItem({ ...base, genre: 'photorealism', promptNo: 'stue' } as StudioImageItem), false);
   });
 });
+
+describe('serverens code-felt', () => {
+  it('har forrang over statuskode og tekst', () => {
+    const e = apiErrorFromResponse(res(400), { ok: false, code: 'rate_limited', errorMessage: 'x' });
+    assert.equal(e.code, 'rate_limited');
+    assert.equal(apiErrorFromResponse(res(429), { ok: false, code: 'validation' }).code, 'validation');
+    assert.equal(apiErrorFromResponse(res(429), { ok: false, code: 'ukjent' }).code, 'rate_limited');
+    assert.equal(apiErrorFromResponse(res(200), { ok: false, code: 'budget_exceeded' }).code, 'budget_exceeded');
+  });
+});

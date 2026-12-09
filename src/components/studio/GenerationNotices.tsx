@@ -33,10 +33,10 @@ export const GenerationNotices: React.FC<GenerationNoticesProps> = ({
             </span>
             {generationErrorDetail && (
               <details className="mt-1">
-                <summary className="text-[11px] text-rose-300/70 cursor-pointer">
+                <summary className="text-[11px] text-rose-300 cursor-pointer">
                   Tekniske detaljer
                 </summary>
-                <span className="text-[11px] font-mono text-rose-300/70 break-words block mt-0.5">
+                <span className="text-[11px] font-mono text-rose-300 break-words block mt-0.5">
                   {generationErrorDetail}
                 </span>
               </details>
@@ -46,7 +46,7 @@ export const GenerationNotices: React.FC<GenerationNoticesProps> = ({
                 type="button"
                 onClick={onRetryGeneration}
                 disabled={isGenerating}
-                className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-50 text-xs font-medium disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-300"
+                className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-50 text-xs font-medium disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-300 [@media(pointer:coarse)]:min-h-[44px]"
               >
                 <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" /> Prøv igjen
               </button>
@@ -57,7 +57,7 @@ export const GenerationNotices: React.FC<GenerationNoticesProps> = ({
               type="button"
               onClick={onClearError}
               aria-label="Lukk feilmelding"
-              className="p-1 text-rose-300 hover:text-white shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-300"
+              className="p-1 text-rose-300 hover:text-white shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-300 [@media(pointer:coarse)]:min-h-[44px] [@media(pointer:coarse)]:min-w-[44px] [@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:items-center [@media(pointer:coarse)]:justify-center"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
@@ -71,7 +71,7 @@ export const GenerationNotices: React.FC<GenerationNoticesProps> = ({
             <Check className="w-3.5 h-3.5 text-emerald-400" />
             {lastEngineNotice}
           </span>
-          <span className="font-mono text-emerald-400/80">
+          <span className="font-mono text-emerald-300">
             Seed #{seed}
           </span>
         </div>

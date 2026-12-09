@@ -79,10 +79,11 @@ export const Canvas: React.FC<CanvasProps> = ({
       <div className="my-2 flex-1 flex flex-col items-center justify-center">
         <div className="relative group max-w-4xl w-full flex flex-col items-center">
             <div
+              aria-busy={isGenerating}
               className={`relative rounded-2xl overflow-hidden border border-white/10 shadow-[0_28px_70px_-15px_rgba(0,0,0,0.85)] bg-[#0B0D14] transition-all duration-300 ${
                 zoomed
                   ? 'max-h-none cursor-zoom-out'
-                  : 'max-h-[54vh] cursor-zoom-in'
+                  : 'max-h-[36vh] lg:max-h-[54vh] cursor-zoom-in'
               }`}
               onClick={() => !splitCompareMode && setZoomed((z) => !z)}
             >
@@ -93,7 +94,7 @@ export const Canvas: React.FC<CanvasProps> = ({
                   filter: splitCompareMode ? activeLut.cssFilter : 'none',
                 }}
                 className={`block w-full h-full object-contain ${
-                  zoomed ? 'max-h-[80vh]' : 'max-h-[54vh]'
+                  zoomed ? 'max-h-[80vh]' : 'max-h-[36vh] lg:max-h-[54vh]'
                 }`}
               />
 
@@ -107,7 +108,7 @@ export const Canvas: React.FC<CanvasProps> = ({
                       src={selectedItem.compareBeforeUrl || selectedItem.imageUrl}
                       alt="Før etterbehandling"
                       className={`block w-full h-full object-contain ${
-                        zoomed ? 'max-h-[80vh]' : 'max-h-[54vh]'
+                        zoomed ? 'max-h-[80vh]' : 'max-h-[36vh] lg:max-h-[54vh]'
                       }`}
                       style={{ filter: 'contrast(0.92) saturate(0.85)' }}
                     />
@@ -139,10 +140,19 @@ export const Canvas: React.FC<CanvasProps> = ({
                 </>
               )}
 
+              {/* Skjermleser-annonsering av gjeldende steg (regionen finnes hele tiden så endringer leses opp) */}
+              <p role="status" aria-live="polite" className="sr-only">
+                {isGenerating
+                  ? `${progressEvent?.message || 'Skaper bildet ditt...'} Steg ${(progressEvent?.stepIndex ?? 0) + 1} av 6.`
+                  : ''}
+              </p>
               {isGenerating && (
-                <div className="absolute inset-0 bg-[#07080C]/80 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 bg-[#07080C]/80 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center"
+                >
                   <div className="w-12 h-12 rounded-2xl bg-indigo-500/20 border border-indigo-400/40 flex items-center justify-center mb-3">
-                    <Loader2 className="w-6 h-6 text-indigo-400 animate-spin" />
+                    <Loader2 className="w-6 h-6 text-indigo-300 animate-spin motion-reduce:animate-none" />
                   </div>
                   <p className="text-sm font-medium text-white">
                     {progressEvent?.message || 'Skaper bildet ditt...'}
@@ -150,6 +160,12 @@ export const Canvas: React.FC<CanvasProps> = ({
                   <p className="text-xs font-mono text-indigo-300 mt-1">
                     Steg {(progressEvent?.stepIndex ?? 0) + 1} av 6
                   </p>
+                  <div className="mt-3 h-1.5 w-48 max-w-full rounded-full bg-white/10 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-indigo-400 transition-all duration-500"
+                      style={{ width: `${Math.min(100, (((progressEvent?.stepIndex ?? 0) + 1) / 6) * 100)}%` }}
+                    />
+                  </div>
                 </div>
               )}
             </div>
@@ -193,7 +209,7 @@ export const Canvas: React.FC<CanvasProps> = ({
             type="button"
             onClick={() => setLightboxOpen(false)}
             aria-label="Lukk fullskjermsvisning"
-            className="absolute top-5 right-5 p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white"
+            className="absolute top-5 right-5 p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white [@media(pointer:coarse)]:min-h-[44px]"
           >
             <X className="w-5 h-5" />
           </button>

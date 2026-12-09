@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
+import { Button } from './ui';
 
 interface ErrorBoundaryProps {
   children: React.ReactNode;
@@ -44,35 +45,33 @@ export class ErrorBoundary extends React.Component<
         <div className="mx-auto w-12 h-12 rounded-xl bg-rose-500/15 border border-rose-400/30 flex items-center justify-center">
           <AlertTriangle className="w-6 h-6 text-rose-300" aria-hidden="true" />
         </div>
-        <h2 className="text-lg font-semibold text-white">
+        <h1 className="text-lg font-semibold text-white">
           Noe gikk galt{this.props.viewName ? ` i ${this.props.viewName}` : ''}
-        </h2>
+        </h1>
         <p className="text-sm text-zinc-400">
           Denne visningen krasjet uventet. Resten av appen fungerer fortsatt, og
           bildene dine er lagret.
         </p>
-        <p className="text-[11px] font-mono text-zinc-500 break-words">
+        <p className="text-[11px] font-mono text-zinc-400 break-words">
           {this.state.error.message}
         </p>
         <div className="flex flex-wrap items-center justify-center gap-2">
-          <button
-            type="button"
+          <Button
             onClick={() => window.location.reload()}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium"
+            icon={<RefreshCw className="w-4 h-4" aria-hidden="true" />}
           >
-            <RefreshCw className="w-4 h-4" aria-hidden="true" /> Last inn på nytt
-          </button>
+            Last inn på nytt
+          </Button>
           {this.props.onGoToStudio && (
-            <button
-              type="button"
+            <Button
+              variant="secondary"
               onClick={() => {
                 this.setState({ error: null });
                 this.props.onGoToStudio?.();
               }}
-              className="px-4 py-2 rounded-xl bg-[#111420] border border-white/10 text-zinc-200 hover:text-white text-sm font-medium"
             >
               Tilbake til Skaperstudio
-            </button>
+            </Button>
           )}
         </div>
       </div>

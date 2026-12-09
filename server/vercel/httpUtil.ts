@@ -74,7 +74,7 @@ export async function rejectIfRateLimited(req: NodeReq, res: NodeRes): Promise<b
   const verdict = await checkPostRequestAsync(getClientIp(req.headers, req.socket?.remoteAddress), pin);
   if (verdict.ok === false) {
     res.setHeader('Retry-After', String(verdict.retryAfterSec));
-    sendJson(res, 429, { ok: false, errorMessage: verdict.errorMessage });
+    sendJson(res, 429, { ok: false, code: 'rate_limited', errorMessage: verdict.errorMessage });
     return true;
   }
   return false;
@@ -92,6 +92,6 @@ export function rejectIfInvalid(
 ): boolean {
   const errorMessage = validate(req.body ?? {});
   if (!errorMessage) return false;
-  sendJson(res, 400, { ok: false, errorMessage });
+  sendJson(res, 400, { ok: false, code: 'validation', errorMessage });
   return true;
 }

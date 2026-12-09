@@ -85,7 +85,7 @@ export const LinkedInScreen: React.FC<Props> = ({ activePin, setPin }) => {
               alt="LinkedIn toppbanner 1584x396"
               className="w-full h-full object-cover opacity-80"
             />
-            <span className="absolute bottom-1.5 right-2 px-1.5 py-0.5 rounded bg-black/70 text-[9px] font-mono text-zinc-200">
+            <span className="absolute bottom-1.5 right-2 px-1.5 py-0.5 rounded bg-black/70 text-[11px] font-mono text-zinc-200">
               Toppbanner 1584×396 px
             </span>
           </div>
@@ -123,7 +123,7 @@ export const LinkedInScreen: React.FC<Props> = ({ activePin, setPin }) => {
           </div>
         </div>
 
-        <div className="p-2 rounded-xl bg-[#0D101A] border border-white/5 flex items-center justify-between text-[9px] font-mono text-emerald-300">
+        <div className="p-2 rounded-xl bg-[#0D101A] border border-white/5 flex items-center justify-between text-[11px] font-mono text-emerald-300">
           <span>Øyelinje på 38 % (Optimal blikkontakt)</span>
           <span>Zoom: 1.12x · Klar for LinkedIn</span>
         </div>

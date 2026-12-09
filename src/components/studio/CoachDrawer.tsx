@@ -73,7 +73,7 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
                     key={t.id}
                     type="button"
                     onClick={() => onTabChange(t.id)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-medium transition ${
+                    className={`[@media(pointer:coarse)]:min-h-[44px] px-2.5 py-1 rounded-lg text-xs font-medium transition ${
                       coachTab === t.id
                         ? 'bg-indigo-600 text-white'
                         : 'bg-white/[0.04] text-zinc-400 hover:text-white'
@@ -86,7 +86,7 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
               <button
                 type="button"
                 aria-label="Lukk idéhjelp" onClick={() => onClose()}
-                className="p-1 text-zinc-400 hover:text-white"
+                className="p-1 text-zinc-400 hover:text-white [@media(pointer:coarse)]:min-h-[44px] [@media(pointer:coarse)]:min-w-[44px] [@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:items-center [@media(pointer:coarse)]:justify-center"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -110,7 +110,7 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
                         }));
                         onClose();
                       }}
-                      className="text-xs px-3 py-1.5 rounded-xl bg-[#090B11] hover:bg-indigo-500/20 text-zinc-200 border border-white/[0.08] transition"
+                      className="text-xs px-3 py-1.5 rounded-xl bg-[#090B11] hover:bg-indigo-500/20 text-zinc-200 border border-white/[0.08] transition [@media(pointer:coarse)]:min-h-[44px]"
                     >
                       {idea.label}
                     </button>
@@ -137,7 +137,7 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
                       }));
                       onClose();
                     }}
-                    className="rounded-xl bg-[#090B11] border border-white/[0.08] hover:border-indigo-400/50 p-3 text-left space-y-1.5 transition"
+                    className="rounded-xl bg-[#090B11] border border-white/[0.08] hover:border-indigo-400/50 p-3 text-left space-y-1.5 transition [@media(pointer:coarse)]:min-h-[44px]"
                   >
                     <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 inline-block">
                       {sug.styleBadge}
@@ -166,7 +166,7 @@ export const CoachDrawer: React.FC<CoachDrawerProps> = ({
                           key={opt.label}
                           type="button"
                           onClick={() => onAppendChip(opt.text)}
-                          className="text-[11px] px-2.5 py-1 rounded-lg bg-[#090B11] hover:bg-indigo-500/20 text-zinc-300 border border-white/[0.07] flex items-center gap-1"
+                          className="text-[11px] px-2.5 py-1 rounded-lg bg-[#090B11] hover:bg-indigo-500/20 text-zinc-300 border border-white/[0.07] flex items-center gap-1 [@media(pointer:coarse)]:min-h-[44px]"
                         >
                           <Plus className="w-3 h-3 text-indigo-400" />
                           <span>{opt.label}</span>
