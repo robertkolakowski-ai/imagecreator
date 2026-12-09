@@ -199,7 +199,7 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
         <div className="rounded-2xl bg-[#080A11] border border-white/[0.08] p-4 lg:p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">
+              <span className="text-[11px] font-mono uppercase px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">
                 Best på LinkedIn-portrett, ansikt, klær, rynker & video
               </span>
               <h3 className="text-sm font-bold text-white mt-1.5">
@@ -236,23 +236,24 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
           </ol>
 
           <div className="space-y-2">
-            <label className="block text-xs font-semibold text-white">
+            <label htmlFor="api-f1" className="block text-xs font-semibold text-white">
               Lim inn din fal.ai API-nøkkel her:
             </label>
             <div className="flex flex-col sm:flex-row gap-2">
               <div className="relative flex-1">
-                <input
+                <input id="api-f1"
                   type={showSecret ? 'text' : 'password'}
                   placeholder="f.eks. 8f92a1b0-...:4c91e8d2..."
                   value={draft.falKey}
                   onChange={(e) =>
                     setDraft((p) => ({ ...p, falKey: e.target.value }))
                   }
-                  className="w-full bg-[#111522] border border-white/15 focus:border-indigo-400 focus:outline-none rounded-xl pl-3.5 pr-10 py-2.5 text-xs font-mono text-white"
+                  className="w-full bg-[#111522] border border-white/15 focus:border-indigo-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/60 rounded-xl pl-3.5 pr-10 py-2.5 text-xs font-mono text-white"
                 />
                 <button
                   type="button"
                   onClick={() => setShowSecret((v) => !v)}
+                  aria-label={showSecret ? "Skjul nøkkel" : "Vis nøkkel"}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white"
                   title={showSecret ? 'Skjul nøkkel' : 'Vis nøkkel'}
                 >
@@ -291,7 +292,7 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
         <div className="rounded-2xl bg-[#080A11] border border-white/[0.08] p-4 lg:p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">
+              <span className="text-[11px] font-mono uppercase px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">
                 100 % Gratis · Krever IKKE bankkort
               </span>
               <h3 className="text-sm font-bold text-white mt-1.5">
@@ -325,23 +326,24 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
           </ol>
 
           <div className="space-y-2">
-            <label className="block text-xs font-semibold text-white">
+            <label htmlFor="api-f2" className="block text-xs font-semibold text-white">
               Lim inn ditt Hugging Face Token (<code className="text-emerald-300">hf_...</code>):
             </label>
             <div className="flex flex-col sm:flex-row gap-2">
               <div className="relative flex-1">
-                <input
+                <input id="api-f2"
                   type={showSecret ? 'text' : 'password'}
                   placeholder="hf_xxxxxxxxxxxxxxxxxxxxxxxxxxxx"
                   value={draft.hfToken}
                   onChange={(e) =>
                     setDraft((p) => ({ ...p, hfToken: e.target.value }))
                   }
-                  className="w-full bg-[#111522] border border-white/15 focus:border-indigo-400 focus:outline-none rounded-xl pl-3.5 pr-10 py-2.5 text-xs font-mono text-white"
+                  className="w-full bg-[#111522] border border-white/15 focus:border-indigo-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/60 rounded-xl pl-3.5 pr-10 py-2.5 text-xs font-mono text-white"
                 />
                 <button
                   type="button"
                   onClick={() => setShowSecret((v) => !v)}
+                  aria-label={showSecret ? "Skjul nøkkel" : "Vis nøkkel"}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white"
                 >
                   {showSecret ? (
@@ -379,7 +381,7 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
         <div className="rounded-2xl bg-[#080A11] border border-white/[0.08] p-4 lg:p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300">
+              <span className="text-[11px] font-mono uppercase px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300">
                 Gratis kvote på 20 sekunder · Smart norsk språktolk & bildekritikk
               </span>
               <h3 className="text-sm font-bold text-white mt-1.5">
@@ -414,16 +416,18 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
               <div className="relative flex-1">
                 <input
                   type={showSecret ? 'text' : 'password'}
-                  placeholder="AIzaSy..."
+                  aria-label="Google Gemini API-nøkkel"
+                placeholder="AIzaSy..."
                   value={draft.geminiKey}
                   onChange={(e) =>
                     setDraft((p) => ({ ...p, geminiKey: e.target.value }))
                   }
-                  className="w-full bg-[#111522] border border-white/15 focus:border-indigo-400 focus:outline-none rounded-xl pl-3.5 pr-10 py-2.5 text-xs font-mono text-white"
+                  className="w-full bg-[#111522] border border-white/15 focus:border-indigo-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/60 rounded-xl pl-3.5 pr-10 py-2.5 text-xs font-mono text-white"
                 />
                 <button
                   type="button"
                   onClick={() => setShowSecret((v) => !v)}
+                  aria-label={showSecret ? "Skjul nøkkel" : "Vis nøkkel"}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white"
                 >
                   {showSecret ? (
@@ -481,6 +485,7 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
               </p>
               <input
                 type={showSecret ? 'text' : 'password'}
+                aria-label="OpenAI API-nøkkel"
                 placeholder="sk-proj-..."
                 value={draft.openaiKey}
                 onChange={(e) =>
@@ -508,6 +513,7 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
               </p>
               <input
                 type={showSecret ? 'text' : 'password'}
+                aria-label="Together AI API-nøkkel"
                 placeholder="tgp_v1_..."
                 value={draft.togetherKey}
                 onChange={(e) =>
@@ -567,6 +573,7 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
               <ShieldCheck className="w-4 h-4 text-emerald-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type={showSecret ? 'text' : 'password'}
+                aria-label="Tilgangskode / PIN"
                 placeholder="Din STUDIO_ACCESS_CODE / PIN-kode..."
                 value={draft.accessPin || ''}
                 onChange={(e) =>

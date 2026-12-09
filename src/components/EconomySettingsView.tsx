@@ -77,7 +77,7 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
         </div>
         <div className="flex items-center gap-2 text-[11px] font-mono text-zinc-400">
           <ShieldCheck className="w-4 h-4 text-emerald-400" />
-          <span>Kryptert lagring · Kun på denne enheten</span>
+          <span>Lagres kun lokalt i denne nettleseren</span>
         </div>
       </header>
 
@@ -158,6 +158,7 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
               </div>
               <input
                 type="range"
+                aria-label="Bilder per måned"
                 min={20}
                 max={600}
                 step={10}
@@ -178,6 +179,7 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
               </div>
               <input
                 type="range"
+                aria-label="Andel Studio HD i prosent"
                 min={10}
                 max={100}
                 step={5}
@@ -279,9 +281,9 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
 
         {/* Foretrukket aktiv motor */}
         <div>
-          <label className="block text-xs font-medium text-zinc-300 mb-2">
+          <span className="block text-xs font-medium text-zinc-300 mb-2">
             Foretrukket Pro-leverandør når Kvalitet &gt; Gratis
-          </label>
+          </span>
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
             {(
               [
@@ -312,13 +314,13 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="md:col-span-2">
-            <label className="block text-xs text-zinc-300 mb-1">
+            <label htmlFor="eco-f2" className="block text-xs text-zinc-300 mb-1">
               Hugging Face Token (Valgfritt – 100 % gratis på huggingface.co/settings/tokens){' '}
-              <span className="text-emerald-400 font-mono text-[10px]">
+              <span className="text-emerald-400 font-mono text-[11px]">
                 (Gir ekstra gratis ZeroGPU & FLUX.1 [schnell] kvote uten bankkort)
               </span>
             </label>
-            <input
+            <input id="eco-f2"
               type="password"
               placeholder="hf_..."
               value={draftKeys.hfToken || ''}
@@ -330,13 +332,13 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs text-zinc-300 mb-1">
+            <label htmlFor="eco-f3" className="block text-xs text-zinc-300 mb-1">
               fal.ai API-nøkkel{' '}
-              <span className="text-emerald-400 font-mono text-[10px]">
+              <span className="text-emerald-400 font-mono text-[11px]">
                 (Anbefalt for FLUX Schnell 4 øre + FLUX 1.1 Pro 38 øre)
               </span>
             </label>
-            <input
+            <input id="eco-f3"
               type="password"
               placeholder="key_id:key_secret..."
               value={draftKeys.falKey}
@@ -348,10 +350,10 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs text-zinc-300 mb-1">
+            <label htmlFor="eco-f4" className="block text-xs text-zinc-300 mb-1">
               Together AI API-nøkkel (FLUX.1 / Schnell)
             </label>
-            <input
+            <input id="eco-f4"
               type="password"
               placeholder="tgp_v1_..."
               value={draftKeys.togetherKey}
@@ -363,10 +365,10 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs text-zinc-300 mb-1">
+            <label htmlFor="eco-f5" className="block text-xs text-zinc-300 mb-1">
               OpenAI API-nøkkel (DALL·E 3 / GPT Image)
             </label>
-            <input
+            <input id="eco-f5"
               type="password"
               placeholder="sk-..."
               value={draftKeys.openaiKey}
@@ -378,10 +380,10 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs text-zinc-300 mb-1">
+            <label htmlFor="eco-f6" className="block text-xs text-zinc-300 mb-1">
               Google Gemini API-nøkkel (Imagen 3 + Vision Foto-Regissør)
             </label>
-            <input
+            <input id="eco-f6"
               type="password"
               placeholder="AIzaSy..."
               value={draftKeys.geminiKey}
@@ -396,13 +398,13 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
         {/* Sikkerhets-PIN for Vercel-servernøkler */}
         <div className="p-4 rounded-2xl bg-[#090B11] border border-indigo-400/25 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <label className="text-xs font-semibold text-white flex items-center gap-1.5">
+            <label htmlFor="eco-f7" className="text-xs font-semibold text-white flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
               <span>Tilgangskode / PIN for Server-nøkler (STUDIO_ACCESS_CODE)</span>
             </label>
             {serverPinProtected ? (
               <span
-                className={`text-[10px] font-mono px-2 py-0.5 rounded ${
+                className={`text-[11px] font-mono px-2 py-0.5 rounded ${
                   serverPinUnlocked
                     ? 'bg-emerald-500/20 text-emerald-300'
                     : 'bg-amber-500/20 text-amber-300'
@@ -413,7 +415,7 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
                   : 'Server krever PIN for betalte nøkler'}
               </span>
             ) : (
-              <span className="text-[10px] font-mono text-zinc-500">
+              <span className="text-[11px] font-mono text-zinc-500">
                 Valgfritt på Vercel
               </span>
             )}
@@ -421,7 +423,7 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
           <p className="text-[11px] text-zinc-400 leading-relaxed">
             Hvis du legger inn <code className="text-indigo-300">FAL_KEY</code> + <code className="text-indigo-300">STUDIO_ACCESS_CODE</code> inne på Vercel Dashboard, er dine betalte kreditter 100 % låst bak denne PIN-koden – mens gratismodus fortsatt fungerer åpent. Skriv inn samme kode her i nettleseren din:
           </p>
-          <input
+          <input id="eco-f7"
             type="password"
             placeholder="Skriv din STUDIO_ACCESS_CODE her hvis satt på Vercel..."
             value={draftKeys.accessPin || ''}

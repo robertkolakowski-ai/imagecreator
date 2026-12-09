@@ -1,9 +1,11 @@
-import React, { lazy, Suspense, useEffect, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { StudioGenerationRequest } from '@agents/types';
 import type { DarkroomToolTab } from './components/DarkroomView';
 import { StudioFormState, StudioView } from './components/StudioView';
 import { TopNav } from './components/TopNav';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { friendlyGenerationError } from './components/errorMessages';
 import { restoreStudioForm } from './services/restoreStudioForm';
 import { SHOWCASE_PRESETS } from './data/presets';
 import { BUILT_IN_PRO_RECIPES } from './data/recipes';
@@ -241,13 +243,17 @@ export const App: React.FC = () => {
   const [progressEvent, setProgressEvent] =
     useState<SynthesisProgressEvent | null>(null);
   const [generationError, setGenerationError] = useState<string | null>(null);
+  const [generationErrorDetail, setGenerationErrorDetail] = useState<string | null>(null);
   const [lastEngineNotice, setLastEngineNotice] = useState<string | null>(null);
+  const lastRequestRef = useRef<StudioGenerationRequest | null>(null);
 
   const handleGenerate = async (
     request: StudioGenerationRequest
   ): Promise<StudioImageItem | null> => {
+    lastRequestRef.current = request;
     setIsGenerating(true);
     setGenerationError(null);
+    setGenerationErrorDetail(null);
     setLastEngineNotice(null);
     try {
       const count = Math.max(1, Math.min(2, request.batchCount || 1));
@@ -326,11 +332,9 @@ export const App: React.FC = () => {
       }
       return latestCreated;
     } catch (err) {
-      setGenerationError(
-        err instanceof Error
-          ? err.message
-          : 'Ukjent feil under bildegenerering. Prøv igjen.'
-      );
+      const friendly = friendlyGenerationError(err);
+      setGenerationError(friendly.message);
+      setGenerationErrorDetail(friendly.detail ?? null);
       return null;
     } finally {
       setIsGenerating(false);
@@ -484,13 +488,13 @@ export const App: React.FC = () => {
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         totalSpentNok={totalSpentNok}
-        generatedCount={allItems.length}
+        generatedCount={userItems.length}
         apiKeys={apiKeys}
         serverPinProtected={serverPinProtected}
         serverPinUnlocked={serverPinUnlocked}
       />
 
-      <div className="flex-1">
+      <div className="flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0">
         {(activeTab === 'overview' ||
           activeTab === 'guide' ||
           activeTab === 'graph') && (
@@ -529,6 +533,11 @@ export const App: React.FC = () => {
           </div>
         )}
 
+        <ErrorBoundary
+          resetKey={activeTab}
+          viewName="denne visningen"
+          onGoToStudio={() => setActiveTab('studio')}
+        >
         <Suspense
           fallback={
             <div className="min-h-[60vh] flex items-center justify-center text-zinc-500 text-sm">
@@ -559,7 +568,14 @@ export const App: React.FC = () => {
             isGenerating={isGenerating}
             progressEvent={progressEvent}
             generationError={generationError}
-            onClearError={() => setGenerationError(null)}
+            generationErrorDetail={generationErrorDetail}
+            onRetryGeneration={() => {
+              if (lastRequestRef.current) void handleGenerate(lastRequestRef.current);
+            }}
+            onClearError={() => {
+              setGenerationError(null);
+              setGenerationErrorDetail(null);
+            }}
             lastEngineNotice={lastEngineNotice}
             uploadPromptBanner={uploadPromptBanner}
             onDismissUploadBanner={() => setUploadPromptBanner(false)}
@@ -582,7 +598,10 @@ export const App: React.FC = () => {
             isGenerating={isGenerating}
             progressMessage={progressEvent?.message}
             generationError={generationError}
-            onClearError={() => setGenerationError(null)}
+            onClearError={() => {
+              setGenerationError(null);
+              setGenerationErrorDetail(null);
+            }}
             lastEngineNotice={lastEngineNotice}
           />
         )}
@@ -699,6 +718,7 @@ export const App: React.FC = () => {
           />
         )}
         </Suspense>
+        </ErrorBoundary>
       </div>
     </div>
   );
