@@ -1,19 +1,19 @@
 import type { PromptCatalogItem } from '../../types/promptLibrary';
 
 export const CATEGORY_PREVIEW_FILES: Record<string, string> = {
-  portrait: 'portrait.jpg',
-  product: 'product.jpg',
-  architecture: 'architecture.jpg',
-  food: 'food.jpg',
-  fashion: 'fashion.jpg',
-  nature: 'nature.jpg',
-  city: 'city.jpg',
-  illustration: 'illustration.jpg',
-  cinematic: 'video-cinematic.jpg',
-  commercial: 'video-commercial.jpg',
-  social: 'social.jpg',
-  natureTravel: 'natureTravel.jpg',
-  animation: 'animation.jpg',
+  portrait: 'portrait.webp',
+  product: 'product.webp',
+  architecture: 'architecture.webp',
+  food: 'food.webp',
+  fashion: 'fashion.webp',
+  nature: 'nature.webp',
+  city: 'city.webp',
+  illustration: 'illustration.webp',
+  cinematic: 'video-cinematic.webp',
+  commercial: 'video-commercial.webp',
+  social: 'social.webp',
+  natureTravel: 'natureTravel.webp',
+  animation: 'animation.webp',
 };
 
 export function getCategoryPreviewPath(categoryId: string): string | undefined {
@@ -141,6 +141,6 @@ export function hasIndividualPreview(item: PromptCatalogItem): boolean {
 
 export function getPromptPreviewPath(item: PromptCatalogItem): string | undefined {
   return item.previewImageUrl || (previewIds.has(item.id)
-    ? `prompt-previews/items/${item.id}.jpg`
+    ? `prompt-previews/items/${item.id}.webp`
     : getCategoryPreviewPath(item.categoryId));
 }
