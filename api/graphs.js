@@ -930,9 +930,9 @@ var NORWEGIAN_VISUAL_LEXICON = [
   [nw("trebord"), "rustic oak table"],
   [nw("bord(et)?"), "table"],
   [nw("stol(en)?"), "chair"],
-  [nw("stue(n)?"), "Scandinavian living room interior"],
-  [nw("kj\xF8kken(et)?"), "modern kitchen interior"],
-  [nw("soverom"), "serene bedroom interior"],
+  [nw("stue(n)?"), "living room interior"],
+  [nw("kj\xF8kken(et)?"), "kitchen interior"],
+  [nw("soverom"), "bedroom interior"],
   [nw("peis(en|ild)?"), "glowing fireplace"],
   [nw("stearinlys"), "warm candlelight"],
   [nw("vindu(et)?"), "window"],
@@ -1408,6 +1408,7 @@ function executeStudioGraph(req, preTranslatedSubject, preParsedIntent) {
   const mentionsLinkedIn = /linkedin|cv[-\s]?bilde|jobbportrett|headshot|profilbilde|forretningsportrett/i.test(
     cleanPrompt
   );
+  const isInterior = req.genre === "architecture" && /(?:interiør|interior|stue|living room|kjøkken|kitchen|soverom|bedroom|baderom|bathroom|hjemmekontor|home office|(?<![\p{L}])bad(?![\p{L}]))/iu.test(`${priorityNote} ${cleanPrompt}`);
   const positiveParts = [directedCore];
   if (isImageEditMode) {
     const wantsSkinRetouch = /rynke|glatt|hud|linjer|wrinkle|smooth\s+skin|forehead\s+lines/i.test(
@@ -1421,9 +1422,9 @@ function executeStudioGraph(req, preTranslatedSubject, preParsedIntent) {
     if (lightingSpec.id !== "auto") {
       positiveParts.push(lightingSpec.promptFragment);
     }
-    positiveParts.push("seamless photorealistic studio portrait edit, natural lighting match");
+    positiveParts.push(isInterior ? "photorealistic interior edit, natural lighting match" : "seamless photorealistic studio portrait edit, natural lighting match");
   } else if (req.magicPrompt) {
-    positiveParts.push(...genreSpec.positiveTokens.slice(0, 2));
+    positiveParts.push(...isInterior ? ["interior editorial photography", "plausible room geometry, straight verticals, coherent lighting and realistic material texture, furniture at believable scale"] : genreSpec.positiveTokens.slice(0, 2));
     if (mentionsLinkedIn) {
       positiveParts.push(
         "authentic professional executive headshot, natural skin pores, approachable confident expression, flattering soft key light"
@@ -1449,7 +1450,7 @@ function executeStudioGraph(req, preTranslatedSubject, preParsedIntent) {
   const negativeList = [
     ...req.negativePrompt ? [req.negativePrompt.trim()] : [],
     ...resolvedIntent.extractedNegativesEn,
-    ...genreSpec.negativeTokens,
+    ...isInterior ? ["warped perspective", "crooked walls", "fisheye distortion"] : genreSpec.negativeTokens,
     "blurry, low quality, jpeg artifacts, watermark, signature, cropped"
   ];
   const compiledNegativePrompt = Array.from(new Set(negativeList.filter(Boolean))).join(", ");

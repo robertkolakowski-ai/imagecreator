@@ -4,6 +4,7 @@ import { StudioGenerationRequest } from '@agents/types';
 import type { DarkroomToolTab } from './components/DarkroomView';
 import { StudioFormState, StudioView } from './components/StudioView';
 import { TopNav } from './components/TopNav';
+import { restoreStudioForm } from './services/restoreStudioForm';
 import { SHOWCASE_PRESETS } from './data/presets';
 import { BUILT_IN_PRO_RECIPES } from './data/recipes';
 import {
@@ -275,6 +276,15 @@ export const App: React.FC = () => {
           negativePrompt: result.trace.compiledNegativePrompt,
           imageUrl: result.imageUrl,
           compareBeforeUrl: request.referenceImageDataUrl || undefined,
+          generationSettings: {
+            negativePrompt: request.negativePrompt || '',
+            specialistModel: request.specialistModel || 'auto',
+            magicPrompt: request.magicPrompt,
+            creativity: request.creativity,
+            batchCount: request.batchCount,
+            seedLocked: request.seed != null,
+            hasReferenceImage: Boolean(request.referenceImageDataUrl),
+          },
           genre: request.genre,
           qualityTier: request.qualityTier,
           aspectRatio: request.aspectRatio,
@@ -379,15 +389,7 @@ export const App: React.FC = () => {
 
   const handleUseRecipeInStudio = (item: StudioImageItem) => {
     setSelectedId(item.id);
-    setStudioForm((prev) => ({
-      ...prev,
-      prompt: item.promptNo,
-      genre: item.genre,
-      aspectRatio: item.aspectRatio,
-      lens: item.lens,
-      lighting: item.lighting,
-      seedValue: item.seed,
-    }));
+    setStudioForm((prev) => restoreStudioForm(prev, item));
     setActiveTab('studio');
   };
 

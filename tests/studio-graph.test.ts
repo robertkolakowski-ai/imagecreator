@@ -145,3 +145,13 @@ test('executeStudioGraph inkluderer bruker-prioritet først i masterPrompt', () 
   assert.ok(idxStudio >= 0, 'forventer at promptinnhold er med i masterPrompt');
   assert.ok(idxPriority < idxStudio, 'prioritet bør komme før resten av prompten');
 });
+
+test('interiørregi holder dagslys og brukerens stil uten skjult nordisk standard', () => {
+  const result = executeStudioGraph(baseRequest({ genre: 'architecture', prompt: 'Rustikk stue med mørkt tre i dagslys', lighting: 'auto' }));
+  assert.match(result.masterPrompt, /room geometry/);
+  assert.doesNotMatch(result.masterPrompt, /blue hour|scandinavian|warm inviting interior tungsten glow/i);
+  assert.doesNotMatch(result.compiledNegativePrompt, /cluttered furniture/i);
+  assert.equal(result.estimatedCostNok, 0);
+  const exterior = executeStudioGraph(baseRequest({ genre: 'architecture', prompt: 'A modern building exterior', lighting: 'auto' }));
+  assert.doesNotMatch(exterior.masterPrompt, /plausible room geometry/);
+});
