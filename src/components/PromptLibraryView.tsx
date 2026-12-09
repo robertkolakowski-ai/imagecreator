@@ -492,7 +492,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                 key={item.id}
                 className="rounded-2xl bg-[#0D101A] border border-white/[0.08] hover:border-indigo-400/40 overflow-hidden flex flex-col transition group"
               >
-                <div className="relative h-32 w-full bg-gradient-to-br from-[#141827] to-[#090B11] overflow-hidden">
+                <div className="w-full aspect-[4/3] bg-[#090B11] overflow-hidden">
                   <img
                     src={previewUrl}
                     alt=""
@@ -506,11 +506,12 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                         e.currentTarget.style.visibility = 'hidden';
                       }
                     }}
-                    className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                    className="w-full h-full object-contain"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0D101A] via-[#0D101A]/20 to-transparent" />
-                  <span className="absolute bottom-2 left-2.5 text-[10px] text-white bg-black/60 rounded px-1.5 py-0.5">{hasIndividualPreview(item) ? t("Eksempelbilde", "Example image") : t("Kategoriillustrasjon", "Category illustration")}</span>
-                  <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 flex-wrap">
+                </div>
+
+                <div className="p-4 flex-1 flex flex-col gap-3">
+                  <div className="flex items-center gap-1.5 flex-wrap">
                     <span
                       className={`inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded border backdrop-blur-md ${
                         item.mediaType === 'image'
@@ -528,14 +529,11 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                     >
                       {DIFFICULTY_LABEL[item.difficulty][lang]}
                     </span>
-                  </div>
+                  <span className="text-[10px] text-zinc-400">{hasIndividualPreview(item) ? t("Eksempelbilde", "Example image") : t("Kategoriillustrasjon", "Category illustration")}</span>
                   <button
                     type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleFavorite(item.id);
-                    }}
-                    className="absolute top-2 right-2 p-1.5 rounded-lg bg-black/40 backdrop-blur-md text-zinc-300 hover:text-amber-300 hover:bg-black/60 transition shrink-0"
+                    onClick={() => toggleFavorite(item.id)}
+                    className="ml-auto p-1.5 rounded-lg bg-white/[0.05] text-zinc-300 hover:text-amber-300 transition shrink-0"
                     aria-label={t('Favoritt', 'Favorite')}
                     title={t('Favoritt', 'Favorite')}
                   >
@@ -543,9 +541,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                       className={`w-4 h-4 ${isFav ? 'fill-amber-300 text-amber-300' : ''}`}
                     />
                   </button>
-                </div>
-
-                <div className="p-4 flex-1 flex flex-col gap-3">
+                  </div>
 
                 <button
                   onClick={() => setSelected(item)}
