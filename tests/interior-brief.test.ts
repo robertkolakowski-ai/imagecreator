@@ -7,3 +7,14 @@ test('interior brief preserves user requirements and omits empty optional fields
   for (const text of ['Stue', 'Japandi', 'Lysere vegger', 'Sofa', 'eik', '20 000 kr', 'Familievennlig']) assert.ok(prompt.includes(text));
   assert.ok(!prompt.includes('Oppgitte mål'));
 });
+
+test('rombrief kan brukes uten bilde og inkluderer valgfritt lys og utsnitt', () => {
+  const brief = {room:'Bad', style:'Retro', wishes:'', keep:'', colors:'', budget:'', dimensions:'', intensity:'Forsiktig oppfriskning', concept:'Balansert', palette:'Varme jordfarger', materials:'Eik og lin', light:'Mykt dagslys', framing:'Øyehøyde'};
+  const textOnly = buildInteriorPrompt(brief, false);
+  assert.match(textOnly, /interiørfoto/);
+  assert.doesNotMatch(textOnly, /opplastede rombildet|Behold rommets planløsning|Brukerens ønsker: \./);
+  for (const value of ['Varme jordfarger', 'Eik og lin', 'Mykt dagslys', 'Øyehøyde']) assert.ok(textOnly.includes(value));
+  const withPhoto = buildInteriorPrompt({ ...brief, wishes: 'Nye vegger' }, true);
+  assert.match(withPhoto, /opplastede rombildet/);
+  assert.match(withPhoto, /Nye vegger/);
+});

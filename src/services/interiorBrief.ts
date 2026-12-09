@@ -26,16 +26,24 @@ export interface InteriorBrief {
   intensity: string;
   dimensions: string;
   concept: string;
+  palette?: string;
+  materials?: string;
+  light?: string;
+  framing?: string;
 }
 
 /** Build a transparent brief; constraints are instructions, not guarantees. */
-export function buildInteriorPrompt(b: InteriorBrief): string {
+export function buildInteriorPrompt(b: InteriorBrief, hasPhoto = true): string {
   return [
-    'Lag et fotorealistisk interiørforslag basert på det opplastede rombildet.',
-    'Behold rommets planløsning, vinduer, dører og perspektiv med mindre annet er ønsket.',
+    hasPhoto ? 'Lag et fotorealistisk interiørforslag basert på det opplastede rombildet.' : 'Lag et fotorealistisk interiørfoto.',
+    hasPhoto && 'Behold rommets planløsning, vinduer, dører og perspektiv med mindre annet er ønsket.',
     `Romtype: ${b.room}. Stil: ${b.style}.`,
     `Endringsnivå: ${b.intensity}. Konsept: ${b.concept}.`,
-    `Brukerens ønsker: ${b.wishes.trim()}.`,
+    b.wishes.trim() && `Brukerens ønsker: ${b.wishes.trim()}.`,
+    b.palette?.trim() && `Fargepalett: ${b.palette.trim()}.`,
+    b.materials?.trim() && `Materialer: ${b.materials.trim()}.`,
+    b.light?.trim() && `Lys: ${b.light.trim()}.`,
+    b.framing?.trim() && `Utsnitt: ${b.framing.trim()}.`,
     b.keep.trim() && `Dette skal bevares: ${b.keep.trim()}.`,
     b.colors.trim() && `Ønskede farger og materialer: ${b.colors.trim()}.`,
     b.budget.trim() && `Budsjettramme for planlegging: ${b.budget.trim()}.`,
