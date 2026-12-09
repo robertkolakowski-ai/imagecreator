@@ -62,7 +62,7 @@ export interface GraphEdgeSpec {
 }
 
 export interface AgentGraphBlueprint {
-  id: 'studio-runtime-graph' | 'app-builder-graph';
+  id: 'studio-runtime-graph' | 'app-builder-graph' | 'interior-improvement-graph';
   title: string;
   subtitle: string;
   version: string;

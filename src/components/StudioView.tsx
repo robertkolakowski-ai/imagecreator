@@ -1,5 +1,4 @@
 import { restoreStudioForm } from '../services/restoreStudioForm';
-import { InteriorBrief } from './InteriorBrief';
 import React, { useMemo, useRef, useState } from 'react';
 import {
   ASPECT_RATIOS,
@@ -1406,7 +1405,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
             </div>
           )}
 
-          <InteriorBrief onApply={(prompt) => setStudioForm((prev) => ({ ...prev, prompt, genre: 'architecture', lighting: 'auto', lens: 'auto', referenceImageDataUrl: null, specialistModel: 'auto' }))} />
+          <button type="button" onClick={() => onNavigateTab('interior')} className="w-full rounded-2xl border border-cyan-400/20 bg-cyan-400/[0.04] p-4 text-left text-sm font-semibold text-cyan-200 hover:bg-cyan-400/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-400">Interiørguide · åpne Interiør-siden →</button>
           {/* SELVE SKRIVEFELTET – Rent, luftig og oversiktlig */}
           <div className="studio-surface rounded-2xl p-3.5 focus-within:ring-1 focus-within:ring-indigo-400/50 transition space-y-2.5">
             <textarea

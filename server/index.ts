@@ -1,3 +1,4 @@
+import { INTERIOR_BLUEPRINT, INTERIOR_WORK_PACKAGES } from '../agents/interior-graph/blueprint';
 import express from 'express';
 import http from 'http';
 import path from 'path';
@@ -64,6 +65,8 @@ async function startServer() {
     res.json({
       studioGraph: STUDIO_RUNTIME_BLUEPRINT,
       builderGraph: APP_BUILDER_BLUEPRINT,
+      interiorGraph: INTERIOR_BLUEPRINT,
+      interiorWorkPackages: INTERIOR_WORK_PACKAGES,
       verification: runFilesystemBuilderVerification(),
       // Backward-compat alias
       runtimeGraph: STUDIO_RUNTIME_BLUEPRINT,

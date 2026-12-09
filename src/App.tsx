@@ -604,7 +604,8 @@ export const App: React.FC = () => {
           <InteriorView onOpenStudio={(image, prompt) => {
             setStudioForm((prev) => ({
               ...prev, prompt, referenceImageDataUrl: image, genre: 'architecture',
-              specialistModel: 'flux_kontext_edit',
+              specialistModel: image ? 'flux_kontext_edit' : 'auto',
+              lens: 'auto', lighting: 'auto',
             }));
             setActiveTab('studio');
           }} />
