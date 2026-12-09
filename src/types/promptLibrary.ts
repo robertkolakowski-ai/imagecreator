@@ -47,6 +47,8 @@ export interface PromptCatalogItem {
   variables?: PromptVariable[];
   notesNo?: string;
   notesEn?: string;
+  /** Optional image specific to this prompt; category illustration is used otherwise. */
+  previewImageUrl?: string;
   status: PromptStatus;
 }
 
