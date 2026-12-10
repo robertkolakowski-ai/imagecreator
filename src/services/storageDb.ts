@@ -1,3 +1,4 @@
+import { ASPECT_RATIOS, GENRES, LENSES, LIGHTING_PRESETS, QUALITY_TIERS } from '@agents/studio-graph/catalog';
 import { StudioImageItem, StudioRecipe } from '../types/studio';
 
 const DB_NAME = 'imagecreator_studio_db_v2';
@@ -26,15 +27,18 @@ function openGalleryDb(): Promise<IDBDatabase> {
  * Laster alle brukerens høyoppløselige bilder fra IndexedDB (ubegrenset plass i forhold til localStorage),
  * og migrerer automatisk eventuelle eldre bilder fra localStorage ved første oppstart.
  */
-export async function loadAllStoredUserItems(): Promise<StudioImageItem[]> {
+export async function loadAllStoredUserItems(onWarning?: (message: string) => void): Promise<StudioImageItem[]> {
   let legacyItems: StudioImageItem[] = [];
   try {
     const raw = localStorage.getItem(LEGACY_LOCALSTORAGE_KEY);
     if (raw) {
-      legacyItems = JSON.parse(raw) as StudioImageItem[];
+      const parsed: unknown = JSON.parse(raw);
+      if (!Array.isArray(parsed) || !parsed.every(isStudioImageItem)) throw new Error('Ugyldige galleriposter');
+      legacyItems = parsed;
     }
   } catch {
-    legacyItems = [];
+    onWarning?.('Eldre galleridata kunne ikke leses. Automatisk lagring er satt på pause for å beskytte dataene.');
+    return [];
   }
 
   try {
@@ -50,25 +54,21 @@ export async function loadAllStoredUserItems(): Promise<StudioImageItem[]> {
 
     if (dbItems.length === 0 && legacyItems.length > 0) {
       await saveAllStoredUserItems(legacyItems);
+      localStorage.removeItem(LEGACY_LOCALSTORAGE_KEY);
       return legacyItems;
     }
 
+    if (!dbItems.every(isStudioImageItem)) throw new Error('Ugyldige galleriposter');
     return dbItems.sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     );
   } catch {
+    onWarning?.('Galleriet kunne ikke leses fra IndexedDB. Automatisk lagring er satt på pause for å beskytte eksisterende data. Ta en sikkerhetskopi og last siden på nytt.');
     return legacyItems;
   }
 }
 
 export async function saveAllStoredUserItems(items: StudioImageItem[]): Promise<void> {
-  // Behold de 4 nyeste som lettvekts sikkerhetskopi i localStorage hvis det er plass
-  try {
-    localStorage.setItem(LEGACY_LOCALSTORAGE_KEY, JSON.stringify(items.slice(0, 4)));
-  } catch {
-    // Ignorer hvis localStorage er full – IndexedDB håndterer alle bildene!
-  }
-
   try {
     const db = await openGalleryDb();
     await new Promise<void>((resolve, reject) => {
@@ -79,11 +79,11 @@ export async function saveAllStoredUserItems(items: StudioImageItem[]): Promise<
         store.put(item);
       }
       tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-    db.close();
+      tx.onerror = () => reject(tx.error || new Error('Kunne ikke lagre galleriet.'));
+      tx.onabort = () => reject(tx.error || new Error('Lagringen ble avbrutt.'));
+    }).finally(() => db.close());
   } catch {
-    // Ignorer i privat nettlesermodus uten IndexedDB
+    throw new Error('Galleriet kunne ikke lagres i IndexedDB. Sikkerhetskopier bildene og kontroller nettleserlagring/ledig plass.');
   }
 }
 
@@ -108,17 +108,33 @@ export function exportStudioLibraryJson(items: StudioImageItem[]): void {
   URL.revokeObjectURL(url);
 }
 
-export async function parseImportedStudioLibraryJson(
-  file: File
-): Promise<StudioImageItem[]> {
-  const text = await file.text();
-  const parsed = JSON.parse(text) as
-    | { items?: StudioImageItem[] }
-    | StudioImageItem[];
-  const list = Array.isArray(parsed) ? parsed : parsed.items || [];
-  return list.filter(
-    (it) => it && typeof it.id === 'string' && typeof it.imageUrl === 'string'
-  );
+function isStudioImageItem(value: unknown): value is StudioImageItem {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const item = value as Record<string, unknown>;
+  const hasText = (key: string) => typeof item[key] === 'string';
+  const hasNumber = (key: string) => typeof item[key] === 'number' && Number.isFinite(item[key]);
+  const inCatalog = (key: string, catalog: object) => typeof item[key] === 'string' && Object.hasOwn(catalog, item[key] as string);
+  const trace = item.graphTrace;
+  return ['id', 'title', 'promptNo', 'masterPrompt', 'negativePrompt', 'imageUrl', 'modelLabel', 'providerUsed', 'createdAt'].every(hasText)
+    && Boolean((item.id as string).trim()) && Boolean((item.imageUrl as string).trim())
+    && ['width', 'height', 'seed', 'costNok', 'costOre'].every(hasNumber)
+    && inCatalog('genre', GENRES) && inCatalog('qualityTier', QUALITY_TIERS)
+    && inCatalog('aspectRatio', ASPECT_RATIOS) && inCatalog('lens', LENSES) && inCatalog('lighting', LIGHTING_PRESETS)
+    && typeof item.isFavorite === 'boolean'
+    && Boolean(trace && typeof trace === 'object' && !Array.isArray(trace)
+      && typeof (trace as Record<string, unknown>).recommendedLut === 'string'
+      && Array.isArray((trace as Record<string, unknown>).nodes));
+}
+
+export async function parseImportedStudioLibraryJson(file: File): Promise<StudioImageItem[]> {
+  let parsed: unknown;
+  try { parsed = JSON.parse(await file.text()); }
+  catch { throw new Error('Filen er ikke gyldig JSON. Ingen bilder ble importert.'); }
+  const list = Array.isArray(parsed) ? parsed : parsed && typeof parsed === 'object' ? (parsed as { items?: unknown }).items : undefined;
+  if (!Array.isArray(list)) throw new Error('Filen inneholder ikke et gyldig bildebibliotek.');
+  if (!list.every(isStudioImageItem)) throw new Error('Filen inneholder ugyldige eller ufullstendige bilder. Ingen bilder ble importert.');
+  if (new Set(list.map(item => item.id)).size !== list.length) throw new Error('Filen inneholder bilder med like ID-er. Ingen bilder ble importert.');
+  return list;
 }
 
 /* ---------------------------------------------------------------------------
@@ -148,7 +164,7 @@ function openRecipesDb(): Promise<IDBDatabase> {
 
 const LEGACY_RECIPE_KEY = 'imagecreator_user_recipes_v1';
 
-export async function loadAllRecipes(): Promise<StudioRecipe[]> {
+export async function loadAllRecipes(onWarning?: (message: string) => void): Promise<StudioRecipe[]> {
   try {
     const raw = localStorage.getItem(LEGACY_RECIPE_KEY);
     const legacy = raw ? (JSON.parse(raw) as StudioRecipe[]) : [];
@@ -164,10 +180,12 @@ export async function loadAllRecipes(): Promise<StudioRecipe[]> {
     db.close();
     if (dbItems.length === 0 && legacy.length > 0) {
       await saveAllRecipes(legacy);
+      localStorage.removeItem(LEGACY_RECIPE_KEY);
       return legacy;
     }
     return dbItems;
   } catch {
+    onWarning?.('Oppskriftene kunne ikke leses fra IndexedDB. Automatisk lagring er satt på pause; kontroller nettleserlagringen og last siden på nytt.');
     try {
       const raw = localStorage.getItem(LEGACY_RECIPE_KEY);
       return raw ? (JSON.parse(raw) as StudioRecipe[]) : [];
@@ -179,11 +197,6 @@ export async function loadAllRecipes(): Promise<StudioRecipe[]> {
 
 export async function saveAllRecipes(items: StudioRecipe[]): Promise<void> {
   try {
-    localStorage.setItem(LEGACY_RECIPE_KEY, JSON.stringify(items.slice(0, 8)));
-  } catch {
-    // Ignorer
-  }
-  try {
     const db = await openRecipesDb();
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(RECIPE_STORE, 'readwrite');
@@ -191,10 +204,10 @@ export async function saveAllRecipes(items: StudioRecipe[]): Promise<void> {
       store.clear();
       for (const item of items) store.put(item);
       tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-    db.close();
+      tx.onerror = () => reject(tx.error || new Error('Kunne ikke lagre oppskrifter.'));
+      tx.onabort = () => reject(tx.error || new Error('Lagringen ble avbrutt.'));
+    }).finally(() => db.close());
   } catch {
-    // Ignorer i privat modus
+    throw new Error('Oppskriftene kunne ikke lagres i IndexedDB. Kontroller nettleserlagring og ledig plass.');
   }
 }

@@ -12,12 +12,12 @@ import {
   searchPromptLibrary,
 } from '../src/data/promptLibrary';
 
-test('prompt library contains exactly 300 active prompts (180 image + 120 video)', () => {
-  assert.equal(PROMPT_LIBRARY.length, 300);
-  assert.equal(IMAGE_PROMPTS.length, 180);
+test('prompt library contains 305 active prompts (185 image + 120 video)', () => {
+  assert.equal(PROMPT_LIBRARY.length, 305);
+  assert.equal(IMAGE_PROMPTS.length, 185);
   assert.equal(VIDEO_PROMPTS.length, 120);
-  assert.equal(PROMPT_LIBRARY_STATS.total, 300);
-  assert.equal(PROMPT_LIBRARY_STATS.image, 180);
+  assert.equal(PROMPT_LIBRARY_STATS.total, 305);
+  assert.equal(PROMPT_LIBRARY_STATS.image, 185);
   assert.equal(PROMPT_LIBRARY_STATS.video, 120);
   assert.equal(PROMPT_CATEGORIES.length, 13);
 });
@@ -83,4 +83,14 @@ test('every category has a local preview and prompts can override it', async () 
   const item = PROMPT_LIBRARY.find((p) => !PROMPT_PREVIEW_IDS.includes(p.id as typeof PROMPT_PREVIEW_IDS[number]))!;
   assert.equal(getPromptPreviewPath(item), getCategoryPreviewPath(item.categoryId));
   assert.equal(getPromptPreviewPath({ ...item, previewImageUrl: '/example.jpg' }), '/example.jpg');
+});
+
+test('interiør er oppdagbart i begge språk og dekker fem rom', () => {
+  for (const query of ['stue', 'living room', 'kjøkken', 'kitchen', 'soverom', 'bedroom', 'bad', 'bathroom', 'hjemmekontor', 'home office']) {
+    const hits = searchPromptLibrary(PROMPT_LIBRARY, { query, mediaType: 'image', categoryId: 'architecture' });
+    assert.ok(hits.some((item) => item.id.startsWith('img-interior-room-')), query);
+  }
+  const hits = searchPromptLibrary(PROMPT_LIBRARY, { query: 'interiør', categoryId: 'architecture' });
+  assert.ok(hits.some((item) => item.id === 'img-interior-room-001'));
+  assert.ok(!hits.some((item) => item.id === 'img-arch-exterior-006'));
 });

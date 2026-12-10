@@ -762,34 +762,29 @@ async function isServerOutboundSandboxed() {
     return /ENOTFOUND|EAI_AGAIN|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|fetch failed/i.test(msg);
   }
 }
-function computeTierCost(qualityTier) {
-  const spec = QUALITY_TIERS[qualityTier] ?? QUALITY_TIERS.free;
-  return { nok: spec.costNok, ore: spec.costOre };
-}
 async function executeServerImageSynthesis(input) {
   const attempts = [];
+  if (!Object.hasOwn(QUALITY_TIERS, input.qualityTier)) {
+    return { ok: false, allowBrowserFallback: false, attempts, errorMessage: "Ukjent kvalitetsniv\xE5." };
+  }
   const rawKeys = input.apiKeys || {};
   const pinOk = isRequestPinAuthorized(input.accessPin);
   const keys = {
     falKey: rawKeys.falKey?.trim() || (pinOk ? process.env.FAL_KEY?.trim() : "") || "",
     // HF-token er gratis-kvote (ikke betalt per generering), men serverens env-token
     // låses bak PIN når STUDIO_ACCESS_CODE er aktivert.
-    hfToken: rawKeys.hfToken?.trim() || (pinOk ? process.env.HF_TOKEN?.trim() : "") || "",
+    hfToken: "",
+    // Ingen autentisert HF-kvote i gratisnivået.
     togetherKey: rawKeys.togetherKey?.trim() || (pinOk ? process.env.TOGETHER_API_KEY?.trim() : "") || "",
     openaiKey: rawKeys.openaiKey?.trim() || (pinOk ? process.env.OPENAI_API_KEY?.trim() : "") || "",
     geminiKey: rawKeys.geminiKey?.trim() || (pinOk ? process.env.GEMINI_API_KEY?.trim() : "") || ""
   };
-  const tierCost = computeTierCost(input.qualityTier);
-  const explicitPaidProvider = input.activeProvider === "fal" || input.activeProvider === "together" || input.activeProvider === "openai" || input.activeProvider === "gemini";
-  const wantsPaid = input.qualityTier !== "free" || explicitPaidProvider;
-  const hasPaidKey = Boolean(
-    keys.falKey || keys.togetherKey || keys.openaiKey || keys.geminiKey
-  );
+  const wantsPaid = input.qualityTier !== "free";
   if (await isServerOutboundSandboxed()) {
     return {
       ok: false,
       sandboxRestricted: true,
-      allowBrowserFallback: true,
+      allowBrowserFallback: !wantsPaid,
       attempts: [
         {
           provider: "Server Outbound Check",
@@ -798,7 +793,7 @@ async function executeServerImageSynthesis(input) {
           error: "Isolert container-nettverk detektert \u2013 bruker direkte nettleser-syntese."
         }
       ],
-      errorMessage: "Server er nettverksisolert \u2013 kj\xF8rer direkte fra nettleser."
+      errorMessage: wantsPaid ? "Serveren er nettverksisolert; betalt generering ble ikke startet." : "Server er nettverksisolert \u2013 pr\xF8v gratis nettlesermotor."
     };
   }
   const runStep = async (label, paid, fn) => {
@@ -811,8 +806,8 @@ async function executeServerImageSynthesis(input) {
         imageUrl,
         providerUsed: label,
         paidUsed: paid,
-        actualCostNok: paid ? tierCost.nok : 0,
-        actualCostOre: paid ? tierCost.ore : 0,
+        // Leverandørene returnerer ikke fakturapris her; aldri presenter taksttabellen som faktisk kostnad.
+        ...paid ? { costVerified: false } : { actualCostNok: 0, actualCostOre: 0, costVerified: true },
         attempts
       };
     } catch (err) {
@@ -826,7 +821,9 @@ async function executeServerImageSynthesis(input) {
       return null;
     }
   };
-  if (keys.falKey?.trim() && (wantsPaid || input.activeProvider === "fal")) {
+  const selectedPaidProvider = ["fal", "together", "openai", "gemini"].includes(input.activeProvider || "") ? input.activeProvider : keys.falKey ? "fal" : keys.togetherKey ? "together" : keys.openaiKey ? "openai" : keys.geminiKey ? "gemini" : null;
+  const canUse = (provider) => !selectedPaidProvider || selectedPaidProvider === provider;
+  if (wantsPaid && canUse("fal") && keys.falKey?.trim()) {
     const falLabel = input.referenceImageDataUrl ? wantsPaid ? "fal.ai \xB7 FLUX.1 Kontext [Pro] (Bilderedigering)" : "fal.ai \xB7 FLUX.1 Kontext (Bilderedigering)" : input.selectedModelId === "fal-ai/ideogram/v3" ? "fal.ai \xB7 Ideogram V3" : input.selectedModelId === "fal-ai/recraft-v3" ? "fal.ai \xB7 Recraft V3" : input.qualityTier === "draft" ? "fal.ai \xB7 FLUX.1 [schnell]" : input.qualityTier === "master_4k" ? "fal.ai \xB7 FLUX 1.1 [pro] Ultra (4K)" : "fal.ai \xB7 FLUX 1.1 [pro] HD";
     const hit = await runStep(
       falLabel,
@@ -835,7 +832,7 @@ async function executeServerImageSynthesis(input) {
     );
     if (hit) return hit;
   }
-  if (input.referenceImageDataUrl) {
+  if (!wantsPaid && input.referenceImageDataUrl) {
     const isVercel2 = Boolean(process.env.VERCEL);
     const hitQwenFast = await runStep(
       "Qwen-Image-Edit Lightning \xB7 Ansikts- & Bilderedigering (Gratis)",
@@ -866,7 +863,7 @@ async function executeServerImageSynthesis(input) {
       errorMessage: "Gratis server-redigering er opptatt akkurat n\xE5. Ruter bilderedigering via din nettleser-kvote..."
     };
   }
-  if (wantsPaid && keys.togetherKey?.trim()) {
+  if (wantsPaid && !input.referenceImageDataUrl && canUse("together") && keys.togetherKey?.trim()) {
     const hit = await runStep(
       "Together AI \xB7 FLUX",
       true,
@@ -874,7 +871,7 @@ async function executeServerImageSynthesis(input) {
     );
     if (hit) return hit;
   }
-  if (wantsPaid && keys.openaiKey?.trim()) {
+  if (wantsPaid && !input.referenceImageDataUrl && canUse("openai") && keys.openaiKey?.trim()) {
     const hit = await runStep(
       "OpenAI \xB7 DALL\xB7E 3 HD",
       true,
@@ -882,13 +879,21 @@ async function executeServerImageSynthesis(input) {
     );
     if (hit) return hit;
   }
-  if (wantsPaid && keys.geminiKey?.trim()) {
+  if (wantsPaid && !input.referenceImageDataUrl && canUse("gemini") && keys.geminiKey?.trim()) {
     const hit = await runStep(
       "Google Imagen 3",
       true,
       () => generateViaGeminiServer(input, keys.geminiKey)
     );
     if (hit) return hit;
+  }
+  if (wantsPaid) {
+    return {
+      ok: false,
+      allowBrowserFallback: false,
+      attempts,
+      errorMessage: "Betalt generering kunne ikke fullf\xF8res. Et fors\xF8k kan likevel bli fakturert; kontroller leverand\xF8ren f\xF8r nytt fors\xF8k."
+    };
   }
   if (keys.hfToken?.trim()) {
     const hit = await runStep(
@@ -897,16 +902,6 @@ async function executeServerImageSynthesis(input) {
       () => generateViaHuggingFaceRouter(input, keys.hfToken)
     );
     if (hit) return hit;
-  }
-  if (wantsPaid && !hasPaidKey) {
-    return {
-      ok: false,
-      allowBrowserFallback: false,
-      actualCostNok: 0,
-      actualCostOre: 0,
-      attempts,
-      errorMessage: "Betalt niv\xE5 er valgt, men ingen gyldig betalt API-n\xF8kkel er tilgjengelig. Legg inn n\xF8kkel i \xD8konomi & Motorer, eller bytt til Gratis Studio."
-    };
   }
   const isVercel = Boolean(process.env.VERCEL);
   const overallDeadline = Date.now() + (isVercel ? 42e3 : 12e4);
@@ -964,7 +959,7 @@ async function executeServerImageSynthesis(input) {
   const allBlocked = attempts.every(
     (a) => isNetworkSandboxBlockedError(a.error || "")
   );
-  const allowBrowserFallback = wantsPaid ? !hasPaidKey : true;
+  const allowBrowserFallback = !wantsPaid;
   return {
     ok: false,
     sandboxRestricted: allBlocked,

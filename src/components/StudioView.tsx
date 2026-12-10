@@ -1,3 +1,4 @@
+import { restoreStudioForm } from '../services/restoreStudioForm';
 import React, { useMemo, useRef, useState } from 'react';
 import {
   ASPECT_RATIOS,
@@ -345,15 +346,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
   const handleLoadRecipe = (item: StudioImageItem) => {
     onSelectItem(item);
-    setStudioForm((prev) => ({
-      ...prev,
-      prompt: item.promptNo,
-      genre: item.genre,
-      aspectRatio: item.aspectRatio,
-      lens: item.lens,
-      lighting: item.lighting,
-      seedValue: item.seed,
-    }));
+    setStudioForm((prev) => restoreStudioForm(prev, item));
+    setTimeout(() => promptInputRef.current?.focus(), 60);
   };
 
   const handleDownloadQuick = () => {
@@ -924,6 +918,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5 relative">
+                <button type="button" onClick={() => handleLoadRecipe(selectedItem)} className="px-3 py-1.5 rounded-lg text-xs bg-cyan-900/50 hover:bg-cyan-800 text-cyan-100 border border-cyan-400/20">Bruk brief på nytt</button>
+                <span className="text-[10px] text-zinc-400">Ny generering kan endre rom og møbler. Leverandør velges i økonomi.</span>
                 <button
                   type="button"
                   onClick={handleEditCurrentImageWithKontext}
@@ -1409,6 +1405,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
             </div>
           )}
 
+          <button type="button" onClick={() => onNavigateTab('interior')} className="w-full rounded-2xl border border-cyan-400/20 bg-cyan-400/[0.04] p-4 text-left text-sm font-semibold text-cyan-200 hover:bg-cyan-400/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-400">Interiørguide · åpne Interiør-siden →</button>
+          <p className="text-xs text-zinc-400">Ved generering sendes prompt og eventuelt kildebilde til bildeleverandøren eller en gratis reservemotor. Prisene er anslag; betalte kall kan koste selv om de feiler. Faktisk pris finnes hos leverandøren.</p>
           {/* SELVE SKRIVEFELTET – Rent, luftig og oversiktlig */}
           <div className="studio-surface rounded-2xl p-3.5 focus-within:ring-1 focus-within:ring-indigo-400/50 transition space-y-2.5">
             <textarea

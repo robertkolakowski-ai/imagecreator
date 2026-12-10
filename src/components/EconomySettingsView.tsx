@@ -71,13 +71,13 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
               Innstillinger, API-nøkler & Økonomi
             </h1>
             <p className="text-xs text-zinc-400">
-              Legg inn tjeneste-nøkler, lås appen med PIN, og følg ditt NOK-forbruk — atskilt fra selve bildeskapingen.
+              Legg inn nøkler og se kostnadsanslag. Leverandørens faktura er fasit. Ukjente priser inngår ikke i summen; anslag og ekstra kostnader kan avvike.
             </p>
           </div>
         </div>
         <div className="flex items-center gap-2 text-[11px] font-mono text-zinc-400">
           <ShieldCheck className="w-4 h-4 text-emerald-400" />
-          <span>Kryptert lagring · Kun på denne enheten</span>
+          <span>Nøkler lagres i nettleseren, ikke kryptert</span>
         </div>
       </header>
 
@@ -85,7 +85,7 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="studio-surface rounded-2xl p-5">
           <span className="text-[11px] font-mono uppercase text-zinc-400">
-            Ditt totale forbruk i appen
+            Registrerte anslag (ikke komplett)
           </span>
           <div className="text-2xl font-mono font-semibold text-emerald-400 mt-1">
             {totalSpentNok.toFixed(2).replace('.', ',')} kr
@@ -120,7 +120,7 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
             Studio HD + 4K Oppskalering
           </span>
           <div className="text-2xl font-mono font-semibold text-indigo-300 mt-1">
-            38–42 øre <span className="text-xs font-normal text-zinc-400">/ bilde</span>
+            ~38–42 øre <span className="text-xs font-normal text-zinc-400">/ bilde</span>
           </div>
           <p className="text-xs text-zinc-500 mt-2">
             Betal kun for blinkskuddene du faktisk vil beholde i toppkvalitet.

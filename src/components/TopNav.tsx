@@ -8,6 +8,7 @@ import {
   HelpCircle,
   Lock,
   Settings,
+  Sofa,
   SlidersHorizontal,
   Sparkles,
   Unlock,
@@ -50,7 +51,8 @@ export const TopNav: React.FC<TopNavProps> = ({
     icon: React.FC<{ className?: string }>;
   }> = [
     { id: 'studio', label: 'Skaperstudio', icon: Sparkles },
-    { id: 'prompts', label: 'Promptbibliotek', badge: '300', icon: BookOpen },
+    { id: 'prompts', label: 'Promptbibliotek', badge: 'PRO', icon: BookOpen },
+    { id: 'interior', label: 'Interiør', icon: Sofa },
     { id: 'linkedin', label: 'LinkedIn Studio', icon: Briefcase },
     { id: 'darkroom', label: 'Mørkerom & Pensel', icon: SlidersHorizontal },
     { id: 'video', label: 'Video', icon: Film },
@@ -187,7 +189,7 @@ export const TopNav: React.FC<TopNavProps> = ({
           <span className="hidden sm:inline">Innstillinger & Nøkler</span>
           {totalSpentNok > 0 && (
             <span className="hidden lg:inline font-mono text-[11px] text-emerald-300 pl-1 border-l border-white/10">
-              {totalSpentNok.toFixed(2).replace('.', ',')} kr
+              ~{totalSpentNok.toFixed(2).replace('.', ',')} kr
             </span>
           )}
         </button>

@@ -21,7 +21,7 @@ interface GalleryViewProps {
   onToggleFavorite: (id: string) => void;
   onDeleteItem: (id: string) => void;
   onExportLibraryJson?: () => void;
-  onImportLibraryJson?: (file: File) => void;
+  onImportLibraryJson?: (file: File) => Promise<number>;
 }
 
 export const GalleryView: React.FC<GalleryViewProps> = ({
@@ -36,6 +36,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
   const [genreFilter, setGenreFilter] = useState<'all' | 'favorites' | GenreId>('all');
   const [query, setQuery] = useState('');
   const importRef = useRef<HTMLInputElement>(null);
+  const [importMessage, setImportMessage] = useState('');
 
   const filtered = useMemo(() => {
     return items.filter((item) => {
@@ -73,7 +74,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
               </span>
             </h1>
             <p className="text-xs text-zinc-400">
-              Alle bilder lagres i full oppløsning i nettleserens IndexedDB. Du kan også ta sikkerhetskopi av hele biblioteket til fil (.json).
+              Bildene lagres lokalt i IndexedDB når nettleserlagring er tilgjengelig. Ta jevnlig sikkerhetskopi til fil (.json).
             </p>
           </div>
 
@@ -93,9 +94,17 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                   ref={importRef}
                   type="file"
                   accept="application/json,.json"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) onImportLibraryJson(f);
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!file) return;
+                    setImportMessage('Importerer …');
+                    try {
+                      const count = await onImportLibraryJson(file);
+                      setImportMessage(count ? `Importerte ${count} bilder.` : 'Ingen nye bilder å importere.');
+                    } catch (error) {
+                      setImportMessage(error instanceof Error ? `Import feilet: ${error.message}` : 'Kunne ikke importere filen.');
+                    }
                   }}
                   className="hidden"
                 />
@@ -121,6 +130,8 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
             </div>
           </div>
         </div>
+
+        {importMessage && <p role="status" className="text-xs text-zinc-300">{importMessage}</p>}
 
         {/* Sjanger-piller */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
@@ -201,9 +212,9 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                       {g.shortLabel}
                     </span>
                     <span className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-black/70 backdrop-blur-md text-emerald-300 border border-white/10">
-                      {item.costNok === 0
+                      {item.costUnknown || (item.costUnknown === undefined && (item.qualityTier !== 'free' || /fal\.ai|openai|together|imagen/i.test(item.providerUsed))) ? 'Pris ukjent' : item.costNok === 0
                         ? '0 kr'
-                        : `${Math.round(item.costNok * 100)} øre`}
+                        : `~${Math.round(item.costNok * 100)} øre (anslag)`}
                     </span>
                   </div>
 

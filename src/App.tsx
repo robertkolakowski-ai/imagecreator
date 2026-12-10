@@ -1,9 +1,10 @@
-import React, { lazy, Suspense, useEffect, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { StudioGenerationRequest } from '@agents/types';
 import type { DarkroomToolTab } from './components/DarkroomView';
 import { StudioFormState, StudioView } from './components/StudioView';
 import { TopNav } from './components/TopNav';
+import { restoreStudioForm } from './services/restoreStudioForm';
 import { SHOWCASE_PRESETS } from './data/presets';
 import { BUILT_IN_PRO_RECIPES } from './data/recipes';
 import {
@@ -56,6 +57,9 @@ const LinkedInStudioView = lazy(() =>
     default: m.LinkedInStudioView,
   }))
 );
+const InteriorView = lazy(() =>
+  import('./components/InteriorView').then((m) => ({ default: m.InteriorView }))
+);
 const PromptLibraryView = lazy(() =>
   import('./components/PromptLibraryView').then((m) => ({
     default: m.PromptLibraryView,
@@ -84,6 +88,12 @@ export const App: React.FC = () => {
   const [videoExternalPrompt, setVideoExternalPrompt] = useState<string | null>(null);
   const [darkroomTool, setDarkroomTool] = useState<DarkroomToolTab>('grade');
   const [dbHydrated, setDbHydrated] = useState(false);
+  const [galleryStorageError, setGalleryStorageError] = useState('');
+  const [recipeStorageError, setRecipeStorageError] = useState('');
+  const galleryReadFailed = useRef(false);
+  const recipesReadFailed = useRef(false);
+  const galleryWrites = useRef<Promise<void>>(Promise.resolve());
+  const recipeWrites = useRef<Promise<void>>(Promise.resolve());
 
   const [userItems, setUserItems] = useState<StudioImageItem[]>(() => {
     try {
@@ -128,10 +138,16 @@ export const App: React.FC = () => {
   // 1. Last høykapasitets-arkiv fra IndexedDB ved oppstart (og migrer eldre localStorage-bilder)
   useEffect(() => {
     let active = true;
-    loadAllStoredUserItems().then((stored) => {
+    loadAllStoredUserItems((message) => {
+      galleryReadFailed.current = true;
+      if (active) setGalleryStorageError(message);
+    }).then((stored) => {
       if (!active) return;
       if (stored.length > 0) {
-        setUserItems(stored);
+        setUserItems((current) => {
+          const ids = new Set(current.map((item) => item.id));
+          return [...current, ...stored.filter((item) => !ids.has(item.id))];
+        });
       }
       setDbHydrated(true);
     });
@@ -143,15 +159,24 @@ export const App: React.FC = () => {
   // 2. Lagre alle brukerbilder i IndexedDB hver gang listen oppdateres
   useEffect(() => {
     if (!dbHydrated) return;
-    saveAllStoredUserItems(userItems).catch(() => {});
+    if (galleryReadFailed.current) return;
+    galleryWrites.current = galleryWrites.current.catch(() => {}).then(() => saveAllStoredUserItems(userItems))
+      .then(() => setGalleryStorageError(''))
+      .catch((error) => setGalleryStorageError(error instanceof Error ? error.message : 'Kunne ikke lagre galleriet.'));
   }, [userItems, dbHydrated]);
 
   // 2b. Last brukerens lagrede oppskrifter fra IndexedDB ved oppstart
   useEffect(() => {
     let active = true;
-    loadAllRecipes()
+    loadAllRecipes((message) => {
+      recipesReadFailed.current = true;
+      if (active) setRecipeStorageError(message);
+    })
       .then((stored) => {
-        if (active) setUserRecipes(stored);
+        if (active) setUserRecipes((current) => {
+          const ids = new Set(current.map((item) => item.id));
+          return [...current, ...stored.filter((item) => !ids.has(item.id))];
+        });
       })
       .catch(() => {})
       .finally(() => {
@@ -165,7 +190,10 @@ export const App: React.FC = () => {
   // 2c. Persister brukerens oppskrifter ved endring
   useEffect(() => {
     if (!recipesHydrated) return;
-    saveAllRecipes(userRecipes).catch(() => {});
+    if (recipesReadFailed.current) return;
+    recipeWrites.current = recipeWrites.current.catch(() => {}).then(() => saveAllRecipes(userRecipes))
+      .then(() => setRecipeStorageError(''))
+      .catch((error) => setRecipeStorageError(error instanceof Error ? error.message : 'Kunne ikke lagre oppskrifter.'));
   }, [userRecipes, recipesHydrated]);
 
   // 3. Sjekk serverens PIN-status (/api/health) når nøkler/PIN endres
@@ -275,6 +303,15 @@ export const App: React.FC = () => {
           negativePrompt: result.trace.compiledNegativePrompt,
           imageUrl: result.imageUrl,
           compareBeforeUrl: request.referenceImageDataUrl || undefined,
+          generationSettings: {
+            negativePrompt: request.negativePrompt || '',
+            specialistModel: request.specialistModel || 'auto',
+            magicPrompt: request.magicPrompt,
+            creativity: request.creativity,
+            batchCount: request.batchCount,
+            seedLocked: request.seed != null,
+            hasReferenceImage: Boolean(request.referenceImageDataUrl),
+          },
           genre: request.genre,
           qualityTier: request.qualityTier,
           aspectRatio: request.aspectRatio,
@@ -285,6 +322,7 @@ export const App: React.FC = () => {
           seed: result.trace.resolvedSeed,
           costNok: result.actualCostNok,
           costOre: result.actualCostOre,
+          costUnknown: result.costUnknown,
           modelLabel: result.trace.selectedModelLabel,
           providerUsed: result.providerUsed,
           createdAt: new Date().toISOString(),
@@ -301,7 +339,7 @@ export const App: React.FC = () => {
         setUserItems((prev) => [...createdBatch.reverse(), ...prev]);
         if (latestCreated) {
           setSelectedId(latestCreated.id);
-          setLastEngineNotice(`Generert med ${latestCreated.providerUsed}`);
+          setLastEngineNotice(`Generert med ${latestCreated.providerUsed}${latestCreated.costUnknown ? ' · faktisk pris ukjent, sjekk leverandørens faktura' : ''}`);
           setStudioForm((prev) => ({
             ...prev,
             seedValue: latestCreated!.seed,
@@ -379,15 +417,7 @@ export const App: React.FC = () => {
 
   const handleUseRecipeInStudio = (item: StudioImageItem) => {
     setSelectedId(item.id);
-    setStudioForm((prev) => ({
-      ...prev,
-      prompt: item.promptNo,
-      genre: item.genre,
-      aspectRatio: item.aspectRatio,
-      lens: item.lens,
-      lighting: item.lighting,
-      seedValue: item.seed,
-    }));
+    setStudioForm((prev) => restoreStudioForm(prev, item));
     setActiveTab('studio');
   };
 
@@ -458,19 +488,15 @@ export const App: React.FC = () => {
     setSelectedId(editedItem.id);
   };
 
-  const handleImportJsonFile = async (file: File) => {
-    try {
-      const imported = await parseImportedStudioLibraryJson(file);
-      if (imported.length > 0) {
-        setUserItems((prev) => {
-          const existingIds = new Set(prev.map((p) => p.id));
-          const uniqueNew = imported.filter((x) => !existingIds.has(x.id));
-          return [...uniqueNew, ...prev];
-        });
-      }
-    } catch {
-      // Ignorer ugyldig fil
-    }
+  const handleImportJsonFile = async (file: File): Promise<number> => {
+    const imported = await parseImportedStudioLibraryJson(file);
+    const existingIds = new Set([...userItems, ...SHOWCASE_PRESETS].map((item) => item.id));
+    const uniqueNew = imported.filter((item) => !existingIds.has(item.id));
+    if (uniqueNew.length) setUserItems((prev) => {
+      const ids = new Set([...prev, ...SHOWCASE_PRESETS].map((item) => item.id));
+      return [...uniqueNew.filter((item) => !ids.has(item.id)), ...prev];
+    });
+    return uniqueNew.length;
   };
 
   return (
@@ -485,6 +511,7 @@ export const App: React.FC = () => {
         serverPinUnlocked={serverPinUnlocked}
       />
 
+      {(galleryStorageError || recipeStorageError) && <div role="alert" className="mx-auto mt-3 max-w-6xl rounded-xl border border-amber-400/40 bg-amber-950/70 p-3 text-sm text-amber-100">{[galleryStorageError, recipeStorageError].filter(Boolean).join(' ')}</div>}
       <div className="flex-1">
         {(activeTab === 'overview' ||
           activeTab === 'guide' ||
@@ -595,6 +622,17 @@ export const App: React.FC = () => {
           />
         )}
 
+        {activeTab === 'interior' && (
+          <InteriorView onOpenStudio={(image, prompt) => {
+            setStudioForm((prev) => ({
+              ...prev, prompt, referenceImageDataUrl: image, genre: 'architecture',
+              specialistModel: image ? 'flux_kontext_edit' : 'auto',
+              lens: 'auto', lighting: 'auto',
+            }));
+            setActiveTab('studio');
+          }} />
+        )}
+
         {activeTab === 'prompts' && (
           <PromptLibraryView
             onUseInStudio={(item, filledPrompt) => {
@@ -604,7 +642,7 @@ export const App: React.FC = () => {
                 negativePrompt:
                   item.negativePromptNo || item.negativePromptEn || '',
                 genre: item.genre,
-                qualityTier: item.recommendedTier || prev.qualityTier,
+                qualityTier: prev.qualityTier,
                 aspectRatio: item.aspectRatio || prev.aspectRatio,
                 lens: item.lens || prev.lens,
                 lighting: item.lighting || prev.lighting,

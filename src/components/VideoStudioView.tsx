@@ -252,6 +252,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
             </div>
           </div>
 
+          <p className="text-xs text-zinc-400">AI-video sender bildet og bevegelsesbeskrivelsen til leverandøren; teksten kan også sendes til oversettelsestjenester. Prisene er anslag, og et feilet betalt kall kan belastes. Kino-motoren arbeider lokalt.</p>
           <button
             onClick={handleRunVideo}
             disabled={isRendering}

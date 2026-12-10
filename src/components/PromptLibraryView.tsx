@@ -217,8 +217,8 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
             </div>
             <h1 className="text-xl sm:text-2xl font-semibold text-white tracking-tight">
               {t(
-                '300 profesjonelle prompter – start sterkt, tilpass raskt',
-                '300 professional prompts – start strong, customize fast'
+                `${PROMPT_LIBRARY_STATS.total} profesjonelle prompter – start sterkt, tilpass raskt`,
+                `${PROMPT_LIBRARY_STATS.total} professional prompts – start strong, customize fast`
               )}
             </h1>
             <p className="text-sm text-zinc-400 leading-relaxed">
@@ -288,6 +288,13 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
               <X className="w-4 h-4" />
             </button>
           )}
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-2" aria-label={t('Finn interiør', 'Find interiors')}>
+          <span className="text-xs text-zinc-400">{t('Interiør:', 'Interior:')}</span>
+          {(lang === 'no' ? ['interiør', 'stue', 'kjøkken', 'soverom', 'bad', 'hjemmekontor'] : ['interior', 'living room', 'kitchen', 'bedroom', 'bathroom', 'home office']).map((room) => (
+            <button key={room} type="button" onClick={() => { resetFilters(); setMediaFilter('image'); setCategoryId('architecture'); setQuery(room); }} className="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-zinc-200 hover:bg-white/10">{room}</button>
+          ))}
         </div>
 
         {/* Media filter */}

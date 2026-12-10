@@ -3,6 +3,7 @@ import { translateNorwegianSubjectServer } from './translate';
 
 export interface RemoveBgInput {
   imageDataUrl: string;
+  allowPaid?: boolean;
   falKey?: string;
   hfToken?: string;
   accessPin?: string;
@@ -38,6 +39,7 @@ export interface VideoGenerateOutput {
 
 export interface VisionCriticInput {
   imageDataUrl: string;
+  allowPaidVision?: boolean;
   originalPrompt: string;
   genre: string;
   geminiKey?: string;
@@ -96,10 +98,10 @@ export async function executeBackgroundRemoval(
 ): Promise<RemoveBgOutput> {
   const pinOk = isRequestPinAuthorized(input.accessPin);
   const falKey = input.falKey?.trim() || (pinOk ? process.env.FAL_KEY?.trim() : '') || '';
-  const hfToken = input.hfToken?.trim() || (pinOk ? process.env.HF_TOKEN?.trim() : '') || '';
+  const hfToken = ''; // Ikke bruk autentisert kvote uten eksplisitt valg.
 
   // 1. Hvis FAL_KEY er tilgjengelig (~2 øre, ekstremt presis rundt hårstrå!)
-  if (falKey) {
+  if (input.allowPaid === true && falKey) {
     try {
       const res = await fetchWithTimeout(
         'https://fal.run/fal-ai/birefnet/v2',
@@ -269,7 +271,8 @@ export async function executeImageToVideo(
         }
       }
 
-      // LTX-Video (enten valgt direkte eller som rask fallback)
+      if (input.engine === 'kling_fal') return { ok: false, allowBrowserFallback: false, translatedMotionPrompt, errorMessage: 'Kling feilet. Et forsøk kan likevel bli fakturert; kontroller leverandøren før nytt forsøk.' };
+      // Kun den modellen brukeren valgte.
       const ltxRes = await fetchWithTimeout(
         'https://fal.run/fal-ai/ltx-video/image-to-video',
         {
@@ -302,17 +305,18 @@ export async function executeImageToVideo(
     } catch (err) {
       return {
         ok: false,
-        allowBrowserFallback: true,
+        allowBrowserFallback: false,
         translatedMotionPrompt,
-        errorMessage: err instanceof Error ? err.message : 'Video-API tidsavbrudd',
+        errorMessage: 'Betalt videokall feilet eller fikk tidsavbrudd. Kontroller leverandørens faktura før nytt forsøk.', 
       };
     }
   }
 
   return {
     ok: false,
-    allowBrowserFallback: true,
+    allowBrowserFallback: input.engine === 'ltx_free',
     translatedMotionPrompt,
+    errorMessage: input.engine === 'ltx_free' ? undefined : 'Betalt videokall kunne ikke fullføres. Kontroller leverandøren før nytt forsøk.',
   };
 }
 
@@ -322,6 +326,7 @@ export async function executeImageToVideo(
 export async function executeVisionPhotoCritic(
   input: VisionCriticInput
 ): Promise<VisionCriticOutput> {
+  if (input.allowPaidVision !== true) return { ok: false, usedVisionLlm: false };
   const pinOk = isRequestPinAuthorized(input.accessPin);
   const geminiKey =
     input.geminiKey?.trim() || (pinOk ? process.env.GEMINI_API_KEY?.trim() : '') || '';

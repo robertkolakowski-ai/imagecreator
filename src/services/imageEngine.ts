@@ -28,6 +28,7 @@ export interface SynthesisOutput {
   providerUsed: string;
   actualCostNok: number;
   actualCostOre: number;
+  costUnknown: boolean;
   trace: StudioGraphExecutionResult;
 }
 
@@ -40,6 +41,7 @@ interface ServerGenerateResponse {
   paidUsed?: boolean;
   actualCostNok?: number;
   actualCostOre?: number;
+  costVerified?: boolean;
   attempts?: Array<{ provider: string; ok: boolean; ms: number; error?: string }>;
   errorMessage?: string;
 }
@@ -860,9 +862,7 @@ export async function runStudioImageSynthesis(
     providerUsed = serverData.providerUsed || 'FLUX Studio AI';
     paidUsed = Boolean(serverData.paidUsed);
   } else if (
-    serverData.sandboxRestricted ||
-    serverData.allowBrowserFallback ||
-    !serverHttpOk
+    request.qualityTier === 'free' && (serverData.sandboxRestricted || serverData.allowBrowserFallback || !serverHttpOk)
   ) {
     // 2. Direkte nettleser-syntese fra brukerens egen IP (egen personlig ZeroGPU-kvote + ingen 60s sky-timeout!)
     if (request.referenceImageDataUrl) {
@@ -876,7 +876,7 @@ export async function runStudioImageSynthesis(
         imageUrl = await browserDirectQwenFastEdit(
           trace,
           request.referenceImageDataUrl,
-          apiKeys.hfToken
+          undefined
         );
         providerUsed =
           'Qwen-Image-Edit Lightning · Ansikts- & Bilderedigering (Gratis)';
@@ -891,7 +891,7 @@ export async function runStudioImageSynthesis(
           imageUrl = await browserDirectKontextEdit(
             trace,
             request.referenceImageDataUrl,
-            apiKeys.hfToken
+            undefined
           );
           providerUsed =
             'FLUX.1 Kontext [Dev] · Ansikts- & Bilderedigering (Gratis)';
@@ -906,7 +906,7 @@ export async function runStudioImageSynthesis(
             imageUrl = await browserDirectQwenOfficialEdit(
               trace,
               request.referenceImageDataUrl,
-              apiKeys.hfToken
+              undefined
             );
             providerUsed =
               'Qwen-Image-Edit · Ansikts- & Bilderedigering (Gratis)';
@@ -920,7 +920,7 @@ export async function runStudioImageSynthesis(
             imageUrl = await browserStudioPortraitBackdropComposite(
               trace,
               request.referenceImageDataUrl,
-              apiKeys.hfToken
+              undefined
             );
             providerUsed =
               'BiRefNet Portrett-utklipp + FLUX 85mm Studiobakgrunn (Gratis)';
@@ -937,7 +937,7 @@ export async function runStudioImageSynthesis(
       try {
         imageUrl = await browserDirectGradioFlux(
           trace,
-          apiKeys.hfToken,
+          undefined,
           'black-forest-labs/FLUX.1-schnell'
         );
         providerUsed = 'FLUX.1 [schnell] · ZeroGPU (Gratis)';
@@ -950,7 +950,7 @@ export async function runStudioImageSynthesis(
           });
           imageUrl = await browserDirectGradioFlux(
             trace,
-            apiKeys.hfToken,
+            undefined,
             'multimodalart/FLUX.1-merged'
           );
           providerUsed = 'FLUX.1 Merged · ZeroGPU (Gratis)';
@@ -1014,7 +1014,7 @@ export async function runStudioImageSynthesis(
       `Faktisk motor: ${providerUsed}`,
       `Seed: #${trace.resolvedSeed}`,
       request.referenceImageDataUrl ? 'Bilde-til-bilde / identitetsbevarende redigering' : 'Tekst-til-bilde diffusjon',
-      paidUsed ? `Betalt kjøring (${trace.estimatedCostOre} øre estimert)` : 'Gratis kjøring (0 kr)',
+      paidUsed ? 'Betalt kjøring · faktisk pris ikke mottatt fra leverandøren' : 'Gratis kjøring (0 kr)',
     ];
     synthesisNode.payload = {
       ...synthesisNode.payload,
@@ -1044,10 +1044,9 @@ export async function runStudioImageSynthesis(
   return {
     imageUrl,
     providerUsed,
-    actualCostNok:
-      serverActualCostNok ?? (paidUsed ? trace.estimatedCostNok : 0),
-    actualCostOre:
-      serverActualCostOre ?? (paidUsed ? trace.estimatedCostOre : 0),
+    actualCostNok: paidUsed && !serverData.costVerified ? 0 : (serverActualCostNok ?? 0),
+    actualCostOre: paidUsed && !serverData.costVerified ? 0 : (serverActualCostOre ?? 0),
+    costUnknown: paidUsed && (serverData.costVerified !== true || serverActualCostNok === undefined),
     trace,
   };
 }

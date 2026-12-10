@@ -1,5 +1,127 @@
 // Auto-bundled ESM Serverless Function for Vercel (zero relative .ts imports)
 
+// agents/interior-graph/blueprint.ts
+var INTERIOR_BLUEPRINT = {
+  id: "interior-improvement-graph",
+  title: "Interi\xF8rgraf \xB7 fra rom til gjennomf\xF8rt prosjekt",
+  subtitle: "En prioritert arbeidsgraf for seks forbedringsomr\xE5der. Noder og porter er en plan, ikke kj\xF8rende agenter eller dokumentert kvalitet.",
+  version: "1.0.0",
+  nodes: [
+    {
+      id: "quality_validation",
+      order: 1,
+      name: "Kvalitet og forventninger",
+      category: "critic",
+      role: "Baseline, modellst\xF8tte, pris og personvern",
+      position: { x: 60, y: 145 },
+      description: "Evaluer dagens bilde-til-bilde-flyt p\xE5 ulike rom og modeller f\xF8r nye funksjoner loves. Dokumenter kostnad, feil, geometri og brukervennlighet.",
+      systemDirective: "Rapporter faktisk leverand\xF8r og pris n\xE5r tilgjengelig. Ikke p\xE5st\xE5 at rom bevares, at bilder er m\xE5lfast, eller at en modell st\xF8tter masker uten verifisert evidens.",
+      inputs: ["Faste testrom og bruker\xF8nsker", "Leverand\xF8renes faktiske modellst\xF8tte og priser"],
+      outputs: ["Dokumentert baseline og modellmatrise", "Pris- og personverntekst", "Kvalitetskrav for senere arbeid"]
+    },
+    {
+      id: "precise_editing",
+      order: 2,
+      name: "Presis romredigering",
+      category: "synthesis",
+      role: "Marker omr\xE5de, bevar resten",
+      position: { x: 330, y: 45 },
+      description: "Unders\xF8k og bygg omr\xE5demarkering og bevaringsvalg n\xE5r en egnet redigeringsmodell er verifisert. Bruk eksisterende redigering som tydelig merket alternativ uten maske.",
+      systemDirective: "Ikke send en maske til en leverand\xF8r som ikke st\xF8tter den. Varsle om kostnad og at bevaring ikke er garantert; unng\xE5 skjult fallback.",
+      inputs: ["Baseline og modellmatrise", "Rombilde, redigerings\xF8nske og eventuell maske"],
+      outputs: ["Verifisert redigeringsl\xF8p eller begrensningsmelding", "Test av bevaring utenfor markeringen"]
+    },
+    {
+      id: "visual_style",
+      order: 3,
+      name: "Visuell stil og materialer",
+      category: "creative",
+      role: "Bilder, paletter og egne kombinasjoner",
+      position: { x: 330, y: 240 },
+      description: "Lag en visuell stil-, farge- og materialvelger som kan kombineres med brukerens egne \xF8nsker og eksisterende rombrief.",
+      systemDirective: "Eksplisitte bruker\xF8nsker skal ha forrang. Vis valg som redigerbar brief; ikke lov eksakt fargegjengivelse.",
+      inputs: ["Eksisterende rombrief", "Kuraterte eksempler og tilgjengelighetskrav"],
+      outputs: ["Tilgjengelige stil- og materialvalg", "Redigerbar, konfliktfri brief"]
+    },
+    {
+      id: "comparison_variants",
+      order: 4,
+      name: "Sammenligning og varianter",
+      category: "ui",
+      role: "F\xF8r/etter og videreutvikling",
+      position: { x: 610, y: 45 },
+      description: "Knytt original, flere genererte forslag og innstillinger til prosjektet; gj\xF8r det lett \xE5 sammenligne og fortsette fra en valgt variant.",
+      systemDirective: "Behold originalen, vis hvilken variant som er valgt og tydeliggj\xF8r at en ny generering kan endre rommet.",
+      inputs: ["Rombilde og verifisert redigeringsl\xF8p", "Genererte resultater og innstillinger"],
+      outputs: ["F\xF8r/etter-visning", "Lagrede varianter og gjenbrukbar brief"]
+    },
+    {
+      id: "project_presentation",
+      order: 5,
+      name: "Prosjekt og presentasjon",
+      category: "architecture",
+      role: "Samle, importer og presenter",
+      position: { x: 610, y: 240 },
+      description: "Utvid dagens lokale prosjekt med original, varianter, favoritter og notater, samt robust import og utskriftsvennlig presentasjon.",
+      systemDirective: "Valider import og versjon; unng\xE5 tap av eksisterende lokale prosjekter. Deling skal v\xE6re et eksplisitt valg.",
+      inputs: ["Eksisterende lokale prosjekter", "Stilvalg, original og varianter"],
+      outputs: ["Bakoverkompatibelt prosjektformat", "Import/eksport og presentasjon"]
+    },
+    {
+      id: "action_plan",
+      order: 6,
+      name: "Fra inspirasjon til handling",
+      category: "analysis",
+      role: "Tiltak, produkter og budsjett",
+      position: { x: 890, y: 145 },
+      description: "Lag en redigerbar tiltaks- og handleliste basert p\xE5 brukerens prosjekt, budsjett og egne produktlenker.",
+      systemDirective: "Marker estimater som estimater. Ikke finn p\xE5 priser, m\xE5l eller tilgjengelighet; be om kilder eller brukerinput og ikke send prosjektdata til nye tjenester uten samtykke.",
+      inputs: ["Valgt prosjekt og brukerens budsjett", "Brukeroppgitte priser, m\xE5l og produktlenker"],
+      outputs: ["Prioritert redigerbar tiltaksplan", "Handleliste med kilde og usikkerhet"]
+    }
+  ],
+  edges: [
+    { id: "i1", from: "quality_validation", to: "precise_editing", label: "Modellst\xF8tte" },
+    { id: "i2", from: "quality_validation", to: "visual_style", label: "Kvalitetskrav" },
+    { id: "i3", from: "precise_editing", to: "comparison_variants", label: "Resultater" },
+    { id: "i4", from: "visual_style", to: "project_presentation", label: "Brief og valg" },
+    { id: "i5", from: "comparison_variants", to: "project_presentation", label: "Varianter" },
+    { id: "i6", from: "project_presentation", to: "action_plan", label: "Valgt konsept" }
+  ]
+};
+var INTERIOR_WORK_PACKAGES = {
+  quality_validation: {
+    status: "delvis",
+    tasks: ["Kj\xF8r evalueringssettet i docs/interior-evaluation.md med tilgjengelige modeller.", "Kontroller pris, personvern og modellst\xF8tte f\xF8r generering.", "Test mobil, tastatur og skjermleser."],
+    acceptance: ["Resultater og begrensninger er dokumentert per modell.", "Pris og leverand\xF8r fremg\xE5r f\xF8r bruk; faktiske avvik vises etterp\xE5."]
+  },
+  precise_editing: {
+    status: "delvis",
+    tasks: ["Kartlegg maskest\xF8tte og kostnad per leverand\xF8r.", "Implementer markering og adapter bare der maskering er st\xF8ttet.", "Test d\xF8rer, vinduer og bevaring utenfor markert omr\xE5de."],
+    acceptance: ["Maskest\xF8tte er dokumentert og testet med reelle bilder.", "Ust\xF8ttede modeller blokkeres eller tilbyr et uttrykkelig alternativ."]
+  },
+  visual_style: {
+    status: "delvis",
+    tasks: ["Kurater visuelle stil- og materialpr\xF8ver.", "Knytt kombinerbare farger og materialer til rombriefen.", "Sikre mobil- og tastaturbruk."],
+    acceptance: ["Egne \xF8nsker kan overstyre valgene uten skjulte instruksjoner.", "Bildene og valgene er forst\xE5elige uten farge alene."]
+  },
+  comparison_variants: {
+    status: "delvis",
+    tasks: ["Knytt flere genereringer og innstillinger til hvert prosjekt.", "Vis original og valgt variant side om side eller med glider.", "Gj\xF8r det mulig \xE5 fortsette fra en variant."],
+    acceptance: ["Original, flere varianter og brief overlever gjen\xE5pning.", "Sammenligningen fungerer med tastatur og p\xE5 mobil."]
+  },
+  project_presentation: {
+    status: "delvis",
+    tasks: ["Utvid eksisterende prosjekt med varianter, favoritter og notater.", "Legg til validert import av eksporterte prosjekter.", "Lag utskriftsvennlig presentasjon."],
+    acceptance: ["Eldre prosjekter kan \xE5pnes uten datatap.", "Ugyldig import gir en tydelig feil uten \xE5 overskrive data."]
+  },
+  action_plan: {
+    status: "planlagt",
+    tasks: ["Lag redigerbar tiltaksliste med prioritet og budsjett.", "St\xF8tt brukerens egne produktlenker og prisangivelser.", "Merk usikre m\xE5l og priser."],
+    acceptance: ["Ingen pris eller m\xE5l presenteres som verifisert uten kilde.", "Prosjektet kan lagres og eksporteres med listen."]
+  }
+};
+
 // agents/builder-graph/blueprint.ts
 var APP_BUILDER_BLUEPRINT = {
   id: "app-builder-graph",
@@ -930,9 +1052,9 @@ var NORWEGIAN_VISUAL_LEXICON = [
   [nw("trebord"), "rustic oak table"],
   [nw("bord(et)?"), "table"],
   [nw("stol(en)?"), "chair"],
-  [nw("stue(n)?"), "Scandinavian living room interior"],
-  [nw("kj\xF8kken(et)?"), "modern kitchen interior"],
-  [nw("soverom"), "serene bedroom interior"],
+  [nw("stue(n)?"), "living room interior"],
+  [nw("kj\xF8kken(et)?"), "kitchen interior"],
+  [nw("soverom"), "bedroom interior"],
   [nw("peis(en|ild)?"), "glowing fireplace"],
   [nw("stearinlys"), "warm candlelight"],
   [nw("vindu(et)?"), "window"],
@@ -1408,6 +1530,7 @@ function executeStudioGraph(req, preTranslatedSubject, preParsedIntent) {
   const mentionsLinkedIn = /linkedin|cv[-\s]?bilde|jobbportrett|headshot|profilbilde|forretningsportrett/i.test(
     cleanPrompt
   );
+  const isInterior = req.genre === "architecture" && /(?:interiør|interior|stue|living room|kjøkken|kitchen|soverom|bedroom|baderom|bathroom|hjemmekontor|home office|(?<![\p{L}])bad(?![\p{L}]))/iu.test(`${priorityNote} ${cleanPrompt}`);
   const positiveParts = [directedCore];
   if (isImageEditMode) {
     const wantsSkinRetouch = /rynke|glatt|hud|linjer|wrinkle|smooth\s+skin|forehead\s+lines/i.test(
@@ -1421,9 +1544,9 @@ function executeStudioGraph(req, preTranslatedSubject, preParsedIntent) {
     if (lightingSpec.id !== "auto") {
       positiveParts.push(lightingSpec.promptFragment);
     }
-    positiveParts.push("seamless photorealistic studio portrait edit, natural lighting match");
+    positiveParts.push(isInterior ? "photorealistic interior edit, natural lighting match" : "seamless photorealistic studio portrait edit, natural lighting match");
   } else if (req.magicPrompt) {
-    positiveParts.push(...genreSpec.positiveTokens.slice(0, 2));
+    positiveParts.push(...isInterior ? ["interior editorial photography", "plausible room geometry, straight verticals, coherent lighting and realistic material texture, furniture at believable scale"] : genreSpec.positiveTokens.slice(0, 2));
     if (mentionsLinkedIn) {
       positiveParts.push(
         "authentic professional executive headshot, natural skin pores, approachable confident expression, flattering soft key light"
@@ -1449,7 +1572,7 @@ function executeStudioGraph(req, preTranslatedSubject, preParsedIntent) {
   const negativeList = [
     ...req.negativePrompt ? [req.negativePrompt.trim()] : [],
     ...resolvedIntent.extractedNegativesEn,
-    ...genreSpec.negativeTokens,
+    ...isInterior ? ["warped perspective", "crooked walls", "fisheye distortion"] : genreSpec.negativeTokens,
     "blurry, low quality, jpeg artifacts, watermark, signature, cropped"
   ];
   const compiledNegativePrompt = Array.from(new Set(negativeList.filter(Boolean))).join(", ");
@@ -1513,11 +1636,11 @@ function executeStudioGraph(req, preTranslatedSubject, preParsedIntent) {
     role: "Oppgavebasert modellruting",
     status: typographyNotice ? "warning" : "completed",
     durationMs: 14,
-    summary: `${resolvedModelLabel} \xB7 ${aspectSpec.width}\xD7${aspectSpec.height}px \xB7 ${totalCostNok === 0 ? "0,00 kr (Gratis)" : `${totalCostNok.toFixed(2).replace(".", ",")} kr`}`,
+    summary: `${resolvedModelLabel} \xB7 ${aspectSpec.width}\xD7${aspectSpec.height}px \xB7 ${totalCostNok === 0 ? "0,00 kr (Gratis)" : `~${totalCostNok.toFixed(2).replace(".", ",")} kr (anslag)`}`,
     highlights: [
       `Valgt spesialist-motor: ${resolvedModelLabel}`,
       `Oppl\xF8sning: ${aspectSpec.width} \xD7 ${aspectSpec.height} px (${aspectSpec.label})`,
-      `Kostnad (${batchCount} ${batchCount === 1 ? "bilde" : "bilder"}): ${totalCostOre === 0 ? "0 \xF8re (Gratis)" : `${totalCostOre} \xF8re`}`,
+      `Kostnad (${batchCount} ${batchCount === 1 ? "bilde" : "bilder"}): ${totalCostOre === 0 ? "0 \xF8re (Gratis)" : `~${totalCostOre} \xF8re (anslag)`}`,
       ...typographyNotice ? [typographyNotice] : []
     ],
     payload: {
@@ -1672,6 +1795,8 @@ async function handler(_req, res) {
     // Canonical keys
     studioGraph: STUDIO_RUNTIME_BLUEPRINT,
     builderGraph: APP_BUILDER_BLUEPRINT,
+    interiorGraph: INTERIOR_BLUEPRINT,
+    interiorWorkPackages: INTERIOR_WORK_PACKAGES,
     verification: runFilesystemBuilderVerification(),
     // Backward-compat alias
     runtimeGraph: STUDIO_RUNTIME_BLUEPRINT

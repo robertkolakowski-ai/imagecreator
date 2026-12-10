@@ -282,9 +282,9 @@ var NORWEGIAN_VISUAL_LEXICON = [
   [nw("trebord"), "rustic oak table"],
   [nw("bord(et)?"), "table"],
   [nw("stol(en)?"), "chair"],
-  [nw("stue(n)?"), "Scandinavian living room interior"],
-  [nw("kj\xF8kken(et)?"), "modern kitchen interior"],
-  [nw("soverom"), "serene bedroom interior"],
+  [nw("stue(n)?"), "living room interior"],
+  [nw("kj\xF8kken(et)?"), "kitchen interior"],
+  [nw("soverom"), "bedroom interior"],
   [nw("peis(en|ild)?"), "glowing fireplace"],
   [nw("stearinlys"), "warm candlelight"],
   [nw("vindu(et)?"), "window"],
@@ -390,8 +390,8 @@ async function urlToDataUrl(url, mimeFallback = "image/png") {
 async function executeBackgroundRemoval(input) {
   const pinOk = isRequestPinAuthorized(input.accessPin);
   const falKey = input.falKey?.trim() || (pinOk ? process.env.FAL_KEY?.trim() : "") || "";
-  const hfToken = input.hfToken?.trim() || (pinOk ? process.env.HF_TOKEN?.trim() : "") || "";
-  if (falKey) {
+  const hfToken = "";
+  if (input.allowPaid === true && falKey) {
     try {
       const res = await fetchWithTimeout(
         "https://fal.run/fal-ai/birefnet/v2",
@@ -537,6 +537,7 @@ async function handler(req, res) {
     const body = await readJsonBody(req);
     const out = await executeBackgroundRemoval({
       imageDataUrl: String(body.imageDataUrl || ""),
+      allowPaid: body.allowPaid === true,
       falKey: body.falKey,
       hfToken: body.hfToken,
       accessPin: body.accessPin

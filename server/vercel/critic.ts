@@ -10,6 +10,7 @@ export default async function handler(req: NodeReq, res: NodeRes) {
     const body = await readJsonBody<VisionCriticInput>(req);
     const out = await executeVisionPhotoCritic({
       imageDataUrl: String(body.imageDataUrl || ''),
+      allowPaidVision: body.allowPaidVision === true,
       originalPrompt: String(body.originalPrompt || ''),
       genre: String(body.genre || 'photorealism'),
       geminiKey: body.geminiKey,

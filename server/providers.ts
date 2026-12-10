@@ -38,6 +38,7 @@ export interface ServerGenerateOutput {
   paidUsed?: boolean;
   actualCostNok?: number;
   actualCostOre?: number;
+  costVerified?: boolean;
   attempts: ProviderAttempt[];
   errorMessage?: string;
 }
@@ -983,11 +984,6 @@ async function isServerOutboundSandboxed(): Promise<boolean> {
   }
 }
 
-function computeTierCost(qualityTier: QualityTierId): { nok: number; ore: number } {
-  const spec = QUALITY_TIERS[qualityTier] ?? QUALITY_TIERS.free;
-  return { nok: spec.costNok, ore: spec.costOre };
-}
-
 /**
  * Hoved-orkestrator på serveren: respekterer valgt kvalitetsnivå/leverandør.
  * - Free-tier bruker KUN gratis motorer (ingen skjult bruk av betalte nøkler).
@@ -997,6 +993,9 @@ export async function executeServerImageSynthesis(
   input: ServerGenerateInput
 ): Promise<ServerGenerateOutput> {
   const attempts: ProviderAttempt[] = [];
+  if (!Object.hasOwn(QUALITY_TIERS, input.qualityTier)) {
+    return { ok: false, allowBrowserFallback: false, attempts, errorMessage: 'Ukjent kvalitetsnivå.' };
+  }
   const rawKeys = input.apiKeys || {};
   const pinOk = isRequestPinAuthorized(input.accessPin);
 
@@ -1004,7 +1003,7 @@ export async function executeServerImageSynthesis(
     falKey: rawKeys.falKey?.trim() || (pinOk ? process.env.FAL_KEY?.trim() : '') || '',
     // HF-token er gratis-kvote (ikke betalt per generering), men serverens env-token
     // låses bak PIN når STUDIO_ACCESS_CODE er aktivert.
-    hfToken: rawKeys.hfToken?.trim() || (pinOk ? process.env.HF_TOKEN?.trim() : '') || '',
+    hfToken: '', // Ingen autentisert HF-kvote i gratisnivået.
     togetherKey:
       rawKeys.togetherKey?.trim() ||
       (pinOk ? process.env.TOGETHER_API_KEY?.trim() : '') ||
@@ -1019,22 +1018,15 @@ export async function executeServerImageSynthesis(
       '',
   };
 
-  const tierCost = computeTierCost(input.qualityTier);
-  const explicitPaidProvider =
-    input.activeProvider === 'fal' ||
-    input.activeProvider === 'together' ||
-    input.activeProvider === 'openai' ||
-    input.activeProvider === 'gemini';
-  const wantsPaid = input.qualityTier !== 'free' || explicitPaidProvider;
-  const hasPaidKey = Boolean(
-    keys.falKey || keys.togetherKey || keys.openaiKey || keys.geminiKey
-  );
+  // Gratisnivået er alltid gratis, også når en betalt leverandør er valgt globalt.
+  const wantsPaid = input.qualityTier !== 'free';
+
 
   if (await isServerOutboundSandboxed()) {
     return {
       ok: false,
       sandboxRestricted: true,
-      allowBrowserFallback: true,
+      allowBrowserFallback: !wantsPaid,
       attempts: [
         {
           provider: 'Server Outbound Check',
@@ -1043,7 +1035,7 @@ export async function executeServerImageSynthesis(
           error: 'Isolert container-nettverk detektert – bruker direkte nettleser-syntese.',
         },
       ],
-      errorMessage: 'Server er nettverksisolert – kjører direkte fra nettleser.',
+      errorMessage: wantsPaid ? 'Serveren er nettverksisolert; betalt generering ble ikke startet.' : 'Server er nettverksisolert – prøv gratis nettlesermotor.',
     };
   }
 
@@ -1061,8 +1053,8 @@ export async function executeServerImageSynthesis(
         imageUrl,
         providerUsed: label,
         paidUsed: paid,
-        actualCostNok: paid ? tierCost.nok : 0,
-        actualCostOre: paid ? tierCost.ore : 0,
+        // Leverandørene returnerer ikke fakturapris her; aldri presenter taksttabellen som faktisk kostnad.
+        ...(paid ? { costVerified: false } : { actualCostNok: 0, actualCostOre: 0, costVerified: true }),
         attempts,
       };
     } catch (err) {
@@ -1089,8 +1081,11 @@ export async function executeServerImageSynthesis(
     }
   };
 
+  const selectedPaidProvider = ['fal', 'together', 'openai', 'gemini'].includes(input.activeProvider || '') ? input.activeProvider : keys.falKey ? 'fal' : keys.togetherKey ? 'together' : keys.openaiKey ? 'openai' : keys.geminiKey ? 'gemini' : null;
+  const canUse = (provider: string) => !selectedPaidProvider || selectedPaidProvider === provider;
+
   // 1. Betalt FAL-sti (kun når nivået/leverandøren faktisk er betalt).
-  if (keys.falKey?.trim() && (wantsPaid || input.activeProvider === 'fal')) {
+  if (wantsPaid && canUse('fal') && keys.falKey?.trim()) {
     const falLabel = input.referenceImageDataUrl
       ? wantsPaid
         ? 'fal.ai · FLUX.1 Kontext [Pro] (Bilderedigering)'
@@ -1112,7 +1107,7 @@ export async function executeServerImageSynthesis(
 
   // Hvis referansebilde er lastet opp i gratismodus -> prøv gratis bilde-til-bilde først,
   // deretter la nettleseren ta over fra brukerens egen IP/kvote.
-  if (input.referenceImageDataUrl) {
+  if (!wantsPaid && input.referenceImageDataUrl) {
     const isVercel = Boolean(process.env.VERCEL);
 
     const hitQwenFast = await runStep(
@@ -1151,25 +1146,30 @@ export async function executeServerImageSynthesis(
     };
   }
 
-  if (wantsPaid && keys.togetherKey?.trim()) {
+  if (wantsPaid && !input.referenceImageDataUrl && canUse('together') && keys.togetherKey?.trim()) {
     const hit = await runStep('Together AI · FLUX', true, () =>
       generateViaTogetherServer(input, keys.togetherKey!)
     );
     if (hit) return hit;
   }
 
-  if (wantsPaid && keys.openaiKey?.trim()) {
+  if (wantsPaid && !input.referenceImageDataUrl && canUse('openai') && keys.openaiKey?.trim()) {
     const hit = await runStep('OpenAI · DALL·E 3 HD', true, () =>
       generateViaOpenAIServer(input, keys.openaiKey!)
     );
     if (hit) return hit;
   }
 
-  if (wantsPaid && keys.geminiKey?.trim()) {
+  if (wantsPaid && !input.referenceImageDataUrl && canUse('gemini') && keys.geminiKey?.trim()) {
     const hit = await runStep('Google Imagen 3', true, () =>
       generateViaGeminiServer(input, keys.geminiKey!)
     );
     if (hit) return hit;
+  }
+
+  if (wantsPaid) {
+    return { ok: false, allowBrowserFallback: false, attempts,
+      errorMessage: 'Betalt generering kunne ikke fullføres. Et forsøk kan likevel bli fakturert; kontroller leverandøren før nytt forsøk.' };
   }
 
   // Hvis bruker har gratis Hugging Face Token (hf_...) eller server har PIN-autorisert HF-token.
@@ -1178,20 +1178,6 @@ export async function executeServerImageSynthesis(
       generateViaHuggingFaceRouter(input, keys.hfToken!)
     );
     if (hit) return hit;
-  }
-
-  // Hvis brukeren eksplisitt ba om et betalt nivå/leverandør men vi mangler gyldig nøkkel,
-  // ikke bruk betalte nøkler "i skjul" og ikke gi misvisende gratis-fallback.
-  if (wantsPaid && !hasPaidKey) {
-    return {
-      ok: false,
-      allowBrowserFallback: false,
-      actualCostNok: 0,
-      actualCostOre: 0,
-      attempts,
-      errorMessage:
-        'Betalt nivå er valgt, men ingen gyldig betalt API-nøkkel er tilgjengelig. Legg inn nøkkel i Økonomi & Motorer, eller bytt til Gratis Studio.',
-    };
   }
 
   // 2. EKTE GRATIS AI-MOTORER (Krever INGEN API-nøkkel eller registrering!)
@@ -1269,7 +1255,7 @@ export async function executeServerImageSynthesis(
 
   // Nettleser-fallback er trygt i gratis-modus. For betalte nivåer tillater vi kun fallback
   // hvis det ikke finnes betalte nøkler (for å unngå skjult gratis-resultat der bruker forventet betalt motor).
-  const allowBrowserFallback = wantsPaid ? !hasPaidKey : true;
+  const allowBrowserFallback = !wantsPaid;
 
   return {
     ok: false,

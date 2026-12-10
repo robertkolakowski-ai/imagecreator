@@ -87,6 +87,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
   const [hasMaskStrokes, setHasMaskStrokes] = useState(false);
   const [inpaintPromptNo, setInpaintPromptNo] = useState('');
   const [inpaintRunning, setInpaintRunning] = useState(false);
+  const [allowPaidInpaint, setAllowPaidInpaint] = useState(false);
   const [inpaintStatus, setInpaintStatus] = useState('');
   const [toolError, setToolError] = useState<string | null>(null);
 
@@ -95,6 +96,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
   const [cutoutPreviewUrl, setCutoutPreviewUrl] = useState<string | null>(null);
   const [backdropId, setBackdropId] = useState<StudioBackdropId>('transparent');
   const [cutoutRunning, setCutoutRunning] = useState(false);
+  const [allowPaidCutout, setAllowPaidCutout] = useState(false);
   const [cutoutProvider, setCutoutProvider] = useState('');
 
   useEffect(() => {
@@ -179,7 +181,8 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
         inpaintPromptNo,
         item.genre,
         apiKeys,
-        (msg) => setInpaintStatus(msg)
+        (msg) => setInpaintStatus(msg),
+        allowPaidInpaint
       );
       if (res.costNok > 0) onRecordCostNok?.(res.costNok);
 
@@ -193,7 +196,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
       );
       clearMaskCanvas();
       setInpaintPromptNo('');
-      setSavedNotice('Pensel-endring lagret som nytt bilde!');
+      setSavedNotice(res.costUnknown ? 'Pensel-endring lagret. Faktisk pris er ukjent; se leverandørens faktura.' : 'Pensel-endring lagret som nytt bilde!');
       setTimeout(() => setSavedNotice(null), 3000);
     } catch (err) {
       setToolError(
@@ -210,7 +213,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
     setCutoutRunning(true);
     setToolError(null);
     try {
-      const res = await removeBackgroundSmart(item.imageUrl, apiKeys);
+      const res = await removeBackgroundSmart(item.imageUrl, apiKeys, allowPaidCutout);
       setCutoutRawPng(res.transparentPngDataUrl);
       setCutoutProvider(res.providerUsed);
       if (res.costOre > 0) onRecordCostNok?.(res.costOre / 100);
@@ -615,6 +618,8 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
               </div>
             </div>
 
+            <label className="flex items-start gap-2 text-xs text-zinc-300"><input type="checkbox" checked={allowPaidInpaint} disabled={inpaintRunning} onChange={(e) => setAllowPaidInpaint(e.target.checked)} /><span>Bruk betalt fal.ai for denne redigeringen. Faktisk pris er ukjent; kontroller leverandørens pris før du fortsetter.</span></label>
+            <p className="text-xs text-zinc-400">Bildet og instruksjonen sendes til valgt eller gratis fallback-leverandør når du starter.</p>
             <button
               onClick={handleRunBrushInpaint}
               disabled={inpaintRunning || !hasMaskStrokes}
@@ -644,10 +649,14 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
                 <span>1-Klikks Bakgrunnsfjerner (BiRefNet AI)</span>
               </div>
               <p className="text-[11px] text-zinc-300 leading-relaxed">
-                Klipper ut personer, hårstrå og produkter med krystallklar kant på få sekunder – helt gratis via ZeroGPU eller lynraskt via fal.ai (~2 øre).
+                Bildet sendes til gratis ZeroGPU eller til fal.ai hvis du uttrykkelig velger det. Kvalitet, tilgjengelighet og pris kan variere.
               </p>
             </div>
 
+            <label className="flex items-start gap-2 text-xs text-zinc-300">
+              <input type="checkbox" checked={allowPaidCutout} onChange={(e) => setAllowPaidCutout(e.target.checked)} disabled={cutoutRunning} />
+              <span>Jeg ønsker å bruke betalt fal.ai hvis nøkkel er tilgjengelig (anslag ~2 øre; faktisk pris kan avvike). Et feilet forsøk kan også faktureres; gratisalternativet kan deretter brukes.</span>
+            </label>
             <button
               onClick={handleRunCutout}
               disabled={cutoutRunning}

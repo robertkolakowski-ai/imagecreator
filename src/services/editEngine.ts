@@ -73,7 +73,8 @@ async function ensureCompressedDataUrl(src: string, maxDim = 1280): Promise<stri
  */
 export async function removeBackgroundSmart(
   sourceImageUrl: string,
-  apiKeys: ProviderApiKeys
+  apiKeys: ProviderApiKeys,
+  allowPaid = false
 ): Promise<{ transparentPngDataUrl: string; providerUsed: string; costOre: number }> {
   const dataUrl = await ensureCompressedDataUrl(sourceImageUrl, 1280);
 
@@ -83,8 +84,9 @@ export async function removeBackgroundSmart(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         imageDataUrl: dataUrl,
+        allowPaid,
         falKey: apiKeys.falKey,
-        hfToken: apiKeys.hfToken,
+        hfToken: '',
         accessPin: apiKeys.accessPin,
       }),
     });
@@ -108,10 +110,7 @@ export async function removeBackgroundSmart(
   }
 
   // Direkte fra brukerens nettleser-IP mot gratis BiRefNet ZeroGPU
-  const validToken =
-    apiKeys.hfToken && apiKeys.hfToken.trim().startsWith('hf_')
-      ? (apiKeys.hfToken.trim() as `hf_${string}`)
-      : undefined;
+  const validToken: `hf_${string}` | undefined = undefined;
 
   const blobRes = await fetch(dataUrl);
   const imageBlob = await blobRes.blob();
@@ -271,13 +270,15 @@ export async function runFeatheredBrushInpaint(
   instructionNo: string,
   genre: GenreId,
   apiKeys: ProviderApiKeys,
-  onStatus?: (msg: string) => void
+  onStatus?: (msg: string) => void,
+  allowPaid = false
 ): Promise<{
   compositedDataUrl: string;
   width: number;
   height: number;
   providerUsed: string;
   costNok: number;
+  costUnknown: boolean;
 }> {
   const { hasPaint, spatialHintEn } = describeMaskRegionEnglish(maskCanvas);
   if (!hasPaint) {
@@ -298,7 +299,8 @@ export async function runFeatheredBrushInpaint(
     {
       prompt: enrichedPrompt,
       genre,
-      qualityTier: apiKeys.falKey.trim() ? 'studio_hd' : 'free',
+      qualityTier: allowPaid ? 'studio_hd' : 'free',
+      preferredProvider: allowPaid ? 'fal' : 'builtin_free',
       aspectRatio: '1:1',
       lens: 'auto',
       lighting: 'auto',
@@ -350,5 +352,6 @@ export async function runFeatheredBrushInpaint(
     height: h,
     providerUsed: `${synth.providerUsed} + Fjærmasket Inpaint`,
     costNok: synth.actualCostNok,
+    costUnknown: synth.costUnknown,
   };
 }

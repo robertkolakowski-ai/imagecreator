@@ -10,6 +10,7 @@ export default async function handler(req: NodeReq, res: NodeRes) {
     const body = await readJsonBody<RemoveBgInput>(req);
     const out = await executeBackgroundRemoval({
       imageDataUrl: String(body.imageDataUrl || ''),
+      allowPaid: body.allowPaid === true,
       falKey: body.falKey,
       hfToken: body.hfToken,
       accessPin: body.accessPin,

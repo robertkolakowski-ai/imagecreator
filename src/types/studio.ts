@@ -15,6 +15,7 @@ export type MainTabId =
   | 'linkedin'
   | 'video'
   | 'prompts'
+  | 'interior'
   | 'guide'
   | 'graph'
   | 'darkroom'
@@ -57,6 +58,16 @@ export interface StudioImageItem {
   negativePrompt: string;
   imageUrl: string;
   compareBeforeUrl?: string;
+  /** Innstillinger fra genereringen; nøkler og leverandør lagres ikke her. */
+  generationSettings?: {
+    negativePrompt: string;
+    specialistModel: SpecialistModelId;
+    magicPrompt: boolean;
+    creativity: number;
+    batchCount: number;
+    seedLocked: boolean;
+    hasReferenceImage: boolean;
+  };
   videoUrl?: string;
   genre: GenreId;
   qualityTier: QualityTierId;
@@ -68,6 +79,8 @@ export interface StudioImageItem {
   seed: number;
   costNok: number;
   costOre: number;
+  /** Faktisk kostnad er ikke tilgjengelig fra leverandøren. */
+  costUnknown?: boolean;
   modelLabel: string;
   providerUsed: string;
   createdAt: string;

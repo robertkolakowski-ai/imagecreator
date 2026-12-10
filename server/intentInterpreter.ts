@@ -5,6 +5,8 @@ import { translateNorwegianSubjectServer } from './translate';
 
 export interface InterpretIntentInput {
   rawPrompt: string;
+  /** Eksterne tolker, inkludert betalingstjenester, krever eksplisitt valg. */
+  allowExternalInterpretation?: boolean;
   userPriorityInstruction?: string;
   isImageEdit: boolean;
   genre: string;
@@ -156,6 +158,7 @@ export async function interpretStudioInstructionServer(
   const rawPrompt = input.rawPrompt.trim();
   const priorityNote = (input.userPriorityInstruction || '').trim();
   const baseline = parseSemanticStudioIntent(rawPrompt, priorityNote);
+  if (!input.allowExternalInterpretation) return baseline;
 
   const pinOk = isRequestPinAuthorized(input.accessPin);
   const geminiKey =

@@ -391,14 +391,16 @@ export async function generateStudioVideo(params: {
     // Gå videre til gratis nettleser-LTX eller Kino-motor
   }
 
+  if (engine !== 'ltx_free') throw new Error('Betalt video kunne ikke fullføres. Et forsøk kan likevel bli fakturert; kontroller leverandøren før nytt forsøk.');
+
   // Prøv gratis LTX-Video ZeroGPU direkte fra brukerens nettleser
-  if (engine === 'ltx_free' || !apiKeys.falKey.trim()) {
+  if (engine === 'ltx_free') {
     try {
       onStatus?.('Kobler til gratis LTX-Video AI på HuggingFace ZeroGPU...');
       const freeAiUrl = await tryBrowserFreeLtxVideo(
         jpegDataUrl,
         translatedMotion,
-        apiKeys.hfToken
+        undefined
       );
       return {
         videoUrl: freeAiUrl,

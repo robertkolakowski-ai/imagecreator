@@ -299,9 +299,9 @@ var NORWEGIAN_VISUAL_LEXICON = [
   [nw("trebord"), "rustic oak table"],
   [nw("bord(et)?"), "table"],
   [nw("stol(en)?"), "chair"],
-  [nw("stue(n)?"), "Scandinavian living room interior"],
-  [nw("kj\xF8kken(et)?"), "modern kitchen interior"],
-  [nw("soverom"), "serene bedroom interior"],
+  [nw("stue(n)?"), "living room interior"],
+  [nw("kj\xF8kken(et)?"), "kitchen interior"],
+  [nw("soverom"), "bedroom interior"],
   [nw("peis(en|ild)?"), "glowing fireplace"],
   [nw("stearinlys"), "warm candlelight"],
   [nw("vindu(et)?"), "window"],
@@ -524,6 +524,7 @@ async function executeImageToVideo(input) {
           }
         }
       }
+      if (input.engine === "kling_fal") return { ok: false, allowBrowserFallback: false, translatedMotionPrompt, errorMessage: "Kling feilet. Et fors\xF8k kan likevel bli fakturert; kontroller leverand\xF8ren f\xF8r nytt fors\xF8k." };
       const ltxRes = await fetchWithTimeout(
         "https://fal.run/fal-ai/ltx-video/image-to-video",
         {
@@ -556,16 +557,17 @@ async function executeImageToVideo(input) {
     } catch (err) {
       return {
         ok: false,
-        allowBrowserFallback: true,
+        allowBrowserFallback: false,
         translatedMotionPrompt,
-        errorMessage: err instanceof Error ? err.message : "Video-API tidsavbrudd"
+        errorMessage: "Betalt videokall feilet eller fikk tidsavbrudd. Kontroller leverand\xF8rens faktura f\xF8r nytt fors\xF8k."
       };
     }
   }
   return {
     ok: false,
-    allowBrowserFallback: true,
-    translatedMotionPrompt
+    allowBrowserFallback: input.engine === "ltx_free",
+    translatedMotionPrompt,
+    errorMessage: input.engine === "ltx_free" ? void 0 : "Betalt videokall kunne ikke fullf\xF8res. Kontroller leverand\xF8ren f\xF8r nytt fors\xF8k."
   };
 }
 

@@ -282,9 +282,9 @@ var NORWEGIAN_VISUAL_LEXICON = [
   [nw("trebord"), "rustic oak table"],
   [nw("bord(et)?"), "table"],
   [nw("stol(en)?"), "chair"],
-  [nw("stue(n)?"), "Scandinavian living room interior"],
-  [nw("kj\xF8kken(et)?"), "modern kitchen interior"],
-  [nw("soverom"), "serene bedroom interior"],
+  [nw("stue(n)?"), "living room interior"],
+  [nw("kj\xF8kken(et)?"), "kitchen interior"],
+  [nw("soverom"), "bedroom interior"],
   [nw("peis(en|ild)?"), "glowing fireplace"],
   [nw("stearinlys"), "warm candlelight"],
   [nw("vindu(et)?"), "window"],
@@ -380,6 +380,7 @@ function parseImageDataUrl(dataUrl) {
   return { blob: new Blob([buf], { type: mime }), mime, b64 };
 }
 async function executeVisionPhotoCritic(input) {
+  if (input.allowPaidVision !== true) return { ok: false, usedVisionLlm: false };
   const pinOk = isRequestPinAuthorized(input.accessPin);
   const geminiKey = input.geminiKey?.trim() || (pinOk ? process.env.GEMINI_API_KEY?.trim() : "") || "";
   const openaiKey = input.openaiKey?.trim() || (pinOk ? process.env.OPENAI_API_KEY?.trim() : "") || "";
@@ -506,6 +507,7 @@ async function handler(req, res) {
     const body = await readJsonBody(req);
     const out = await executeVisionPhotoCritic({
       imageDataUrl: String(body.imageDataUrl || ""),
+      allowPaidVision: body.allowPaidVision === true,
       originalPrompt: String(body.originalPrompt || ""),
       genre: String(body.genre || "photorealism"),
       geminiKey: body.geminiKey,

@@ -14,7 +14,7 @@ Prosjektet er ferdig konfigurert med `vercel.json` og Serverless Functions i `ap
    - `FAL_KEY` = nøkkel fra [fal.ai](https://fal.ai) *(Pay-as-you-go: brukes kun når du velger betalt nivå/modell i appen)*
 3. Klikk **Deploy** – både frontend og `/api/*`-backend er live på eget domene i løpet av ~45 sekunder!
 
-**Kostnadssikkerhet:** Gratis-nivået (`0 kr`) bruker gratis motorer. Serverens betalte nøkler brukes ikke automatisk bare fordi de er konfigurert; de brukes når du velger et betalt kvalitetsnivå/leverandør. Hvis du setter `STUDIO_ACCESS_CODE`, låses serverens env-nøkler bak PIN.
+**Kostnadssikkerhet:** Gratis-nivået (`0 kr`) bruker gratis motorer. Serverens betalte nøkler brukes ikke automatisk bare fordi de er konfigurert; bildegenerering bruker dem bare på betalt kvalitetsnivå. Betalt pensel- og bakgrunnsfjerning krever separat valg. Faktiske priser kan avvike fra anslagene, og ukjente kostnader er ikke med i telleren. Hvis du setter `STUDIO_ACCESS_CODE`, låses serverens env-nøkler bak PIN.
 
 ---
 
