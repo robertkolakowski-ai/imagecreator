@@ -61,6 +61,7 @@ import {
 import { ImageModelPicker, imageModelBlockText, orderPriceLabel } from './ImageModelPicker';
 import { QUICK_PROMPT_IDEAS } from '../data/presets';
 import { SynthesisProgressEvent } from '../services/imageEngine';
+import { isInteriorPrompt } from '../services/interiorBrief';
 import {
   analyzeImageWithDirector,
   PhotoCritiqueReport,
@@ -929,8 +930,12 @@ export const StudioView: React.FC<StudioViewProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5 relative">
-                <button type="button" onClick={() => handleLoadRecipe(selectedItem)} className="px-3 py-1.5 rounded-lg text-xs bg-cyan-900/50 hover:bg-cyan-800 text-cyan-100 border border-cyan-400/20">Bruk brief på nytt</button>
-                <span className="text-[10px] text-zinc-400">Ny generering kan endre rom og møbler. Leverandør velges i økonomi.</span>
+                {isInteriorPrompt(selectedItem.promptNo) && (
+                  <>
+                    <button type="button" onClick={() => handleLoadRecipe(selectedItem)} className="px-3 py-1.5 rounded-lg text-xs bg-cyan-900/50 hover:bg-cyan-800 text-cyan-100 border border-cyan-400/20">Bruk brief på nytt</button>
+                    <span className="text-[10px] text-zinc-400">Ny generering kan endre rom og møbler. Leverandør velges under Innstillinger & Nøkler.</span>
+                  </>
+                )}
                 <button
                   type="button"
                   onClick={handleEditCurrentImageWithKontext}
@@ -1416,7 +1421,9 @@ export const StudioView: React.FC<StudioViewProps> = ({
             </div>
           )}
 
-          <button type="button" onClick={() => onNavigateTab('interior')} className="w-full rounded-2xl border border-cyan-400/20 bg-cyan-400/[0.04] p-4 text-left text-sm font-semibold text-cyan-200 hover:bg-cyan-400/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-400">Interiørguide · åpne Interiør-siden →</button>
+          {isInteriorPrompt(studioForm.prompt) && (
+            <button type="button" onClick={() => onNavigateTab('interior')} className="w-full rounded-2xl border border-cyan-400/20 bg-cyan-400/[0.04] p-4 text-left text-sm font-semibold text-cyan-200 hover:bg-cyan-400/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-400">Interiørguide · åpne Interiør-siden →</button>
+          )}
           {/* SELVE SKRIVEFELTET – Rent, luftig og oversiktlig */}
           <div className="studio-surface rounded-2xl p-3.5 focus-within:ring-1 focus-within:ring-indigo-400/50 transition space-y-2.5">
             <textarea

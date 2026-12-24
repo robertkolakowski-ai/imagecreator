@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { StudioGenerationRequest } from '@agents/types';
 import type { DarkroomToolTab } from './components/DarkroomView';
@@ -7,6 +7,8 @@ import { AuthProvider, useAuth } from './components/AuthProvider';
 import { GuestLibraryBanner } from './components/GuestLibraryBanner';
 import { StudioFormState, StudioView } from './components/StudioView';
 import { TopNav } from './components/TopNav';
+import { UndoDeleteToast } from './components/UndoDeleteToast';
+import { DeletedItem, restoreDeletedItems } from './services/deletedItems';
 import { restoreStudioForm } from './services/restoreStudioForm';
 import { SHOWCASE_PRESETS } from './data/presets';
 import { BUILT_IN_PRO_RECIPES } from './data/recipes';
@@ -462,7 +464,24 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
     }));
   };
 
+  const [deletedItems, setDeletedItems] = useState<DeletedItem[]>([]);
+  const clearDeletedItems = useCallback(() => setDeletedItems([]), []);
+
+  const handleUndoDelete = async () => {
+    const restoring = deletedItems;
+    clearDeletedItems();
+    try {
+      // Uten dette ville synkroniseringen slettet bildene igjen.
+      if (userId) await forgetDeleted(userId, 'image', restoring.map(({ item }) => item.id));
+    } finally {
+      setUserItems((prev) => restoreDeletedItems(prev, restoring));
+    }
+  };
+
   const handleDeleteUserItem = (id: string) => {
+    const index = userItems.findIndex((it) => it.id === id);
+    if (index === -1) return;
+    setDeletedItems((prev) => [...prev, { item: userItems[index], index }]);
     if (userId) void markDeleted(userId, 'image', id);
     setUserItems((prev) => prev.filter((it) => it.id !== id));
     if (selectedId === id) {
@@ -844,6 +863,12 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
         )}
         </Suspense>
       </div>
+
+      <UndoDeleteToast
+        count={deletedItems.length}
+        onUndo={handleUndoDelete}
+        onExpire={clearDeletedItems}
+      />
     </div>
   );
 };

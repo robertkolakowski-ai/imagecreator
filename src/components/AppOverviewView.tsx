@@ -1234,7 +1234,7 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
               {
                 tab: 'economy' as MainTabId,
                 icon: Coins,
-                name: 'Økonomi & Nøkler',
+                name: 'Innstillinger & Nøkler',
                 desc: 'Forbruksteller i kroner, priskalkulator mot Midjourney/ChatGPT, valgfrie API-nøkler og PIN-kode.',
               },
             ].map((card) => {

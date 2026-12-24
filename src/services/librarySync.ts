@@ -238,8 +238,10 @@ export async function syncLibrary<T extends LibraryEntry>(
     await attempt(async () => {
       await removeEntry(client, userId, kind, id);
       await updateState(userId, kind, (s) => {
-        s.pendingDeletes = s.pendingDeletes.filter((x) => x !== id);
         delete s.synced[id];
+        // Angret mens slettingen pågikk: la elementet bli lastet opp igjen.
+        if (!s.pendingDeletes.includes(id)) return;
+        s.pendingDeletes = s.pendingDeletes.filter((x) => x !== id);
         s.deleted = [...s.deleted.filter((x) => x !== id), id].slice(-1000);
       });
     });
