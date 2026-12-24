@@ -3,7 +3,6 @@ import { parseSemanticStudioIntent } from '@agents/studio-graph/intentParser';
 import { StudioGenerationRequest } from '@agents/types';
 import {
   AlertCircle,
-  Briefcase,
   Camera,
   Check,
   Columns2,
@@ -22,6 +21,16 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
+import {
+  AUTO_BACKGROUND,
+  BACKGROUND_CHOICES,
+  buildPortraitPrompt,
+  CLOTHES_CHOICES,
+  CUSTOM_CLOTHES,
+  KEEP_CLOTHES,
+  noteOverrides,
+  PortraitChoice,
+} from '../services/portraitChoices';
 import { saveMedia } from '../services/saveImage';
 import { applyPortraitSkinRetouch } from '../services/portraitRetouch';
 import { ProviderApiKeys, StudioImageItem } from '../types/studio';
@@ -42,94 +51,6 @@ interface LinkedInStudioViewProps {
   onClearError?: () => void;
   lastEngineNotice?: string | null;
 }
-
-interface IndustryPack {
-  id: string;
-  label: string;
-  subtitle: string;
-  clothesEditNo: string;
-  bgEditNo: string;
-  newPromptNo: string;
-}
-
-const INDUSTRY_PACKS: IndustryPack[] = [
-  {
-    id: 'custom_only',
-    label: 'Kun mine egne instrukser (Behold klær)',
-    subtitle:
-      'Beholder klær og stil som på bildet med mindre du ber om endring i tekstfeltet',
-    clothesEditNo: '',
-    bgEditNo: '',
-    newPromptNo:
-      'Profesjonelt skandinavisk LinkedIn-portrett med flatterende naturlig portrettbelysning og ekte uttrykk',
-  },
-  {
-    id: 'tech_ai',
-    label: 'Tech, AI & Produktleder',
-    subtitle: 'Marineblå merino/blazer, lyst nordisk kontor med glass og eik',
-    clothesEditNo:
-      'Bytt antrekk til en moderne marineblå blazer over en ren mørk t-skjorte eller lys skjorte',
-    bgEditNo:
-      'sett bakgrunnen til et lyst skandinavisk teknologikontor med varmt eiketre og glass svakt ute av fokus i mykt naturlig dagslys',
-    newPromptNo:
-      'Profesjonelt LinkedIn-portrett av en vennlig skandinavisk teknologileder i marineblå blazer, lyst nordisk kontor med eikedetaljer ute av fokus, mykt vinduslys fra siden, naturlig hudtekstur og trygt blikk',
-  },
-  {
-    id: 'executive_law',
-    label: 'Toppleder, Finans & Jus',
-    subtitle: 'Skreddersydd mørk dressjakke & hvit skjorte, rolig studiobakgrunn',
-    clothesEditNo:
-      'Bytt klær til en eksklusiv skreddersydd koksgrå dressjakke og hvit skjorte',
-    bgEditNo:
-      'plasser personen foran en rolig varmgrå studiobakgrunn med klassisk balansert portrettbelysning',
-    newPromptNo:
-      'Klassisk executive LinkedIn-portrett i skreddersydd koksgrå dressjakke og hvit skjorte foran en rolig varmgrå studiobakgrunn, mykt tre-punkts Profoto-lys, ekte hudtekstur og rolig autoritet',
-  },
-  {
-    id: 'consultant',
-    label: 'Rådgiver & Konsulent',
-    subtitle: 'Imøtekommende og tillitsvekkende i lyst skandinavisk miljø',
-    clothesEditNo:
-      'Bytt antrekk til en lys marineblå eller sandfarget ullblazer og åpen hvit skjorte',
-    bgEditNo:
-      'lyst innbydende nordisk kontormiljø ute av fokus i bakgrunnen med flatterende naturlig vinduslys',
-    newPromptNo:
-      'Tillitsvekkende halvnært LinkedIn-portrett av en skandinavisk rådgiver i pen ullblazer og hvit skjorte uten slips, mykt naturlig dagslys i lyst moderne kontormiljø med kremet uskarphet',
-  },
-  {
-    id: 'creative_design',
-    label: 'Kreativ, Design & Arkitektur',
-    subtitle: 'Stilren sort/oliven strukturgenser, redaksjonelt lys og karakter',
-    clothesEditNo:
-      'Bytt antrekk til en minimalistisk sort finstrikket merinogenser under en strukturjakke',
-    bgEditNo:
-      'sett bakgrunnen til et lyst nordisk arkitektstudio med betong og varmt treverk ute av fokus, redaksjonelt sidelys',
-    newPromptNo:
-      'Redaksjonelt portrett av en skandinavisk designer i sort merinogenser i et lyst arkitektstudio, mykt naturlig sidelys med fin dybde og autentisk hudtekstur',
-  },
-  {
-    id: 'outdoor_bjorvika',
-    label: 'Gründer Utendørs (Bjørvika-stil)',
-    subtitle: 'Friskt utendørs dagslys med moderne arkitektur i uskarp bakgrunn',
-    clothesEditNo:
-      'Bytt antrekk til en pen mørk frakk over en strikket genser',
-    bgEditNo:
-      'plasser personen utendørs i moderne nordisk bymiljø ved vannkanten med kremet 85mm uskarphet i bakgrunnen og mykt dagslys',
-    newPromptNo:
-      'Naturlig utendørs LinkedIn-portrett i pen mørk frakk i moderne nordisk byarkitektur ved sjøen, kremet 85mm bakgrunnsuskarphet og mykt flatterende dagslys',
-  },
-  {
-    id: 'health_academia',
-    label: 'Forskning, Helse & Akademia',
-    subtitle: 'Lyst, rent og vennlig uttrykk med mykt naturlig lys',
-    clothesEditNo:
-      'Bytt klær til en ren lys blå skjorte og mørk cardigan eller blazer',
-    bgEditNo:
-      'sett bakgrunnen til et lyst, rolig akademisk eller moderne fagmiljø svakt ute av fokus i naturlig dagslys',
-    newPromptNo:
-      'Vennlig og troverdig portrett i lys blå skjorte og mørk blazer i et lyst skandinavisk kunnskapsmiljø med bøker og treverk mykt ute av fokus, naturlig dagslys',
-  },
-];
 
 const MICRO_RETOUCHES = [
   {
@@ -213,6 +134,36 @@ async function compressFileToDataUrl(file: File, maxDim = 1088): Promise<string>
   });
 }
 
+const ChoiceRow: React.FC<{
+  legend: string;
+  choices: PortraitChoice[];
+  value: string;
+  onChange: (id: string) => void;
+  overriddenNote: string | null;
+}> = ({ legend, choices, value, onChange, overriddenNote }) => (
+  <fieldset className="space-y-2">
+    <legend className="text-xs font-semibold text-white">{legend}</legend>
+    <div className="flex flex-wrap gap-1.5">
+      {choices.map((c) => (
+        <button
+          key={c.id}
+          type="button"
+          aria-pressed={c.id === value}
+          onClick={() => onChange(c.id)}
+          className={`text-[11px] px-2.5 py-1.5 rounded-lg border transition ${
+            c.id === value
+              ? 'bg-indigo-600 border-indigo-400 text-white font-semibold'
+              : 'bg-[#090B11] border-white/[0.08] text-zinc-300 hover:text-white'
+          }`}
+        >
+          {c.label}
+        </button>
+      ))}
+    </div>
+    {overriddenNote && <p className="text-[11px] text-amber-200">{overriddenNote}</p>}
+  </fieldset>
+);
+
 export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
   selectedItem,
   apiKeys,
@@ -239,7 +190,9 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
   const [holdingBefore, setHoldingBefore] = useState(false);
   const [fullPreviewOpen, setFullPreviewOpen] = useState(false);
 
-  const [selectedPackId, setSelectedPackId] = useState<string>('custom_only');
+  const [clothesId, setClothesId] = useState(KEEP_CLOTHES);
+  const [customClothes, setCustomClothes] = useState('');
+  const [backgroundId, setBackgroundId] = useState(AUTO_BACKGROUND);
   const [activeMicroIds, setActiveMicroIds] = useState<Record<string, boolean>>({
     eye_catchlight: true,
   });
@@ -271,9 +224,6 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
     activeHistoryIdx >= 0 && activeHistoryIdx < headshotHistory.length
       ? headshotHistory[activeHistoryIdx]
       : null;
-
-  const activePack =
-    INDUSTRY_PACKS.find((p) => p.id === selectedPackId) ?? INDUSTRY_PACKS[0];
 
   const hasPaidKey = Boolean(
     apiKeys.falKey.trim() ||
@@ -378,49 +328,21 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
     return parseSemanticStudioIntent(microText, extraNote);
   }, [activeMicroIds, extraNote]);
 
-  const buildFinalHeadshotPrompt = (overridePriorityNote?: string): string => {
-    const noteText =
-      overridePriorityNote !== undefined ? overridePriorityNote : extraNote;
-    const microText = MICRO_RETOUCHES.filter((m) => activeMicroIds[m.id])
-      .map((m) => m.fragment)
-      .join(', ');
-    const intent = parseSemanticStudioIntent(microText, noteText);
-    const rd = intent.retouchDirectives;
-    const microParts = MICRO_RETOUCHES.filter((m) => activeMicroIds[m.id]).map(
-      (m) => m.fragment
-    );
+  const overrides = useMemo(() => noteOverrides(extraNote), [extraNote]);
 
-    if (!uploadedSelfie) {
-      return [noteText.trim(), activePack.newPromptNo, ...microParts]
-        .filter(Boolean)
-        .join(', ');
-    }
-
-    const parts: string[] = [];
-    if (noteText.trim()) {
-      parts.push(noteText.trim());
-    }
-    parts.push(...microParts);
-
-    if (!rd.keepOriginalClothes && !rd.customClothesNo && activePack.clothesEditNo) {
-      parts.push(activePack.clothesEditNo);
-    }
-    if (
-      !rd.keepOriginalBackground &&
-      !rd.customBackgroundNo &&
-      activePack.bgEditNo
-    ) {
-      parts.push(activePack.bgEditNo);
-    }
-
-    return parts.filter(Boolean).join(', ') || 'gjør bildet optimalt for linkedin';
-  };
-
-  const runHeadshotGeneration = async (customPriorityNote?: string) => {
+  const runHeadshotGeneration = async (optimize = false) => {
     onClearError?.();
-    const effectiveNote =
-      customPriorityNote !== undefined ? customPriorityNote : extraNote;
-    const finalPrompt = buildFinalHeadshotPrompt(effectiveNote);
+    const { prompt, priorityNote } = buildPortraitPrompt({
+      hasPhoto: Boolean(uploadedSelfie),
+      note: extraNote,
+      retouchFragments: MICRO_RETOUCHES.filter((m) => activeMicroIds[m.id]).map(
+        (m) => m.fragment
+      ),
+      clothesId,
+      customClothes,
+      backgroundId,
+      optimize,
+    });
 
     const sourceDataUrl = uploadedSelfie
       ? editSourceMode === 'current' && workingPortraitUrl.startsWith('data:')
@@ -429,8 +351,8 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
       : null;
 
     const created = await onGeneratePortrait({
-      prompt: finalPrompt,
-      userPriorityInstruction: effectiveNote.trim() || undefined,
+      prompt,
+      userPriorityInstruction: priorityNote || undefined,
       genre: 'portrait',
       qualityTier: hasPaidKey ? 'studio_hd' : 'free',
       aspectRatio: '4:5',
@@ -452,13 +374,6 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
       });
       resetLiveSliders();
     }
-  };
-
-  const handleOneClickOptimalLinkedIn = async () => {
-    const magicPrompt = 'gjør bildet optimalt for linkedin';
-    setExtraNote(magicPrompt);
-    setSelectedPackId('custom_only');
-    await runHeadshotGeneration(magicPrompt);
   };
 
   const handleGenerateBanner = async (presetPrompt: string) => {
@@ -682,11 +597,11 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                 <button
                   type="button"
                   disabled={isGenerating}
-                  onClick={handleOneClickOptimalLinkedIn}
+                  onClick={() => void runHeadshotGeneration(true)}
                   className="w-full py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-50 text-white text-xs font-semibold flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition"
                 >
                   <Sparkles className="w-4 h-4" />
-                  <span>✨ 1-Klikk: «Gjør bildet optimalt for LinkedIn»</span>
+                  <span>Gjør bildet klart for LinkedIn</span>
                 </button>
               </div>
             ) : (
@@ -710,12 +625,46 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
             )}
           </div>
 
-          {/* 2. Dine Instrukser & Hurtigvalg (1. PRIORITET!) */}
+          {/* 2. Klær og bakgrunn velges hver for seg */}
+          <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-4 space-y-4">
+            <ChoiceRow
+              legend="2. Klær"
+              choices={CLOTHES_CHOICES}
+              value={clothesId}
+              onChange={setClothesId}
+              overriddenNote={
+                overrides.clothes ? 'Beskjeden din nevner klær, så den brukes i stedet.' : null
+              }
+            />
+            {clothesId === CUSTOM_CLOTHES && (
+              <input
+                type="text"
+                value={customClothes}
+                onChange={(e) => setCustomClothes(e.target.value)}
+                aria-label="Beskriv klærne"
+                placeholder="For eksempel: grønn strikkegenser"
+                className="w-full bg-[#090B11] border border-white/[0.08] focus:border-indigo-400/60 focus:outline-none rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500"
+              />
+            )}
+            <ChoiceRow
+              legend="3. Bakgrunn"
+              choices={BACKGROUND_CHOICES}
+              value={backgroundId}
+              onChange={setBackgroundId}
+              overriddenNote={
+                overrides.background
+                  ? 'Beskjeden din nevner bakgrunnen, så den brukes i stedet.'
+                  : null
+              }
+            />
+          </div>
+
+          {/* 4. Dine Instrukser & Hurtigvalg (1. PRIORITET!) */}
           <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-4 space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-white flex items-center gap-1.5">
                 <Wand2 className="w-4 h-4 text-indigo-400" />
-                2. Din beskjed til bildet (1. prioritet)
+                4. Din beskjed til bildet (valgfritt)
               </span>
               {headshotHistory.length > 0 && uploadedSelfie && (
                 <button
@@ -766,17 +715,9 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
             {(extraNote.trim().length > 0 ||
               Object.values(activeMicroIds).some(Boolean)) && (
               <div className="rounded-xl bg-indigo-500/[0.08] border border-indigo-400/25 px-3 py-2 space-y-1.5">
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="font-semibold text-indigo-200">
-                    Slik tolker AI beskjeden din:
-                  </span>
-                  {(liveIntentPreview.retouchDirectives.keepOriginalClothes ||
-                    liveIntentPreview.retouchDirectives.customClothesNo) && (
-                    <span className="text-[10px] text-emerald-300 font-mono">
-                      Beholder/bruker dine klær
-                    </span>
-                  )}
-                </div>
+                <span className="block text-[11px] font-semibold text-indigo-200">
+                  Slik tolker AI beskjeden din:
+                </span>
                 <div className="flex flex-wrap gap-1.5">
                   {liveIntentPreview.detectedActionsNo.map((act) => (
                     <span
@@ -814,39 +755,6 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                 </>
               )}
             </button>
-          </div>
-
-          {/* 3. Valgfri Bransje- & Klespakke */}
-          <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-4 space-y-2.5">
-            <span className="text-xs font-semibold text-white flex items-center gap-1.5">
-              <Briefcase className="w-4 h-4 text-indigo-400" />
-              3. Bransjestil & Antrekk (valgfritt)
-            </span>
-            <div className="space-y-1.5 max-h-[300px] overflow-y-auto pr-1">
-              {INDUSTRY_PACKS.map((p) => {
-                const active = p.id === selectedPackId;
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => setSelectedPackId(p.id)}
-                    className={`w-full p-2.5 rounded-xl text-left border transition ${
-                      active
-                        ? 'bg-indigo-500/20 border-indigo-400 text-white'
-                        : 'bg-[#090B11] border-white/[0.06] text-zinc-300 hover:border-white/15'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between text-xs font-semibold">
-                      <span>{p.label}</span>
-                      {active && <Check className="w-3.5 h-3.5 text-indigo-300" />}
-                    </div>
-                    <p className="text-[11px] text-zinc-400 mt-0.5 leading-snug">
-                      {p.subtitle}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
           </div>
         </div>
 

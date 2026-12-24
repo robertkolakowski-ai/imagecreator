@@ -1026,6 +1026,10 @@ function translateNorwegianConceptToStudioEnglish(rawPrompt) {
 
 // agents/studio-graph/intentParser.ts
 var CONVERSATIONAL_PREFIX_RE = /^(?:hei[,!\s]+)?(?:kan\s+du\s+|kunne\s+du\s+|vil\s+du\s+|vær\s+så\s+snill\s+(?:og|å)\s+|jeg\s+(?:vil|ønsker|skulle\s+ønske)\s+(?:gjerne\s+)?(?:at\s+du\s+|å\s+)?|prøv\s+å\s+|sørg\s+for\s+(?:å|at)\s+|gjør\s+sånn\s+at\s+|hadde\s+vært\s+(?:fint|supert|flott)\s+(?:om\s+du\s+|å\s+)?)+/giu;
+var KEEP_CLOTHES_RE = /\b(?:behold|ikke\s+(?:bytt|skift|endre)|samme)\s+(?:klær(?:ne)?|antrekk(?:et)?|genser(?:en)?|skjort(?:a|en)|jakk(?:a|en))(?![\p{L}])/iu;
+var GARMENT_RE = /\b(?:blazer|dressjakke|dress|skjorte|genser|pologenser|merinogenser|hettegenser|t-skjorte|kjole|bluse|frakk|jakke|cardigan|bunad)\b/iu;
+var withoutTieNegation = (text) => text.replace(/\b(?:uten|ikke(?:\s+ha)?|dropp|fjern|ta\s+(?:av|bort|vekk))\s+slips(?:et)?\b/giu, "");
+var CHANGE_CLOTHES_RE = /\b(?:bytt(?:e)?|skift(?:e)?|endre|ta\s+på|nye?|nytt|andre|annet)\s+(?:(?:på\s+)?meg\s+)?(?:til\s+)?(?:(?:en|et|ei)\s+)?(?:klær(?:ne)?|antrekk(?:et)?|dress(?:en)?|blazer(?:en)?|skjort(?:e|a|en)|genser(?:en)?|jakk(?:e|a|en)|kjole(?:n)?)(?![\p{L}])/iu;
 function stripConversationalWrappers(text) {
   return text.trim().replace(CONVERSATIONAL_PREFIX_RE, "").replace(/\bkan\s+du\s+(fjerne|dempe|glatte|redusere|legge\s+til|bytte|endre|gjøre|lage|ta\s+bort|fikse|lysne)\b/giu, "$1").replace(/\?+$/g, "").trim();
 }
@@ -1053,15 +1057,17 @@ function parseSemanticStudioIntent(rawPrompt, userPriorityNote = "", preTranslat
     retouch.underEyeBrightenPct = Math.max(retouch.underEyeBrightenPct, 45);
     retouch.skinGlowWarmth = retouch.skinGlowWarmth || 18;
     retouch.eyeClarityPct = Math.max(retouch.eyeClarityPct, 55);
-    if (!/\b(?:bytt|endre|ta\s+på)\s+(?:klær|antrekk|dress|blazer|skjorte)/iu.test(
-      fullLower
-    )) {
-      retouch.keepOriginalClothes = true;
-    }
-    actionsNo.push("Helhetlig LinkedIn-optimalisering (studiolys, rolig bakgrunn, frisk hud & skarpt blikk)");
+    const changesClothes = !KEEP_CLOTHES_RE.test(fullLower) && (CHANGE_CLOTHES_RE.test(fullLower) || GARMENT_RE.test(withoutTieNegation(focusText)));
+    const choosesBackground = /bakgrunn|utendørs/iu.test(fullLower);
+    retouch.keepOriginalClothes = !changesClothes;
+    actionsNo.push("Helhetlig LinkedIn-optimalisering (studiolys, frisk hud & skarpt blikk)");
     extraEnglishDirectives.push(
-      "upgrade this photo into an optimal executive LinkedIn portrait with flattering soft three-point studio lighting, subtle warm skin tone balance, gently softened fatigue lines, crisp natural eye catchlights, and a clean softly vignette slate-blue/gray studio portrait backdrop while preserving the exact same person, hair, and existing attire"
+      "upgrade this photo into an optimal executive LinkedIn portrait with flattering soft three-point studio lighting, subtle warm skin tone balance, gently softened fatigue lines, and crisp natural eye catchlights, while preserving the exact same person and hair"
     );
+    if (!choosesBackground) {
+      extraEnglishDirectives.push("a clean softly vignetted slate-blue/gray studio portrait backdrop");
+    }
+    if (!changesClothes) extraEnglishDirectives.push("preserve the existing attire");
   }
   const mentionsWrinklesOrAging = /rynke|furer|linjer\s+i\s+(?:ansikt|panne|hud)|smilerynker|kråketær|glatt(?:ere|e)?\s+(?:ut\s+)?hud|yngre|foryng|wrinkle|forehead\s+lines|crow'?s\s+feet|smoother\s+skin/iu.test(
     fullLower
@@ -1166,21 +1172,17 @@ function parseSemanticStudioIntent(rawPrompt, userPriorityNote = "", preTranslat
     actionsNo.push("Helt uten tekst/logo");
     extractedNegativesEn.push("text, letters, words, typography, signage, logo, watermark");
   }
-  const focusWithoutTieNegation = focusText.replace(
-    /\b(?:uten|ikke(?:\s+ha)?|dropp|fjern|ta\s+(?:av|bort|vekk))\s+slips(?:et)?\b/giu,
-    ""
-  );
-  if (/\b(?:behold|ikke\s+(?:bytt|skift|endre)|samme)\s+(?:klær(?:ne)?|antrekk(?:et)?|genser(?:en)?|skjort(?:a|en)|jakk(?:a|en))\b/iu.test(
-    focusText
-  )) {
+  if (KEEP_CLOTHES_RE.test(focusText)) {
+    retouch.clothesFromText = true;
     retouch.keepOriginalClothes = true;
     actionsNo.push("Beholder eksisterende kl\xE6r fra bildet");
     extraEnglishDirectives.push("keep the exact original clothing from the input photo unchanged");
-  } else if (trimmedNote && /\b(?:blazer|dressjakke|dress|skjorte|genser|pologenser|merinogenser|hettegenser|t-skjorte|kjole|bluse|frakk|jakke|cardigan|bunad)\b/iu.test(
-    focusWithoutTieNegation
-  )) {
+  } else if (trimmedNote && GARMENT_RE.test(withoutTieNegation(focusText))) {
     retouch.customClothesNo = trimmedNote;
     actionsNo.push(`Eget klesvalg: \xAB${trimmedNote.slice(0, 42)}\xBB`);
+  } else if (CHANGE_CLOTHES_RE.test(focusText)) {
+    retouch.clothesFromText = true;
+    actionsNo.push("Bytter kl\xE6r");
   }
   if (/\b(?:behold|ikke\s+(?:bytt|skift|endre)|samme)\s+(?:[\p{L}\s]{0,28}\s+og\s+)?bakgrunn(?:en)?\b/iu.test(
     focusText
