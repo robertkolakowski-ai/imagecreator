@@ -111,6 +111,8 @@ input[type='range'].studio-slider::-webkit-slider-thumb:hover {
 /* Høyden på bunnmenyen, så innhold og meldinger ikke havner bak den. */
 :root {
   --bottom-nav: 0px;
+  /* Menyen og linjen med oppgaver under den. */
+  --top-nav: 6.25rem;
 }
 
 /* Mobil og nettbrett: komponentene bruker 8–12 px tekst laget for PC, så den løftes samlet her. */

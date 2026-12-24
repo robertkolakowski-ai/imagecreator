@@ -5,7 +5,9 @@ import {
   Download,
   Eraser,
   Eye,
+  Images,
   Loader2,
+  MessageSquareText,
   RotateCcw,
   Save,
   Scissors,
@@ -14,6 +16,8 @@ import {
   Type,
   Wand2,
 } from 'lucide-react';
+import { ImageChooser } from './ImageChooser';
+import { MoreOptions } from './MoreOptions';
 import { saveMedia } from '../services/saveImage';
 import {
   compositeSubjectOnBackdrop,
@@ -32,10 +36,22 @@ import {
   StudioImageItem,
 } from '../types/studio';
 
-export type DarkroomToolTab = 'grade' | 'inpaint' | 'cutout';
+export type DarkroomToolTab = 'words' | 'grade' | 'inpaint' | 'cutout';
 
 interface DarkroomViewProps {
   item: StudioImageItem;
+  items: StudioImageItem[];
+  /** Viser bildevelgeren i stedet for verktøyene. */
+  picking: boolean;
+  onPickingChange: (picking: boolean) => void;
+  onSelectItem: (item: StudioImageItem) => void;
+  onAddPhoto: (file: File) => Promise<void>;
+  onEditWithWords: (item: StudioImageItem, prompt: string) => Promise<StudioImageItem | null>;
+  isGenerating: boolean;
+  progressMessage?: string;
+  generationError?: string | null;
+  onClearError: () => void;
+  onOpenInStudio: (item: StudioImageItem) => void;
   apiKeys: ProviderApiKeys;
   initialTool?: DarkroomToolTab;
   onSaveEditedCopy: (
@@ -49,6 +65,14 @@ interface DarkroomViewProps {
   onRecordCostNok?: (nok: number) => void;
 }
 
+const WORD_SUGGESTIONS = [
+  'Bytt bakgrunnen til en rolig, lys bakgrunn',
+  'Fjern folk i bakgrunnen',
+  'Gjør lyset varmere, som om kvelden',
+  'Gjør himmelen blå',
+  'Gjør bildet om til en akvarell',
+];
+
 const INPAINT_SUGGESTIONS = [
   'Fjern dette objektet helt naturlig og fyll inn bakgrunnen sømløst',
   'Bytt klær i det malte området til en mørk marineblå dressjakke',
@@ -59,8 +83,19 @@ const INPAINT_SUGGESTIONS = [
 
 export const DarkroomView: React.FC<DarkroomViewProps> = ({
   item,
+  items,
+  picking,
+  onPickingChange,
+  onSelectItem,
+  onAddPhoto,
+  onEditWithWords,
+  isGenerating,
+  progressMessage,
+  generationError,
+  onClearError,
+  onOpenInStudio,
   apiKeys,
-  initialTool = 'grade',
+  initialTool = 'words',
   onSaveEditedCopy,
   onRecordCostNok,
 }) => {
@@ -71,6 +106,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
       lutId: item.graphTrace.recommendedLut || 'neutral',
     }
   );
+  const [wordsPrompt, setWordsPrompt] = useState('');
   const [exportFormat, setExportFormat] = useState<
     'image/png' | 'image/jpeg' | 'image/webp'
   >('image/png');
@@ -190,11 +226,11 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
         res.width,
         res.height,
         DEFAULT_DARKROOM,
-        'Pensel-Redigert'
+        'Endret'
       );
       clearMaskCanvas();
       setInpaintPromptNo('');
-      setSavedNotice('Pensel-endring lagret som nytt bilde!');
+      setSavedNotice('Endringen er lagret som et nytt bilde.');
       setTimeout(() => setSavedNotice(null), 3000);
     } catch (err) {
       setToolError(
@@ -251,7 +287,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
         DEFAULT_DARKROOM,
         backdropId === 'transparent' ? 'Utklippet PNG' : 'Ny Bakgrunn'
       );
-      setSavedNotice('Utklippet bilde lagret i Studio!');
+      setSavedNotice('Lagret i Bilder.');
       setTimeout(() => setSavedNotice(null), 2600);
     };
     img.src = cutoutPreviewUrl;
@@ -334,35 +370,67 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
         rendered.height,
         adj
       );
-      setSavedNotice('Master-kopi lagret i Studio!');
+      setSavedNotice('Lagret i Bilder.');
       setTimeout(() => setSavedNotice(null), 2400);
     } finally {
       setIsExporting(false);
     }
   };
 
+  const handleEditWithWords = async () => {
+    if (!wordsPrompt.trim() || isGenerating) return;
+    const created = await onEditWithWords(item, wordsPrompt.trim());
+    if (created) {
+      setWordsPrompt('');
+      setSavedNotice('Endringen er lagret som et nytt bilde.');
+      setTimeout(() => setSavedNotice(null), 3000);
+    }
+  };
+
   const estOutW = Math.min(3840, item.width * adj.upscaleFactor);
   const estOutH = Math.min(3840, item.height * adj.upscaleFactor);
 
+  if (picking) {
+    return (
+      <main className="mx-auto max-w-2xl space-y-5 px-4 py-6 lg:py-10">
+        <h2 className="text-2xl font-semibold tracking-tight text-white">Hvilket bilde vil du endre?</h2>
+        <ImageChooser
+          items={items}
+          onSelect={(picked) => {
+            onSelectItem(picked);
+            onPickingChange(false);
+          }}
+          onUpload={async (file) => {
+            await onAddPhoto(file);
+            onPickingChange(false);
+          }}
+        />
+      </main>
+    );
+  }
+
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_395px] lg:min-h-[calc(100vh-3.5rem)]">
+    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_395px] lg:min-h-[calc(100vh-var(--top-nav))]">
       {/* Venstre/Senter: Mørkerom, Pensel-Lerret eller Utklipps-Forhåndsvisning */}
       <div className="studio-dot-grid p-4 lg:p-8 flex flex-col justify-between items-center">
         {/* Verktøy-faner øverst */}
         <div className="w-full max-w-4xl flex flex-wrap items-center justify-between gap-3 mb-4">
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-[#0D101A] border border-white/10">
+          <div className="max-lg:w-full grid grid-cols-4 gap-1 p-1 rounded-xl bg-[#0D101A] border border-white/10">
             {[
-              { id: 'grade' as DarkroomToolTab, label: 'Lys, Farge & 4K', icon: Sliders },
-              { id: 'inpaint' as DarkroomToolTab, label: 'Pensel-Redigering', icon: Brush },
-              { id: 'cutout' as DarkroomToolTab, label: 'Fjern Bakgrunn', icon: Scissors },
+              { id: 'words' as DarkroomToolTab, label: 'Beskriv', icon: MessageSquareText },
+              { id: 'inpaint' as DarkroomToolTab, label: 'Mal over', icon: Brush },
+              { id: 'cutout' as DarkroomToolTab, label: 'Bakgrunn', icon: Scissors },
+              { id: 'grade' as DarkroomToolTab, label: 'Lys og 4K', icon: Sliders },
             ].map((tb) => {
               const Icon = tb.icon;
               const active = toolTab === tb.id;
               return (
                 <button
                   key={tb.id}
+                  type="button"
+                  aria-pressed={active}
                   onClick={() => setToolTab(tb.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition ${
+                  className={`px-1.5 lg:px-3 py-1.5 rounded-lg text-xs font-medium flex flex-col lg:flex-row items-center justify-center gap-1 lg:gap-1.5 transition ${
                     active
                       ? 'bg-indigo-600 text-white shadow'
                       : 'text-zinc-400 hover:text-zinc-200'
@@ -375,6 +443,15 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
             })}
           </div>
 
+          <button
+            type="button"
+            onClick={() => onPickingChange(true)}
+            className="px-3 py-1.5 rounded-lg bg-[#10131D] border border-white/10 text-xs text-zinc-300 hover:text-white flex items-center gap-1.5"
+          >
+            <Images aria-hidden className="w-3.5 h-3.5 text-indigo-400" />
+            <span>Bytt bilde</span>
+          </button>
+
           {toolTab === 'grade' && (
             <div className="flex items-center gap-2">
               <button
@@ -386,7 +463,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
                 className="px-3 py-1.5 rounded-lg bg-[#10131D] border border-white/10 text-xs text-zinc-300 hover:text-white flex items-center gap-1.5 select-none"
               >
                 <Eye className="w-3.5 h-3.5 text-indigo-400" />
-                <span>Hold for Original</span>
+                <span>Hold for original</span>
               </button>
               <button
                 onClick={handleReset}
@@ -409,6 +486,13 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
         {toolError && (
           <div className="mb-3 px-4 py-2 rounded-xl bg-rose-950/85 border border-rose-500/40 text-xs text-rose-200">
             {toolError}
+          </div>
+        )}
+
+        {generationError && toolTab === 'words' && (
+          <div role="alert" className="mb-3 flex items-start gap-3 rounded-xl bg-rose-950/85 border border-rose-500/40 px-4 py-2 text-xs text-rose-200">
+            <span>{generationError}</span>
+            <button type="button" onClick={onClearError} className="underline">Lukk</button>
           </div>
         )}
 
@@ -467,13 +551,15 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
           )}
 
           {/* Lasteskjerm ved AI Inpaint eller Bakgrunnsfjerning */}
-          {(inpaintRunning || cutoutRunning) && (
+          {(inpaintRunning || cutoutRunning || isGenerating) && (
             <div className="absolute inset-0 bg-black/75 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
               <Loader2 className="w-8 h-8 text-indigo-400 animate-spin mb-3" />
               <p className="text-sm font-medium text-white">
-                {inpaintRunning
+                {isGenerating
+                  ? progressMessage || 'Endrer bildet…'
+                  : inpaintRunning
                   ? inpaintStatus || 'Redigerer det malte området...'
-                  : 'Klipper ut motiv og hårstrå med BiRefNet AI...'}
+                  : 'Klipper ut motivet…'}
               </p>
             </div>
           )}
@@ -520,29 +606,76 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
           <span>Original: {item.width}×{item.height}px</span>
           <span>·</span>
           <span className="text-indigo-300">
-            {toolTab === 'inpaint'
-              ? 'Piksel-lås aktiv: Alt utenfor penselen forblir 100 % urørt'
+            {toolTab === 'words'
+              ? 'Originalen beholdes'
+              : toolTab === 'inpaint'
+              ? 'Bare det du maler over, blir endret'
               : toolTab === 'cutout'
-                ? cutoutProvider || 'BiRefNet Presisjons-utklipp'
-                : `Eksport-mål: ${estOutW}×${estOutH}px (${adj.upscaleFactor}x)`}
+                ? cutoutProvider || 'Motivet klippes ut, originalen beholdes'
+                : `Lagres som ${estOutW}×${estOutH}px (${adj.upscaleFactor}x)`}
           </span>
         </div>
       </div>
 
       {/* HØYRE SIDEFELT – skifter etter aktivt verktøy */}
-      <aside className="border-t lg:border-t-0 lg:border-l border-white/[0.07] bg-[#0B0D14] p-4 lg:p-5 space-y-5 lg:overflow-y-auto lg:max-h-[calc(100vh-3.5rem)]">
+      <aside className="border-t lg:border-t-0 lg:border-l border-white/[0.07] bg-[#0B0D14] p-4 lg:p-5 space-y-5 lg:overflow-y-auto lg:max-h-[calc(100vh-var(--top-nav))]">
+        {toolTab === 'words' && (
+          <div className="space-y-4">
+            <label className="block space-y-2">
+              <span className="block text-base font-semibold text-white">Hva vil du endre?</span>
+              <textarea
+                rows={3}
+                value={wordsPrompt}
+                onChange={(e) => setWordsPrompt(e.target.value)}
+                placeholder="For eksempel: fjern bilen til venstre"
+                className="w-full bg-[#111420] border border-white/10 rounded-xl p-3 text-sm text-zinc-100 placeholder:text-zinc-500 resize-none"
+              />
+            </label>
+            <div className="flex flex-wrap gap-1.5">
+              {WORD_SUGGESTIONS.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setWordsPrompt(s)}
+                  className="rounded-lg bg-[#1C2030] px-3 py-1.5 text-left text-xs text-zinc-200 hover:bg-[#262B3F]"
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleEditWithWords()}
+              disabled={isGenerating || !wordsPrompt.trim()}
+              className="w-full min-h-12 rounded-xl bg-indigo-600 px-4 py-3 text-base font-semibold text-white hover:bg-indigo-500 disabled:opacity-45"
+            >
+              {isGenerating ? 'Endrer bildet…' : 'Endre bildet'}
+            </button>
+            <button
+              type="button"
+              onClick={() => void saveMedia(item.imageUrl, `imagecreator-${item.seed}.jpg`)}
+              className="w-full min-h-11 rounded-xl bg-white/10 px-4 py-2 text-sm font-medium text-white hover:bg-white/15"
+            >
+              Lagre bildet
+            </button>
+            <button type="button" onClick={() => onOpenInStudio(item)} className="w-full text-sm text-zinc-300 underline underline-offset-4 hover:text-white">
+              Velg stil, format, modell og kvalitet selv
+            </button>
+          </div>
+        )}
+
         {/* === MODUS 2: PENSEL-REDIGERING (INPAINTING) === */}
         {toolTab === 'inpaint' && (
           <div className="space-y-4">
             <div className="p-3.5 rounded-2xl bg-indigo-500/10 border border-indigo-400/30 space-y-1.5">
               <div className="text-xs font-semibold text-white flex items-center gap-1.5">
                 <Brush className="w-4 h-4 text-indigo-400" />
-                <span>Smart Pensel-Redigering (Inpainting)</span>
+                <span>Mal over det du vil endre</span>
               </div>
               <p className="text-[11px] text-zinc-300 leading-relaxed">
-                1. Mal med lilla pensel direkte over området i bildet du vil endre.
+                1. Mal over stedet i bildet.
                 <br />
-                2. Beskriv endringen på norsk under. Kun det malte området byttes ut – resten av bildet låses 100 %!
+                2. Skriv hva som skal skje der. Resten av bildet blir som det er.
               </p>
             </div>
 
@@ -622,12 +755,12 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
               {inpaintRunning ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Utfører pensel-redigering...</span>
+                  <span>Endrer bildet…</span>
                 </>
               ) : (
                 <>
                   <Sparkles className="w-4 h-4" />
-                  <span>Utfør Pensel-Endring nå</span>
+                  <span>Endre bildet</span>
                 </>
               )}
             </button>
@@ -640,10 +773,10 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
             <div className="p-3.5 rounded-2xl bg-indigo-500/10 border border-indigo-400/30 space-y-1.5">
               <div className="text-xs font-semibold text-white flex items-center gap-1.5">
                 <Scissors className="w-4 h-4 text-indigo-400" />
-                <span>1-Klikks Bakgrunnsfjerner (BiRefNet AI)</span>
+                <span>Fjern eller bytt bakgrunn</span>
               </div>
               <p className="text-[11px] text-zinc-300 leading-relaxed">
-                Klipper ut personer, hårstrå og produkter med krystallklar kant på få sekunder – helt gratis via ZeroGPU eller lynraskt via fal.ai (~2 øre).
+                Motivet klippes ut, og du kan velge en ny bakgrunn etterpå. Gratis, eller ca. 2 øre og raskere med fal.ai-nøkkel.
               </p>
             </div>
 
@@ -661,7 +794,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
                 <>
                   <Scissors className="w-4 h-4" />
                   <span>
-                    {cutoutRawPng ? 'Klipp ut på nytt' : 'Fjern bakgrunn med 1 klikk'}
+                    {cutoutRawPng ? 'Klipp ut på nytt' : 'Fjern bakgrunnen'}
                   </span>
                 </>
               )}
@@ -703,7 +836,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
                     className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-2"
                   >
                     <Download className="w-4 h-4" />
-                    <span>Last ned ferdig PNG</span>
+                    <span>Lagre bildet</span>
                   </a>
 
                   <button
@@ -711,7 +844,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
                     className="w-full py-2 px-4 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs text-zinc-200 flex items-center justify-center gap-2"
                   >
                     <Save className="w-3.5 h-3.5 text-indigo-400" />
-                    <span>Lagre kopi i Studio-filmrullen</span>
+                    <span>Legg i Bilder</span>
                   </button>
                 </div>
               </div>
@@ -733,13 +866,13 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
               ) : (
                 <Wand2 className="w-4 h-4 text-indigo-300" />
               )}
-              <span>AI Auto-Kalibrer Lys, Farge & Skarphet (0 kr)</span>
+              <span>Juster automatisk</span>
             </button>
 
             {/* 1. Film Stock LUTs */}
             <div>
               <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-2">
-                Filmprofil / Farge-LUT
+                Fargestil
               </label>
               <div className="grid grid-cols-2 gap-1.5">
                 {LUT_PRESETS.map((lut) => {
@@ -766,6 +899,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
               </div>
             </div>
 
+            <MoreOptions title="Flere valg" hint="Lysstyrke, korn, tekst, 4K, filtype">
             {/* 2. Eksponering, Kontrast, Fargevarme & Skarphet */}
             <div className="space-y-3 pt-2 border-t border-white/[0.06]">
               <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
@@ -875,6 +1009,8 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
               </div>
             </div>
 
+            </MoreOptions>
+
             {/* Eksport-knapper */}
             <div className="space-y-2 pt-2">
               <button
@@ -888,7 +1024,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
                   <Download className="w-4 h-4" />
                 )}
                 <span>
-                  Last ned Master ({estOutW}×{estOutH})
+                  Lagre bildet ({estOutW}×{estOutH})
                 </span>
               </button>
 
@@ -898,7 +1034,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
                 className="w-full py-2.5 px-4 rounded-xl bg-[#121623] hover:bg-[#181D2E] border border-white/10 text-xs font-medium text-zinc-200 flex items-center justify-center gap-2 transition-all"
               >
                 <Save className="w-3.5 h-3.5 text-indigo-400" />
-                <span>Lagre redigert versjon i Studio</span>
+                <span>Legg i Bilder</span>
               </button>
             </div>
           </>

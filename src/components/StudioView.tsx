@@ -451,13 +451,13 @@ export const StudioView: React.FC<StudioViewProps> = ({
     ) ?? LUT_PRESETS[1];
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[310px_minmax(0,1fr)_205px] xl:grid-cols-[324px_minmax(0,1fr)_224px] lg:min-h-[calc(100vh-3.5rem)]">
+    <div className="grid grid-cols-1 lg:grid-cols-[310px_minmax(0,1fr)_205px] xl:grid-cols-[324px_minmax(0,1fr)_224px] lg:min-h-[calc(100vh-var(--top-nav))]">
       {/* VENSTRE PANEL: 100 % DEDIKERT TIL SELVE BILDET (Ingen pris-, API- eller systemstøy!) */}
       <aside
         aria-label="Tilpass bildet"
         className={`${
           adjustOpen ? 'fixed inset-0 z-50 pt-[calc(1rem+env(safe-area-inset-top))]' : 'hidden'
-        } lg:block lg:static lg:z-auto lg:pt-4 lg:border-r border-white/[0.07] bg-[#0A0C13] p-4 space-y-5 overflow-y-auto lg:max-h-[calc(100vh-3.5rem)]`}
+        } lg:block lg:static lg:z-auto lg:pt-4 lg:border-r border-white/[0.07] bg-[#0A0C13] p-4 space-y-5 overflow-y-auto lg:max-h-[calc(100vh-var(--top-nav))]`}
       >
         <div className="lg:hidden flex items-center justify-between">
           <h2 className="text-lg font-semibold text-white">Tilpass</h2>
@@ -1721,7 +1721,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
       </main>
 
       {/* HØYRE PANEL: Ren visuell filmrull (uten øre-støy) */}
-      <aside className="border-t lg:border-t-0 lg:border-l border-white/[0.07] bg-[#0A0C13] p-3.5 overflow-y-auto lg:max-h-[calc(100vh-3.5rem)]">
+      <aside className="border-t lg:border-t-0 lg:border-l border-white/[0.07] bg-[#0A0C13] p-3.5 overflow-y-auto lg:max-h-[calc(100vh-var(--top-nav))]">
         <div className="flex items-center justify-between mb-3">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
             Nylige bilder ({items.length})
