@@ -1,10 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { CloudOff, Cloud, LogIn, RefreshCw, UserRound } from 'lucide-react';
+import { CloudOff, Cloud, LogIn, RefreshCw } from 'lucide-react';
+import type { User } from '@supabase/supabase-js';
 import { emailLoginEnabled, supabase } from '../services/supabase';
 import type { SyncStatus } from '../services/useLibrarySync';
 import { useAuth } from './AuthProvider';
 
 interface AccountMenuProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   syncStatus: SyncStatus;
   syncError: string | null;
   onRetrySync: () => void;
@@ -12,14 +15,19 @@ interface AccountMenuProps {
   onDeleteAccount: () => Promise<void>;
 }
 
+export function displayName(user: User): string {
+  const { full_name: fullName, name } = user.user_metadata as { full_name?: string; name?: string };
+  return (fullName || name || user.email || 'Konto').trim();
+}
+
 const buttonClass = 'w-full rounded-xl px-3 py-2.5 text-sm font-medium transition disabled:opacity-50';
 
 export const AccountMenu: React.FC<AccountMenuProps> = (props) => {
   const { enabled, user, approved, error } = useAuth();
-  const [open, setOpen] = useState(false);
+  const { open, onOpenChange: setOpen } = props;
   const root = useRef<HTMLDivElement>(null);
 
-  useEffect(() => { if (error && !user) setOpen(true); }, [error, user]);
+  useEffect(() => { if (error && !user) setOpen(true); }, [error, user, setOpen]);
   useEffect(() => {
     if (!open) return;
     const onPointer = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
@@ -30,7 +38,7 @@ export const AccountMenu: React.FC<AccountMenuProps> = (props) => {
       document.removeEventListener('pointerdown', onPointer);
       document.removeEventListener('keydown', onKey);
     };
-  }, [open]);
+  }, [open, setOpen]);
 
   if (!enabled) return null;
   const dot = approved === false || props.syncStatus === 'error' ? 'bg-amber-400' : props.syncStatus === 'synced' ? 'bg-emerald-400' : 'bg-zinc-500';
@@ -39,13 +47,29 @@ export const AccountMenu: React.FC<AccountMenuProps> = (props) => {
     <div ref={root} className="relative">
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => setOpen(!open)}
         aria-expanded={open}
-        aria-label={user ? 'Min konto' : 'Logg inn'}
-        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border bg-[#111420] border-white/[0.07] text-xs font-medium text-zinc-200 hover:border-white/20 transition"
+        aria-label={user ? `Min konto. Innlogget som ${displayName(user)}` : 'Logg inn'}
+        className={`flex items-center gap-2 rounded-xl border text-xs font-medium transition ${
+          user
+            ? 'bg-[#111420] border-white/[0.07] text-zinc-100 hover:border-white/20 p-1 lg:pr-3'
+            : 'bg-indigo-600 border-indigo-400/50 text-white hover:bg-indigo-500 px-2.5 py-1.5'
+        }`}
       >
-        {user ? <><span className={`w-2 h-2 rounded-full ${dot}`} /><UserRound className="w-3.5 h-3.5" /></> : <LogIn className="w-3.5 h-3.5 text-indigo-400" />}
-        <span className="hidden sm:inline">{user ? 'Konto' : 'Logg inn'}</span>
+        {user ? (
+          <>
+            <span className="relative w-7 h-7 rounded-lg bg-indigo-600 text-sm font-semibold text-white flex items-center justify-center">
+              {displayName(user).charAt(0).toUpperCase()}
+              <span className={`absolute -right-0.5 -bottom-0.5 w-2.5 h-2.5 rounded-full ring-2 ring-[#111420] ${dot}`} />
+            </span>
+            <span className="hidden lg:block max-w-[9rem] truncate">{displayName(user).split(/[\s@]/)[0]}</span>
+          </>
+        ) : (
+          <>
+            <LogIn className="w-3.5 h-3.5" />
+            <span className="whitespace-nowrap">Logg inn</span>
+          </>
+        )}
       </button>
       {open && (
         <div role="dialog" aria-label={user ? 'Min konto' : 'Logg inn'} className="fixed right-3 top-16 z-50 w-80 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-white/10 bg-[#0D101A] p-4 shadow-2xl space-y-4 text-sm text-zinc-300">
@@ -57,7 +81,18 @@ export const AccountMenu: React.FC<AccountMenuProps> = (props) => {
   );
 };
 
-const SignedOut: React.FC = () => {
+const SignedOut: React.FC = () => (
+  <>
+    <div className="space-y-1">
+      <h2 className="font-semibold text-white">Logg inn</h2>
+      <p className="text-xs text-zinc-400">Bildene, oppskriftene og prosjektene dine lagres i kontoen din, og følger med på alle enheter. Andre brukere kan ikke se dem.</p>
+    </div>
+    <SignInOptions />
+  </>
+);
+
+/** Innloggingsknappene. Brukes i kontomenyen og på velkomstsiden. */
+export const SignInOptions: React.FC = () => {
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -77,10 +112,6 @@ const SignedOut: React.FC = () => {
 
   return (
     <>
-      <div className="space-y-1">
-        <h2 className="font-semibold text-white">Logg inn</h2>
-        <p className="text-xs text-zinc-400">Bildene, oppskriftene og prosjektene dine lagres i kontoen din, og følger med på alle enheter. Andre brukere kan ikke se dem.</p>
-      </div>
       <button
         type="button"
         disabled={busy}
@@ -170,5 +201,36 @@ const SignedIn: React.FC<AccountMenuProps & { email: string }> = ({ email, syncS
       </button>
       {failure && <p role="alert" className="text-xs text-rose-300">{failure}</p>}
     </>
+  );
+};
+
+/** Fast linje under menyen på mobil, der det ikke er plass til navnet i menyen. */
+export const AccountStatusBar: React.FC<{ syncStatus: SyncStatus; onOpen: () => void }> = ({ syncStatus, onOpen }) => {
+  const { enabled, user, approved } = useAuth();
+  if (!enabled) return null;
+  const detail = approved === false
+    ? 'Venter på godkjenning'
+    : syncStatus === 'synced' ? 'Alt er lagret' : syncStatus === 'error' ? 'Noe er ikke lagret' : 'Lagrer og henter…';
+  const warn = approved === false || syncStatus === 'error';
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="lg:hidden w-full min-h-11 flex items-center justify-between gap-3 border-b border-white/[0.07] bg-[#0D101A] px-4 text-left text-xs"
+    >
+      {user ? (
+        <>
+          <span className="min-w-0 truncate text-zinc-300">
+            Innlogget som <span className="font-semibold text-white">{displayName(user)}</span>
+          </span>
+          <span className={`shrink-0 ${warn ? 'text-amber-300' : syncStatus === 'synced' ? 'text-emerald-300' : 'text-zinc-400'}`}>{detail}</span>
+        </>
+      ) : (
+        <>
+          <span className="text-zinc-300">Du er ikke logget inn. Bildene lagres bare her.</span>
+          <span className="shrink-0 font-semibold text-indigo-300">Logg inn</span>
+        </>
+      )}
+    </button>
   );
 };

@@ -2,11 +2,12 @@ import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 
 import { RefreshCw } from 'lucide-react';
 import { StudioGenerationRequest } from '@agents/types';
 import type { DarkroomToolTab } from './components/DarkroomView';
-import { AccountMenu } from './components/AccountMenu';
+import { AccountMenu, AccountStatusBar } from './components/AccountMenu';
 import { AuthProvider, useAuth } from './components/AuthProvider';
 import { GuestLibraryBanner } from './components/GuestLibraryBanner';
 import { StudioFormState, StudioView } from './components/StudioView';
 import { TopNav } from './components/TopNav';
+import { WelcomeScreen } from './components/WelcomeScreen';
 import { UndoDeleteToast } from './components/UndoDeleteToast';
 import { DeletedItem, restoreDeletedItems } from './services/deletedItems';
 import { restoreStudioForm } from './services/restoreStudioForm';
@@ -115,6 +116,7 @@ interface WorkspaceProps {
 
 const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => {
   const { approved } = useAuth();
+  const [accountOpen, setAccountOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<MainTabId>('studio');
   const [videoExternalPrompt, setVideoExternalPrompt] = useState<string | null>(null);
   const [darkroomTool, setDarkroomTool] = useState<DarkroomToolTab>('grade');
@@ -633,6 +635,8 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
         serverPinUnlocked={serverPinUnlocked}
         account={
           <AccountMenu
+            open={accountOpen}
+            onOpenChange={setAccountOpen}
             syncStatus={syncStatus}
             syncError={syncError}
             onRetrySync={() => syncs.forEach((s) => void s.syncNow())}
@@ -641,6 +645,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
           />
         }
       />
+      <AccountStatusBar syncStatus={syncStatus} onOpen={() => setAccountOpen(true)} />
       {userId && <GuestLibraryBanner userId={userId} onMove={onMoveGuestLibrary} />}
 
       <div className="flex-1">
@@ -873,11 +878,22 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
   );
 };
 
+/** Gjelder til fanen lukkes, så velkomstsiden ikke kommer igjen ved hver oppfriskning. */
+const GUEST_CHOICE_KEY = 'imagecreator_continue_as_guest';
+
 const ScopedWorkspace: React.FC = () => {
-  const { user } = useAuth();
+  const { enabled, user } = useAuth();
   const userId = user?.id ?? null;
+  const [asGuest, setAsGuest] = useState(() => sessionStorage.getItem(GUEST_CHOICE_KEY) === '1');
   const [moving, setMoving] = useState(false);
   const [moveError, setMoveError] = useState<string | null>(null);
+
+  // Etter utlogging skal velkomstsiden vises igjen.
+  useEffect(() => {
+    if (!userId) return;
+    sessionStorage.removeItem(GUEST_CHOICE_KEY);
+    setAsGuest(false);
+  }, [userId]);
 
   // Arbeidsflaten tas ned mens innholdet flyttes, så den ikke skriver til de samme basene.
   const move = async () => {
@@ -895,6 +911,16 @@ const ScopedWorkspace: React.FC = () => {
 
   if (moving) {
     return <div className="min-h-screen bg-[#07080C] text-zinc-500 text-sm flex items-center justify-center">Flytter bildene dine…</div>;
+  }
+  if (enabled && !userId && !asGuest) {
+    return (
+      <WelcomeScreen
+        onContinueAsGuest={() => {
+          sessionStorage.setItem(GUEST_CHOICE_KEY, '1');
+          setAsGuest(true);
+        }}
+      />
+    );
   }
   return (
     <>
