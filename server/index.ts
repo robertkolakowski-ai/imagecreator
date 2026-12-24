@@ -8,6 +8,7 @@ import {
   STUDIO_RUNTIME_BLUEPRINT,
   executeStudioGraph,
 } from '../agents/studio-graph/executeStudioGraph';
+import { isImageModelId } from '../agents/studio-graph/imageModels';
 import { APP_BUILDER_BLUEPRINT } from '../agents/builder-graph/blueprint';
 import { runFilesystemBuilderVerification } from '../agents/builder-graph/runVerification';
 import { StudioGenerationRequest } from '../agents/types';
@@ -119,6 +120,8 @@ async function startServer() {
           batchCount: Number(payload.batchCount || 1),
           preferredProvider: payload.preferredProvider || 'builtin_free',
           specialistModel: payload.specialistModel || 'auto',
+          imageModel: isImageModelId(payload.imageModel) ? payload.imageModel : 'auto',
+          imageModelVariant: payload.imageModelVariant,
           hasReferenceImage: isImageEdit,
         },
         parsedIntent.englishVisualDirective,
@@ -143,6 +146,9 @@ async function startServer() {
         seed: Number(body.seed || 123456),
         qualityTier: body.qualityTier || 'free',
         selectedModelId: body.selectedModelId,
+        imageModel: body.imageModel,
+        catalogModel: body.catalogModel,
+        aspectRatio: body.aspectRatio,
         referenceImageDataUrl: body.referenceImageDataUrl || null,
         activeProvider: body.activeProvider,
         accessPin: body.accessPin,

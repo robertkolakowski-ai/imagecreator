@@ -7,10 +7,21 @@ import {
   LIGHTING_PRESETS,
   QUALITY_TIERS,
 } from '@agents/studio-graph/catalog';
+import {
+  autoModelFor,
+  formatOre,
+  getImageModelBlock,
+  getImageModelCostOre,
+  IMAGE_MODELS,
+  modelForSpecialist,
+  tierForImageModel,
+} from '@agents/studio-graph/imageModels';
+import { extractQuotedText } from '@agents/studio-graph/dictionary';
 import { parseSemanticStudioIntent } from '@agents/studio-graph/intentParser';
 import {
   AspectRatioId,
   GenreId,
+  ImageModelId,
   LensPresetId,
   LightingPresetId,
   QualityTierId,
@@ -27,7 +38,6 @@ import {
   ChevronUp,
   Columns2,
   Copy,
-  Cpu,
   Download,
   Eye,
   Film,
@@ -48,6 +58,7 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
+import { ImageModelPicker, imageModelBlockText, orderPriceLabel } from './ImageModelPicker';
 import { QUICK_PROMPT_IDEAS } from '../data/presets';
 import { SynthesisProgressEvent } from '../services/imageEngine';
 import {
@@ -77,6 +88,8 @@ export interface StudioFormState {
   lens: LensPresetId;
   lighting: LightingPresetId;
   specialistModel: SpecialistModelId;
+  imageModel: ImageModelId;
+  imageModelVariant?: string;
   magicPrompt: boolean;
   seedLocked: boolean;
   seedValue: number;
@@ -106,6 +119,7 @@ interface StudioViewProps {
   uploadPromptBanner?: boolean;
   onDismissUploadBanner?: () => void;
   apiKeys: ProviderApiKeys;
+  serverHasFalKey: boolean;
   studioForm: StudioFormState;
   setStudioForm: React.Dispatch<React.SetStateAction<StudioFormState>>;
   recipes?: StudioRecipe[];
@@ -113,19 +127,6 @@ interface StudioViewProps {
   onApplyRecipe?: (recipe: StudioRecipe) => void;
   onDeleteRecipe?: (id: string) => void;
 }
-
-const SPECIALIST_MODEL_OPTIONS: Array<{
-  id: SpecialistModelId;
-  label: string;
-}> = [
-  { id: 'auto', label: 'AI Auto-Ruter (Anbefalt)' },
-  { id: 'flux_photoreal', label: 'FLUX Pro / Schnell · Foto & Portrett' },
-  { id: 'flux_kontext_edit', label: 'FLUX.1 Kontext · Bilderedigering' },
-  { id: 'ideogram_text', label: 'Ideogram V3 · Tekst, Plakat & Skilt' },
-  { id: 'recraft_vector', label: 'Recraft V3 · Logo & Vektordesign' },
-  { id: 'gpt_image', label: 'OpenAI GPT Image / DALL·E 3' },
-  { id: 'imagen3', label: 'Google Imagen 3' },
-];
 
 async function compressImageToDataUrl(file: File, maxDim = 1152): Promise<string> {
   const rawDataUrl = await new Promise<string>((resolve, reject) => {
@@ -174,6 +175,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
   uploadPromptBanner,
   onDismissUploadBanner,
   apiKeys,
+  serverHasFalKey,
   studioForm,
   setStudioForm,
   recipes = [],
@@ -285,17 +287,43 @@ export const StudioView: React.FC<StudioViewProps> = ({
     promptInputRef.current?.focus();
   };
 
+  const hasFalKey = Boolean(apiKeys.falKey?.trim()) || serverHasFalKey;
+  const hasOwnPhoto = Boolean(studioForm.referenceImageDataUrl);
+  const hasExplicitModel = studioForm.imageModel !== 'auto';
+  const modelBlock = getImageModelBlock(studioForm.imageModel, { hasFalKey, hasOwnPhoto });
+  const orderPrice = orderPriceLabel(
+    studioForm.imageModel,
+    studioForm.imageModelVariant,
+    studioForm.batchCount
+  );
+  const autoModel =
+    hasExplicitModel || hasOwnPhoto
+      ? null
+      : autoModelFor({ ...studioForm, hasQuotedText: Boolean(extractQuotedText(studioForm.prompt)) });
+  const suggestedModel =
+    hasExplicitModel || hasOwnPhoto || autoModel ? null : modelForSpecialist(studioForm.specialistModel);
+
+  const chooseModel = (imageModel: ImageModelId, imageModelVariant?: string) =>
+    setStudioForm((prev) => ({
+      ...prev,
+      imageModel,
+      imageModelVariant,
+      specialistModel: 'auto',
+    }));
+
   const triggerGenerate = async (override?: Partial<StudioGenerationRequest>) => {
-    if (isGenerating) return;
+    if (isGenerating || (modelBlock && !override)) return;
     await onGenerate({
       prompt: studioForm.prompt,
       negativePrompt: studioForm.negativePrompt,
       genre: studioForm.genre,
-      qualityTier: studioForm.qualityTier,
+      qualityTier: tierForImageModel(studioForm.imageModel, studioForm.qualityTier),
       aspectRatio: studioForm.aspectRatio,
       lens: studioForm.lens,
       lighting: studioForm.lighting,
-      specialistModel: studioForm.specialistModel,
+      specialistModel: hasExplicitModel ? 'auto' : studioForm.specialistModel,
+      imageModel: studioForm.imageModel,
+      imageModelVariant: studioForm.imageModelVariant,
       magicPrompt: studioForm.magicPrompt,
       seed: studioForm.seedLocked ? studioForm.seedValue : null,
       creativity: studioForm.creativity,
@@ -316,6 +344,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
       prompt: selectedItem.promptNo,
       genre: selectedItem.genre,
       qualityTier: nextTier,
+      imageModel: 'auto',
       aspectRatio: selectedItem.aspectRatio,
       lens: selectedItem.lens,
       lighting: selectedItem.lighting,
@@ -326,6 +355,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
       prompt: selectedItem.promptNo,
       genre: selectedItem.genre,
       qualityTier: nextTier,
+      imageModel: 'auto',
       aspectRatio: selectedItem.aspectRatio,
       lens: selectedItem.lens,
       lighting: selectedItem.lighting,
@@ -334,11 +364,15 @@ export const StudioView: React.FC<StudioViewProps> = ({
     });
   };
 
+  const keepIfItCanEdit = (id: ImageModelId): ImageModelId =>
+    id !== 'auto' && IMAGE_MODELS[id].supportsOwnPhoto ? id : 'auto';
+
   const handleEditCurrentImageWithKontext = () => {
     setStudioForm((prev) => ({
       ...prev,
       referenceImageDataUrl: selectedItem.imageUrl,
       specialistModel: 'flux_kontext_edit',
+      imageModel: keepIfItCanEdit(prev.imageModel),
       prompt: '',
     }));
     setTimeout(() => promptInputRef.current?.focus(), 60);
@@ -631,29 +665,6 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
           {showAdvanced && (
             <div className="mt-3 space-y-3.5">
-              <div>
-                <label className="flex items-center gap-1.5 text-[11px] text-zinc-400 mb-1">
-                  <Cpu className="w-3.5 h-3.5 text-indigo-400" />
-                  <span>Spesialist-modell</span>
-                </label>
-                <select
-                  value={studioForm.specialistModel}
-                  onChange={(e) =>
-                    setStudioForm((prev) => ({
-                      ...prev,
-                      specialistModel: e.target.value as SpecialistModelId,
-                    }))
-                  }
-                  className="w-full bg-[#10131D] border border-white/[0.08] rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 focus:outline-none focus:border-indigo-400"
-                >
-                  {SPECIALIST_MODEL_OPTIONS.map((opt) => (
-                    <option key={opt.id} value={opt.id} className="bg-[#10131D]">
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
               <div>
                 <div className="flex justify-between text-[11px] mb-1">
                   <span className="text-zinc-400">Prompt-trofasthet</span>
@@ -1455,6 +1466,49 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 );
               })()}
 
+            {hasExplicitModel && modelBlock && (
+              <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-amber-200">
+                <span>
+                  {IMAGE_MODELS[studioForm.imageModel as Exclude<ImageModelId, 'auto'>].name}:{' '}
+                  {imageModelBlockText(modelBlock)}.
+                </span>
+                {modelBlock === 'needs_key' && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigateTab('economy')}
+                    className="underline underline-offset-2 hover:text-white"
+                  >
+                    Legg inn nøkkel
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => chooseModel('flux_free')}
+                  className="underline underline-offset-2 hover:text-white"
+                >
+                  Bruk gratis
+                </button>
+              </div>
+            )}
+            {autoModel && hasFalKey && (
+              <p className="text-xs text-zinc-400">
+                Automatisk bruker {IMAGE_MODELS[autoModel].name} til dette motivet, ca.{' '}
+                {formatOre(getImageModelCostOre(autoModel))} per bilde.
+              </p>
+            )}
+            {suggestedModel && (
+              <p className="text-xs text-zinc-400">
+                Oppsettet passer godt til {IMAGE_MODELS[suggestedModel].name}.{' '}
+                <button
+                  type="button"
+                  onClick={() => chooseModel(suggestedModel)}
+                  className="text-indigo-300 underline underline-offset-2 hover:text-indigo-200"
+                >
+                  Bruk den
+                </button>
+              </p>
+            )}
+
             {/* Bunnrad i tekstboksen: Valgfri Idéhjelp til venstre · Kvalitet & Generer til høyre */}
             <div className="pt-2 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
@@ -1495,38 +1549,49 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 </button>
               </div>
 
-              <div className="flex items-center gap-2">
-                {/* Diskret kvalitetsvelger rett ved Generer-knappen */}
-                <select
-                  value={studioForm.qualityTier}
-                  onChange={(e) =>
-                    setStudioForm((prev) => ({
-                      ...prev,
-                      qualityTier: e.target.value as QualityTierId,
-                    }))
-                  }
-                  aria-label="Velg bildekvalitet"
-                  className="bg-[#10131D] border border-white/[0.09] rounded-xl px-2.5 py-2 text-xs text-zinc-200 focus:outline-none focus:border-indigo-400"
-                >
-                  {(Object.keys(QUALITY_TIERS) as QualityTierId[]).map(
-                    (tierId) => {
-                      const t = QUALITY_TIERS[tierId];
-                      return (
-                        <option
-                          key={tierId}
-                          value={tierId}
-                          className="bg-[#10131D]"
-                        >
-                          {t.label} ({t.badge})
-                        </option>
-                      );
+              <div className="flex flex-wrap items-center gap-2">
+                <ImageModelPicker
+                  value={studioForm.imageModel}
+                  variantId={studioForm.imageModelVariant}
+                  hasFalKey={hasFalKey}
+                  hasOwnPhoto={hasOwnPhoto}
+                  onChange={chooseModel}
+                  onAddKey={() => onNavigateTab('economy')}
+                />
+                {orderPrice ? (
+                  <span className="text-xs text-zinc-300">{orderPrice}</span>
+                ) : (
+                  <select
+                    value={studioForm.qualityTier}
+                    onChange={(e) =>
+                      setStudioForm((prev) => ({
+                        ...prev,
+                        qualityTier: e.target.value as QualityTierId,
+                      }))
                     }
-                  )}
-                </select>
+                    aria-label="Velg bildekvalitet"
+                    className="bg-[#10131D] border border-white/[0.09] rounded-xl px-2.5 py-2 text-xs text-zinc-200 focus:outline-none focus:border-indigo-400"
+                  >
+                    {(Object.keys(QUALITY_TIERS) as QualityTierId[]).map(
+                      (tierId) => {
+                        const t = QUALITY_TIERS[tierId];
+                        return (
+                          <option
+                            key={tierId}
+                            value={tierId}
+                            className="bg-[#10131D]"
+                          >
+                            {t.label} ({t.badge})
+                          </option>
+                        );
+                      }
+                    )}
+                  </select>
+                )}
 
                 <button
                   type="button"
-                  disabled={isGenerating || !studioForm.prompt.trim()}
+                  disabled={isGenerating || !studioForm.prompt.trim() || Boolean(modelBlock)}
                   onClick={() => triggerGenerate()}
                   className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-400 hover:to-violet-500 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-2 shadow-lg shadow-indigo-500/25 transition"
                 >

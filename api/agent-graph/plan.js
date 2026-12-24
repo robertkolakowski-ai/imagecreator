@@ -412,6 +412,221 @@ var QUALITY_TIERS = {
   }
 };
 
+// agents/studio-graph/imageModels.ts
+var USD_TO_NOK = 10;
+var FAL_RULES = {
+  label: "Regler hos fal.ai",
+  url: "https://fal.ai/legal/acceptable-use-policy"
+};
+var BFL_RULES = {
+  label: "Regler hos Black Forest Labs",
+  url: "https://bfl.ai/legal/usage-policy"
+};
+var IMAGE_MODELS = {
+  flux_free: {
+    id: "flux_free",
+    name: "FLUX.1 schnell",
+    maker: "Black Forest Labs",
+    tagline: "Gratis. Fin til \xE5 pr\xF8ve ut ideer.",
+    bestFor: ["Raske utkast", "Enkle motiver, landskap og stemning"],
+    weakerAt: [
+      "Tekst i bildet blir ofte feil",
+      "Hender, mange personer og lange beskrivelser",
+      "Delt gratisk\xF8: kan v\xE6re treg, og en annen gratismodell kan ta over n\xE5r k\xF8en er full"
+    ],
+    contentNote: "Gratistjenestene har egne filtre og regler, og de kan variere. De samme grensene gjelder for deg.",
+    text: "svak",
+    supportsOwnPhoto: true,
+    supportsSeed: true,
+    maxSizeLabel: "Ca. 1 megapiksel",
+    speedLabel: "Noen sekunder, lenger ved k\xF8",
+    variants: [],
+    sources: [BFL_RULES]
+  },
+  flux3: {
+    id: "flux3",
+    name: "FLUX 3",
+    maker: "Black Forest Labs",
+    tagline: "Naturtro bilder med god kontroll p\xE5 komposisjonen.",
+    bestFor: ["Fotorealisme, portrett og natur", "Scener der plasseringen betyr noe", "Endre egne bilder"],
+    weakerAt: ["Kan ikke gjenta n\xF8yaktig samme bilde med seed"],
+    contentNote: "Black Forest Labs krever dokumentert samtykke f\xF8r ekte personer vises p\xE5 en intim, nedverdigende eller villedende m\xE5te.",
+    text: "god",
+    supportsOwnPhoto: true,
+    supportsSeed: false,
+    maxSizeLabel: "Ca. 1 megapiksel her",
+    speedLabel: "Ikke oppgitt",
+    variants: [{ id: "standard", label: "Standard", usd: 0.048 }],
+    sources: [
+      { label: "FLUX 3 hos fal.ai", url: "https://fal.ai/models/blackforestlabs/flux-3/text-to-image" },
+      BFL_RULES
+    ]
+  },
+  nano_banana: {
+    id: "nano_banana",
+    name: "Nano Banana 3",
+    maker: "Google",
+    tagline: "Allsidig, og sterk p\xE5 \xE5 endre egne bilder.",
+    bestFor: ["Endre egne bilder med vanlige ord", "Lange og sammensatte beskrivelser", "Bilder med litt tekst"],
+    weakerAt: ["Bruker rundt 20 sekunder", "Prisen varierer litt fra bilde til bilde"],
+    contentNote: "Google forbyr blant annet seksuelt innhold og \xE5 utgi seg for \xE5 v\xE6re andre. Kunst og undervisning kan ha unntak.",
+    text: "god",
+    supportsOwnPhoto: true,
+    supportsSeed: true,
+    maxSizeLabel: "2K her",
+    speedLabel: "Ca. 20 sekunder",
+    variants: [
+      { id: "1k", label: "Standard (1K)", usd: 0.04 },
+      { id: "2k", label: "H\xF8y oppl\xF8sning (2K)", usd: 0.059 }
+    ],
+    sources: [
+      { label: "Nano Banana 3 hos fal.ai", url: "https://fal.ai/models/google/nano-banana-3" },
+      { label: "Regler hos Google", url: "https://policies.google.com/terms/generative-ai/use-policy" }
+    ]
+  },
+  gpt_image: {
+    id: "gpt_image",
+    name: "GPT Image 2.6",
+    maker: "OpenAI",
+    tagline: "God p\xE5 \xE5 f\xF8lge detaljerte instrukser.",
+    bestFor: ["Mange bestemte ting i samme bilde", "Infografikk, tegneserier og forklarende bilder"],
+    weakerAt: ["Treg, og h\xF8y kvalitet kan ta n\xE6r ett minutt", "Kan ikke gjenta n\xF8yaktig samme bilde med seed"],
+    contentNote: "OpenAI forbyr \xE5 bruke ekte personers utseende uten samtykke n\xE5r bildet kan oppfattes som ekte.",
+    text: "sv\xE6rt god",
+    supportsOwnPhoto: false,
+    supportsSeed: false,
+    maxSizeLabel: "Ca. 2 megapiksler her",
+    speedLabel: "Ca. 40 sekunder",
+    variants: [
+      { id: "low", label: "Enkel kvalitet", usd: 0.025 },
+      { id: "high", label: "H\xF8y kvalitet", usd: 0.055 }
+    ],
+    sources: [
+      { label: "GPT Image 2.6 hos fal.ai", url: "https://fal.ai/models/openai/gpt-image-2.6/flare/text-to-image" },
+      { label: "Regler hos OpenAI", url: "https://openai.com/policies/usage-policies/" }
+    ]
+  },
+  ideogram: {
+    id: "ideogram",
+    name: "Ideogram 4.6",
+    maker: "Ideogram",
+    tagline: "F\xF8rstevalget n\xE5r bildet skal ha tekst.",
+    bestFor: ["Plakater, invitasjoner, kort og skilt", "Overskrifter og lengre tekst i bildet"],
+    weakerAt: ["Kan ikke endre egne bilder her", "Se over norsk tekst og \xE6, \xF8 og \xE5 f\xF8r du skriver ut"],
+    contentNote: "F\xF8lger fal.ai sine regler og filter.",
+    text: "sv\xE6rt god",
+    supportsOwnPhoto: false,
+    supportsSeed: true,
+    maxSizeLabel: "Ca. 2 megapiksler her",
+    speedLabel: "Ikke oppgitt",
+    variants: [
+      { id: "medium", label: "Standard", usd: 0.06 },
+      { id: "low", label: "Enkel kvalitet", usd: 0.03 },
+      { id: "high", label: "H\xF8y kvalitet", usd: 0.1 }
+    ],
+    sources: [{ label: "Ideogram 4.6 hos fal.ai", url: "https://fal.ai/models/ideogram/v4.6" }, FAL_RULES]
+  },
+  recraft: {
+    id: "recraft",
+    name: "Recraft V4.1",
+    maker: "Recraft",
+    tagline: "Laget for logo, ikoner og ren grafikk.",
+    bestFor: ["Logoer, ikoner og merker", "Flate illustrasjoner med rene farger"],
+    weakerAt: ["Kan ikke endre egne bilder her", "Leverer et vanlig bilde her, ikke en vektorfil"],
+    contentNote: "F\xF8lger fal.ai sine regler og filter. Ikke bruk andres varemerker i egen logo.",
+    text: "god",
+    supportsOwnPhoto: false,
+    supportsSeed: false,
+    maxSizeLabel: "Ca. 1 megapiksel",
+    speedLabel: "Ikke oppgitt",
+    variants: [{ id: "standard", label: "Standard", usd: 0.035 }],
+    sources: [
+      { label: "Recraft V4.1 hos fal.ai", url: "https://fal.ai/models/fal-ai/recraft/v4.1/text-to-image" },
+      FAL_RULES
+    ]
+  },
+  seedream: {
+    id: "seedream",
+    name: "Seedream 5.5",
+    maker: "ByteDance",
+    tagline: "Mange piksler for pengene.",
+    bestFor: ["Store bilder til utskrift", "Foto og illustrasjon til lav pris"],
+    weakerAt: ["Kan ikke endre egne bilder her", "Kan ikke gjenta n\xF8yaktig samme bilde med seed"],
+    contentNote: "F\xF8lger fal.ai sine regler og filter.",
+    text: "god",
+    supportsOwnPhoto: false,
+    supportsSeed: false,
+    maxSizeLabel: "Ca. 4 megapiksler her",
+    speedLabel: "Ikke oppgitt",
+    variants: [
+      { id: "standard", label: "Standard (2 MP)", usd: 0.03 },
+      { id: "large", label: "Stor (4 MP)", usd: 0.0525 }
+    ],
+    sources: [
+      { label: "Seedream 5.5 hos fal.ai", url: "https://fal.ai/models/bytedance/seedream/v5.5/text-to-image" },
+      FAL_RULES
+    ]
+  },
+  kontext: {
+    id: "kontext",
+    name: "FLUX.1 Kontext pro",
+    maker: "Black Forest Labs",
+    tagline: "Endrer bildet ditt og lar resten v\xE6re i fred.",
+    bestFor: ["Bytte bakgrunn, kl\xE6r eller lys", "Beholde ansiktet i et portrett"],
+    weakerAt: ["Virker bare med et opplastet bilde", "Eldre modell enn Nano Banana 3 og FLUX 3"],
+    contentNote: "Black Forest Labs krever dokumentert samtykke f\xF8r ekte personer vises p\xE5 en intim, nedverdigende eller villedende m\xE5te.",
+    text: "god",
+    supportsOwnPhoto: true,
+    requiresOwnPhoto: true,
+    supportsSeed: true,
+    maxSizeLabel: "Ca. 1 megapiksel",
+    speedLabel: "Ikke oppgitt",
+    variants: [{ id: "standard", label: "Standard", usd: 0.04 }],
+    sources: [
+      { label: "Kontext hos fal.ai", url: "https://fal.ai/models/fal-ai/flux-pro/kontext" },
+      BFL_RULES
+    ]
+  }
+};
+function isImageModelId(value) {
+  return value === "auto" || typeof value === "string" && Object.hasOwn(IMAGE_MODELS, value);
+}
+function isPaidImageModel(id) {
+  return isImageModelId(id) && id !== "auto" && id !== "flux_free";
+}
+var SPECIALIST_TO_MODEL = {
+  ideogram_text: "ideogram",
+  recraft_vector: "recraft",
+  gpt_image: "gpt_image",
+  imagen3: "nano_banana",
+  flux_kontext_edit: "kontext"
+};
+function modelForSpecialist(id) {
+  return id && SPECIALIST_TO_MODEL[id] || null;
+}
+function autoModelFor(req) {
+  if (req.qualityTier === "free") return null;
+  const suggested = modelForSpecialist(req.specialistModel);
+  if (suggested) return suggested;
+  const isOpen = !req.specialistModel || req.specialistModel === "auto";
+  return isOpen && (req.genre === "design_logo" || req.hasQuotedText) ? "ideogram" : null;
+}
+function getImageModelVariant(id, variantId) {
+  const { variants } = IMAGE_MODELS[id];
+  return variants.find((v) => v.id === variantId) ?? variants[0];
+}
+function usdToOre(usd) {
+  return Math.round(usd * USD_TO_NOK * 100);
+}
+function getImageModelCostOre(id, variantId) {
+  return isPaidImageModel(id) ? usdToOre(getImageModelVariant(id, variantId).usd) : 0;
+}
+function tierForImageModel(id, tier) {
+  if (id === "flux_free") return "free";
+  if (isPaidImageModel(id)) return "studio_hd";
+  return tier;
+}
+
 // agents/studio-graph/dictionary.ts
 function nw(pattern) {
   return new RegExp(`(?<![\\p{L}\\p{N}])(?:${pattern})(?![\\p{L}\\p{N}])`, "giu");
@@ -1023,7 +1238,13 @@ function parseSemanticStudioIntent(rawPrompt, userPriorityNote = "", preTranslat
 }
 
 // agents/studio-graph/executeStudioGraph.ts
-function executeStudioGraph(req, preTranslatedSubject, preParsedIntent) {
+function executeStudioGraph(request, preTranslatedSubject, preParsedIntent) {
+  const hasExplicitModel = Boolean(request.imageModel && request.imageModel !== "auto");
+  const req = {
+    ...request,
+    qualityTier: tierForImageModel(request.imageModel, request.qualityTier),
+    specialistModel: hasExplicitModel ? "auto" : request.specialistModel
+  };
   const cleanPrompt = req.prompt.trim() || "Dramatisk norsk fjordlandskap i gyllen kveldssol";
   const priorityNote = (req.userPriorityInstruction || "").trim();
   const genreSpec = GENRES[req.genre] ?? GENRES.photorealism;
@@ -1157,6 +1378,7 @@ function executeStudioGraph(req, preTranslatedSubject, preParsedIntent) {
   let resolvedModelLabel = tierSpec.modelLabel;
   let unitCostNok = tierSpec.costNok;
   let unitCostOre = tierSpec.costOre;
+  let catalogId = null;
   if (isImageEditMode) {
     if (req.qualityTier === "free") {
       resolvedModelId = "black-forest-labs/FLUX.1-Kontext-Dev";
@@ -1169,23 +1391,23 @@ function executeStudioGraph(req, preTranslatedSubject, preParsedIntent) {
       unitCostNok = 0.42;
       unitCostOre = 42;
     }
-  } else if (req.specialistModel === "recraft_vector") {
-    resolvedModelId = "fal-ai/recraft-v3";
-    resolvedModelLabel = req.qualityTier === "free" ? "FLUX Design Regi (Recraft V3 med Pro-n\xF8kkel)" : "Recraft V3 \xB7 Logo & Vektordesign";
-  } else if (req.specialistModel === "ideogram_text" || (req.genre === "design_logo" || Boolean(quotedText)) && req.qualityTier !== "free" && req.specialistModel === "auto") {
-    resolvedModelId = "fal-ai/ideogram/v3";
-    resolvedModelLabel = "Ideogram V3 \xB7 Skarp Tekst & Plakat";
-  } else if (req.specialistModel === "gpt_image" && req.qualityTier !== "free") {
-    resolvedModelId = "gpt-image-1";
-    resolvedModelLabel = "OpenAI GPT Image / DALL\xB7E 3";
-  } else if (req.specialistModel === "imagen3" && req.qualityTier !== "free") {
-    resolvedModelId = "imagen-3.0-generate-002";
-    resolvedModelLabel = "Google Imagen 3";
+  } else {
+    catalogId = autoModelFor({ ...req, hasQuotedText: Boolean(quotedText) });
+  }
+  if (isPaidImageModel(req.imageModel)) catalogId = req.imageModel;
+  let catalogModel;
+  if (catalogId) {
+    const variant = getImageModelVariant(catalogId, req.imageModelVariant);
+    catalogModel = { id: catalogId, variantId: variant.id };
+    resolvedModelId = catalogId;
+    resolvedModelLabel = IMAGE_MODELS[catalogId].name;
+    unitCostOre = getImageModelCostOre(catalogId, variant.id);
+    unitCostNok = unitCostOre / 100;
   }
   const totalCostNok = Number((unitCostNok * batchCount).toFixed(2));
   const totalCostOre = unitCostOre * batchCount;
-  const selectedProvider = req.qualityTier === "free" ? "builtin_free" : req.specialistModel === "gpt_image" ? "openai" : req.specialistModel === "imagen3" ? "gemini" : req.preferredProvider && req.preferredProvider !== "builtin_free" ? req.preferredProvider : "fal";
-  const typographyNotice = quotedText && req.qualityTier === "draft" ? "Tekst i bilde oppdaget: Studio HD eller Ideogram V3 anbefales for 100% rettskriving" : null;
+  const selectedProvider = req.qualityTier === "free" ? "builtin_free" : catalogModel ? "fal" : req.preferredProvider && req.preferredProvider !== "builtin_free" ? req.preferredProvider : "fal";
+  const typographyNotice = quotedText && req.qualityTier === "draft" ? "Tekst i bilde oppdaget: Studio HD eller Ideogram 4.6 anbefales n\xE5r teksten m\xE5 bli riktig" : null;
   const node4 = {
     nodeId: "cost_model_router",
     name: "\xD8konomi- & Modell-ruter",
@@ -1262,6 +1484,7 @@ function executeStudioGraph(req, preTranslatedSubject, preParsedIntent) {
     resolvedSeed,
     selectedModelId: resolvedModelId,
     selectedModelLabel: resolvedModelLabel,
+    catalogModel,
     selectedProvider,
     estimatedCostNok: totalCostNok,
     estimatedCostOre: totalCostOre,
@@ -1650,6 +1873,8 @@ async function handler(req, res) {
         batchCount: Number(payload.batchCount || 1),
         preferredProvider: payload.preferredProvider || "builtin_free",
         specialistModel: payload.specialistModel || "auto",
+        imageModel: isImageModelId(payload.imageModel) ? payload.imageModel : "auto",
+        imageModelVariant: payload.imageModelVariant,
         hasReferenceImage: isImageEdit
       },
       parsedIntent.englishVisualDirective,
