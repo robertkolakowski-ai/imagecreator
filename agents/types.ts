@@ -89,6 +89,8 @@ export interface PortraitRetouchDirectives {
   eyeClarityPct: number; // 0..100
   keepOriginalClothes: boolean;
   customClothesNo?: string;
+  /** Brukerens tekst ber selv om å beholde eller bytte klær. */
+  clothesFromText?: boolean;
   keepOriginalBackground: boolean;
   customBackgroundNo?: string;
 }

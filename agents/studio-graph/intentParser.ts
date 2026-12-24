@@ -8,6 +8,18 @@ import {
 const CONVERSATIONAL_PREFIX_RE =
   /^(?:hei[,!\s]+)?(?:kan\s+du\s+|kunne\s+du\s+|vil\s+du\s+|vær\s+så\s+snill\s+(?:og|å)\s+|jeg\s+(?:vil|ønsker|skulle\s+ønske)\s+(?:gjerne\s+)?(?:at\s+du\s+|å\s+)?|prøv\s+å\s+|sørg\s+for\s+(?:å|at)\s+|gjør\s+sånn\s+at\s+|hadde\s+vært\s+(?:fint|supert|flott)\s+(?:om\s+du\s+|å\s+)?)+/giu;
 
+const KEEP_CLOTHES_RE =
+  /\b(?:behold|ikke\s+(?:bytt|skift|endre)|samme)\s+(?:klær(?:ne)?|antrekk(?:et)?|genser(?:en)?|skjort(?:a|en)|jakk(?:a|en))(?![\p{L}])/iu;
+
+const GARMENT_RE =
+  /\b(?:blazer|dressjakke|dress|skjorte|genser|pologenser|merinogenser|hettegenser|t-skjorte|kjole|bluse|frakk|jakke|cardigan|bunad)\b/iu;
+
+const withoutTieNegation = (text: string): string =>
+  text.replace(/\b(?:uten|ikke(?:\s+ha)?|dropp|fjern|ta\s+(?:av|bort|vekk))\s+slips(?:et)?\b/giu, '');
+
+const CHANGE_CLOTHES_RE =
+  /\b(?:bytt(?:e)?|skift(?:e)?|endre|ta\s+på|nye?|nytt|andre|annet)\s+(?:(?:på\s+)?meg\s+)?(?:til\s+)?(?:(?:en|et|ei)\s+)?(?:klær(?:ne)?|antrekk(?:et)?|dress(?:en)?|blazer(?:en)?|skjort(?:e|a|en)|genser(?:en)?|jakk(?:e|a|en)|kjole(?:n)?)(?![\p{L}])/iu;
+
 /**
  * Fjerner høflighetsfraser og spørsmålsform ("kan du fjerne...", "jeg vil gjerne ha...")
  * slik at bilde-modeller får rene, direkte visuelle instrukser uten spørsmålstegn.
@@ -65,17 +77,19 @@ export function parseSemanticStudioIntent(
     retouch.underEyeBrightenPct = Math.max(retouch.underEyeBrightenPct, 45);
     retouch.skinGlowWarmth = retouch.skinGlowWarmth || 18;
     retouch.eyeClarityPct = Math.max(retouch.eyeClarityPct, 55);
-    if (
-      !/\b(?:bytt|endre|ta\s+på)\s+(?:klær|antrekk|dress|blazer|skjorte)/iu.test(
-        fullLower
-      )
-    ) {
-      retouch.keepOriginalClothes = true;
-    }
-    actionsNo.push('Helhetlig LinkedIn-optimalisering (studiolys, rolig bakgrunn, frisk hud & skarpt blikk)');
+    const changesClothes =
+      !KEEP_CLOTHES_RE.test(fullLower) &&
+      (CHANGE_CLOTHES_RE.test(fullLower) || GARMENT_RE.test(withoutTieNegation(focusText)));
+    const choosesBackground = /bakgrunn|utendørs/iu.test(fullLower);
+    retouch.keepOriginalClothes = !changesClothes;
+    actionsNo.push('Helhetlig LinkedIn-optimalisering (studiolys, frisk hud & skarpt blikk)');
     extraEnglishDirectives.push(
-      'upgrade this photo into an optimal executive LinkedIn portrait with flattering soft three-point studio lighting, subtle warm skin tone balance, gently softened fatigue lines, crisp natural eye catchlights, and a clean softly vignette slate-blue/gray studio portrait backdrop while preserving the exact same person, hair, and existing attire'
+      'upgrade this photo into an optimal executive LinkedIn portrait with flattering soft three-point studio lighting, subtle warm skin tone balance, gently softened fatigue lines, and crisp natural eye catchlights, while preserving the exact same person and hair'
     );
+    if (!choosesBackground) {
+      extraEnglishDirectives.push('a clean softly vignetted slate-blue/gray studio portrait backdrop');
+    }
+    if (!changesClothes) extraEnglishDirectives.push('preserve the existing attire');
   }
 
   // 1. RYNKER, HUDLINJER & FORYNGELSE (med presis norsk gradering!)
@@ -211,27 +225,17 @@ export function parseSemanticStudioIntent(
   }
 
   // 7. KLÆR- OG BAKGRUNNS-OVERSTYRING (hindrer at LinkedIn-pakker overkjører brukerens egen beskjed!)
-  const focusWithoutTieNegation = focusText.replace(
-    /\b(?:uten|ikke(?:\s+ha)?|dropp|fjern|ta\s+(?:av|bort|vekk))\s+slips(?:et)?\b/giu,
-    ''
-  );
-
-  if (
-    /\b(?:behold|ikke\s+(?:bytt|skift|endre)|samme)\s+(?:klær(?:ne)?|antrekk(?:et)?|genser(?:en)?|skjort(?:a|en)|jakk(?:a|en))\b/iu.test(
-      focusText
-    )
-  ) {
+  if (KEEP_CLOTHES_RE.test(focusText)) {
+    retouch.clothesFromText = true;
     retouch.keepOriginalClothes = true;
     actionsNo.push('Beholder eksisterende klær fra bildet');
     extraEnglishDirectives.push('keep the exact original clothing from the input photo unchanged');
-  } else if (
-    trimmedNote &&
-    /\b(?:blazer|dressjakke|dress|skjorte|genser|pologenser|merinogenser|hettegenser|t-skjorte|kjole|bluse|frakk|jakke|cardigan|bunad)\b/iu.test(
-      focusWithoutTieNegation
-    )
-  ) {
+  } else if (trimmedNote && GARMENT_RE.test(withoutTieNegation(focusText))) {
     retouch.customClothesNo = trimmedNote;
     actionsNo.push(`Eget klesvalg: «${trimmedNote.slice(0, 42)}»`);
+  } else if (CHANGE_CLOTHES_RE.test(focusText)) {
+    retouch.clothesFromText = true;
+    actionsNo.push('Bytter klær');
   }
 
   if (
