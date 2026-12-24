@@ -2,38 +2,50 @@ import React, { useMemo, useRef, useState } from 'react';
 import { GENRES, LENSES } from '@agents/studio-graph/catalog';
 import { GenreId } from '@agents/types';
 import {
+  Check,
   Database,
   Download,
   FileDown,
   FileUp,
+  FolderPlus,
   Heart,
   Search,
   SlidersHorizontal,
   Sparkles,
   Trash2,
 } from 'lucide-react';
-import { StudioImageItem } from '../types/studio';
+import { exportContactSheet } from '../services/export';
+import { ProjectSpec, StudioImageItem } from '../types/studio';
 
 interface GalleryViewProps {
   items: StudioImageItem[];
+  projects: ProjectSpec[];
   onUseRecipeInStudio: (item: StudioImageItem) => void;
   onOpenInDarkroom: (item: StudioImageItem) => void;
   onToggleFavorite: (id: string) => void;
   onDeleteItem: (id: string) => void;
   onExportLibraryJson?: () => void;
   onImportLibraryJson?: (file: File) => void;
+  onCreateProject?: (name: string) => void;
+  onAssignProject?: (itemId: string, projectId: string | null) => void;
 }
 
 export const GalleryView: React.FC<GalleryViewProps> = ({
   items,
+  projects,
   onUseRecipeInStudio,
   onOpenInDarkroom,
   onToggleFavorite,
   onDeleteItem,
   onExportLibraryJson,
   onImportLibraryJson,
+  onCreateProject,
+  onAssignProject,
 }) => {
   const [genreFilter, setGenreFilter] = useState<'all' | 'favorites' | GenreId>('all');
+  const [projectFilter, setProjectFilter] = useState<string>('all');
+  const [showNewProject, setShowNewProject] = useState(false);
+  const [newProjectName, setNewProjectName] = useState('');
   const [query, setQuery] = useState('');
   const importRef = useRef<HTMLInputElement>(null);
 
@@ -47,6 +59,9 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
       ) {
         return false;
       }
+      if (projectFilter !== 'all' && (item.projectId || 'none') !== projectFilter) {
+        return false;
+      }
       if (query.trim()) {
         const q = query.toLowerCase();
         return (
@@ -57,7 +72,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
       }
       return true;
     });
-  }, [items, genreFilter, query]);
+  }, [items, genreFilter, projectFilter, query]);
 
   return (
     <div className="max-w-[1440px] mx-auto p-4 lg:p-6 space-y-6">
@@ -85,6 +100,15 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
               >
                 <FileDown className="w-3.5 h-3.5 text-indigo-400" />
                 <span>Sikkerhetskopi (.json)</span>
+              </button>
+            )}
+            {filtered.length > 0 && (
+              <button
+                onClick={() => exportContactSheet(filtered, 'ImageCreator Kontaktkort')}
+                className="px-3 py-2 rounded-xl bg-[#090B11] hover:bg-white/[0.06] border border-white/10 text-xs text-zinc-200 flex items-center gap-1.5"
+              >
+                <FileDown className="w-3.5 h-3.5 text-amber-400" />
+                <span>Kontaktkort ({filtered.length})</span>
               </button>
             )}
             {onImportLibraryJson && (
@@ -161,6 +185,78 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
             </button>
           ))}
         </div>
+
+        {/* Prosjekt / Samlings-piller */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 pt-1 border-t border-white/[0.06]">
+          <button
+            onClick={() => setProjectFilter('all')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition ${
+              projectFilter === 'all'
+                ? 'bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/40'
+                : 'bg-[#0C0F18] text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            Alle prosjekter
+          </button>
+
+          {projects.map((p) => (
+            <button
+              key={p.id}
+              onClick={() => setProjectFilter(p.id)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap flex items-center gap-1.5 transition ${
+                projectFilter === p.id
+                  ? 'bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/40'
+                  : 'bg-[#0C0F18] text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              <span
+                className="w-2 h-2 rounded-full"
+                style={{ backgroundColor: p.color }}
+              />
+              {p.name}
+            </button>
+          ))}
+
+          {onCreateProject &&
+            (showNewProject ? (
+              <span className="flex items-center gap-1.5">
+                <input
+                  autoFocus
+                  value={newProjectName}
+                  onChange={(e) => setNewProjectName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && newProjectName.trim()) {
+                      onCreateProject(newProjectName);
+                      setNewProjectName('');
+                      setShowNewProject(false);
+                    }
+                  }}
+                  placeholder="Prosjektnavn…"
+                  className="bg-[#090B11] border border-white/[0.1] rounded-lg px-2 py-1.5 text-xs text-zinc-200 w-36 focus:outline-none focus:border-indigo-400"
+                />
+                <button
+                  onClick={() => {
+                    if (newProjectName.trim()) {
+                      onCreateProject(newProjectName);
+                      setNewProjectName('');
+                      setShowNewProject(false);
+                    }
+                  }}
+                  className="p-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                </button>
+              </span>
+            ) : (
+              <button
+                onClick={() => setShowNewProject(true)}
+                className="px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap flex items-center gap-1.5 bg-[#0C0F18] text-zinc-400 hover:text-emerald-200"
+              >
+                <FolderPlus className="w-3.5 h-3.5" />
+                Nytt prosjekt
+              </button>
+            ))}
+        </div>
       </div>
 
       {/* Bildegitter */}
@@ -230,6 +326,29 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                       «{item.promptNo}»
                     </p>
                   </div>
+
+                  {onAssignProject && (
+                    <div className="flex items-center gap-1.5 pt-1">
+                      <FolderPlus className="w-3 h-3 text-zinc-500 shrink-0" />
+                      <select
+                        value={item.projectId || 'none'}
+                        onChange={(e) =>
+                          onAssignProject(
+                            item.id,
+                            e.target.value === 'none' ? null : e.target.value
+                          )
+                        }
+                        className="bg-[#0C0F18] border border-white/[0.08] rounded-lg px-2 py-1 text-[10px] text-zinc-300 focus:outline-none focus:border-indigo-400"
+                      >
+                        <option value="none">Ingen samling</option>
+                        {projects.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
 
                   <div className="space-y-3 pt-2 border-t border-white/[0.06]">
                     <div className="flex items-center justify-between text-[10px] font-mono text-zinc-500">

@@ -10,6 +10,7 @@ const entries = [
   { in: 'server/vercel/remove-bg.ts', out: 'api/remove-bg.js' },
   { in: 'server/vercel/video.ts', out: 'api/video.js' },
   { in: 'server/vercel/critic.ts', out: 'api/critic.js' },
+  { in: 'server/vercel/upscale.ts', out: 'api/upscale.js' },
 ];
 
 for (const entry of entries) {
