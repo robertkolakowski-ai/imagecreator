@@ -23,7 +23,7 @@ export const UndoDeleteToast: React.FC<UndoDeleteToastProps> = ({
   return (
     <div
       role="status"
-      className="fixed inset-x-4 bottom-4 z-50 flex justify-center pointer-events-none"
+      className="fixed inset-x-4 bottom-[calc(1rem+var(--bottom-nav))] z-50 flex justify-center pointer-events-none"
     >
       {count > 0 && (
         <div className="pointer-events-auto flex items-center gap-4 rounded-xl bg-zinc-100 pl-4 pr-2 py-1 text-sm text-zinc-900 shadow-2xl">

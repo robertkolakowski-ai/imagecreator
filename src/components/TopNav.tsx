@@ -14,6 +14,7 @@ import {
   Unlock,
 } from 'lucide-react';
 import { MainTabId, ProviderApiKeys } from '../types/studio';
+import { MOBILE_TITLES } from './MobileNav';
 
 interface TopNavProps {
   activeTab: MainTabId;
@@ -71,17 +72,20 @@ export const TopNav: React.FC<TopNavProps> = ({
   const isSettingsSection = activeTab === 'economy';
 
   return (
-    <header className="sticky top-0 z-40 h-14 border-b border-white/[0.07] bg-[#090B11]/95 backdrop-blur-xl px-3 lg:px-5 flex items-center justify-between gap-2">
+    <header className="sticky top-0 z-40 min-h-14 pt-[env(safe-area-inset-top)] border-b border-white/[0.07] bg-[#090B11]/95 backdrop-blur-xl px-3 lg:px-5 flex items-center justify-between gap-2">
       {/* Venstre: Merkevare */}
       <div className="flex items-center gap-2.5 shrink-0">
+        <h1 className="lg:hidden pl-1 text-lg font-semibold tracking-tight">
+          {MOBILE_TITLES[activeTab]}
+        </h1>
         <button
           onClick={() => onSelectTab('studio')}
-          className="flex items-center gap-2 group text-left focus:outline-none"
+          className="hidden lg:flex items-center gap-2 group text-left focus:outline-none"
         >
           <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 via-indigo-600 to-violet-600 flex items-center justify-center shadow-lg shadow-indigo-500/20 ring-1 ring-white/15">
             <Aperture className="w-4 h-4 text-white" />
           </div>
-          <div className="leading-tight hidden md:block">
+          <div className="leading-tight">
             <div className="flex items-center gap-1.5">
               <span className="font-semibold text-sm tracking-tight text-zinc-100">
                 ImageCreator
@@ -95,7 +99,7 @@ export const TopNav: React.FC<TopNavProps> = ({
       </div>
 
       {/* Midten: KUN kreative bilde- og videoarbeidsrom */}
-      <nav className="flex items-center gap-1 bg-[#0E111A] p-1 rounded-xl border border-white/[0.07] overflow-x-auto max-w-full">
+      <nav className="hidden lg:flex items-center gap-1 bg-[#0E111A] p-1 rounded-xl border border-white/[0.07] overflow-x-auto max-w-full">
         {creativeTabs.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
@@ -159,7 +163,7 @@ export const TopNav: React.FC<TopNavProps> = ({
         <button
           onClick={() => onSelectTab('overview')}
           title="Brukerveiledning, AI-modeller og teknisk arkitektur"
-          className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-medium transition ${
+          className={`hidden lg:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-medium transition ${
             isGuideSection
               ? 'bg-indigo-500/20 border-indigo-400/50 text-white'
               : 'bg-[#111420] border-white/[0.07] text-zinc-300 hover:text-white hover:border-white/15'
@@ -172,7 +176,7 @@ export const TopNav: React.FC<TopNavProps> = ({
         <button
           onClick={() => onSelectTab('economy')}
           title="App-innstillinger, API-nøkler og kostnadsoversikt"
-          className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-medium transition ${
+          className={`hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-medium transition ${
             isSettingsSection
               ? 'bg-indigo-500/20 border-indigo-400/50 text-white'
               : 'bg-[#111420] border-white/[0.07] text-zinc-200 hover:border-white/20'

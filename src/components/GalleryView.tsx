@@ -12,6 +12,7 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
+import { saveMedia } from '../services/saveImage';
 import { StudioImageItem } from '../types/studio';
 
 interface GalleryViewProps {
@@ -67,7 +68,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
       {/* Toppfilter & Søk */}
       <div className="studio-surface rounded-2xl p-5 space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
+          <div className="max-lg:hidden">
             <h1 className="text-lg font-semibold text-white flex items-center gap-2">
               <span>Studio-galleri & Høykapasitets Arkiv</span>
               <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 inline-flex items-center gap-1">
@@ -87,10 +88,10 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
             {onExportLibraryJson && (
               <button
                 onClick={onExportLibraryJson}
-                className="px-3 py-2 rounded-xl bg-[#090B11] hover:bg-white/[0.06] border border-white/10 text-xs text-zinc-200 flex items-center gap-1.5"
+                className="max-lg:flex-1 justify-center whitespace-nowrap px-3 py-2 rounded-xl bg-[#090B11] hover:bg-white/[0.06] border border-white/10 text-xs text-zinc-200 flex items-center gap-1.5"
               >
                 <FileDown className="w-3.5 h-3.5 text-indigo-400" />
-                <span>Sikkerhetskopi (.json)</span>
+                <span>Sikkerhetskopi<span className="max-lg:hidden"> (.json)</span></span>
               </button>
             )}
             {onImportLibraryJson && (
@@ -107,15 +108,15 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                 />
                 <button
                   onClick={() => importRef.current?.click()}
-                  className="px-3 py-2 rounded-xl bg-[#090B11] hover:bg-white/[0.06] border border-white/10 text-xs text-zinc-200 flex items-center gap-1.5"
+                  className="max-lg:flex-1 justify-center whitespace-nowrap px-3 py-2 rounded-xl bg-[#090B11] hover:bg-white/[0.06] border border-white/10 text-xs text-zinc-200 flex items-center gap-1.5"
                 >
                   <FileUp className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Importer (.json)</span>
+                  <span>Importer<span className="max-lg:hidden"> (.json)</span></span>
                 </button>
               </>
             )}
 
-            <div className="relative w-full sm:w-64">
+            <div className="relative order-first lg:order-none w-full lg:w-64">
               <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
@@ -266,6 +267,11 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                       <a
                         href={item.imageUrl}
                         download={`imagecreator-${item.seed}.jpg`}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          void saveMedia(item.imageUrl, `imagecreator-${item.seed}.jpg`);
+                        }}
+                        aria-label={`Last ned ${item.title}`}
                         className="p-2 rounded-xl bg-[#141826] hover:bg-white/10 text-zinc-300 border border-white/[0.08]"
                         title="Last ned bilde"
                       >

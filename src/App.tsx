@@ -6,10 +6,12 @@ import { AccountMenu } from './components/AccountMenu';
 import { AuthProvider, useAuth } from './components/AuthProvider';
 import { GuestLibraryBanner } from './components/GuestLibraryBanner';
 import { StudioFormState, StudioView } from './components/StudioView';
+import { MobileNav } from './components/MobileNav';
 import { TopNav } from './components/TopNav';
 import { UndoDeleteToast } from './components/UndoDeleteToast';
 import { DeletedItem, restoreDeletedItems } from './services/deletedItems';
 import { restoreStudioForm } from './services/restoreStudioForm';
+import { useTabHistory } from './services/useTabHistory';
 import { SHOWCASE_PRESETS } from './data/presets';
 import { BUILT_IN_PRO_RECIPES } from './data/recipes';
 import {
@@ -115,7 +117,7 @@ interface WorkspaceProps {
 
 const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => {
   const { approved } = useAuth();
-  const [activeTab, setActiveTab] = useState<MainTabId>('studio');
+  const [activeTab, setActiveTab] = useTabHistory('studio');
   const [videoExternalPrompt, setVideoExternalPrompt] = useState<string | null>(null);
   const [darkroomTool, setDarkroomTool] = useState<DarkroomToolTab>('grade');
   const [dbHydrated, setDbHydrated] = useState(false);
@@ -321,7 +323,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
     allItems.find((it) => it.id === selectedId) ?? allItems[0];
 
   const [studioForm, setStudioForm] = useState<StudioFormState>({
-    prompt: SHOWCASE_PRESETS[0].promptNo,
+    prompt: '',
     negativePrompt: '',
     genre: 'photorealism',
     qualityTier: 'free',
@@ -622,7 +624,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
   };
 
   return (
-    <div className="min-h-screen bg-[#07080C] text-zinc-100 flex flex-col">
+    <div className="min-h-screen bg-[#07080C] text-zinc-100 flex flex-col pb-[var(--bottom-nav)]">
       <TopNav
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -864,6 +866,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
         </Suspense>
       </div>
 
+      <MobileNav activeTab={activeTab} onSelectTab={setActiveTab} />
       <UndoDeleteToast
         count={deletedItems.length}
         onUndo={handleUndoDelete}
