@@ -7,10 +7,14 @@ interface TabState {
 
 /** Aktiv side som følger tilbakeknappen, så den går ett steg tilbake i stedet for å lukke appen. */
 export function useTabHistory(initial: MainTabId): [MainTabId, (tab: MainTabId) => void] {
-  const [tab, setTab] = useState<MainTabId>(initial);
+  const [tab, setTab] = useState<MainTabId>(
+    // Beholdes ved oppfriskning, så man havner på siden man var på.
+    () => (window.history.state as TabState | null)?.tab ?? initial
+  );
 
   useEffect(() => {
-    window.history.replaceState({ ...window.history.state, tab: initial }, '');
+    const state = window.history.state as TabState | null;
+    if (!state?.tab) window.history.replaceState({ ...state, tab: initial }, '');
     const onPopState = (event: PopStateEvent) =>
       setTab((event.state as TabState | null)?.tab ?? initial);
     window.addEventListener('popstate', onPopState);
