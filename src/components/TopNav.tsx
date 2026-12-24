@@ -23,6 +23,7 @@ interface TopNavProps {
   apiKeys: ProviderApiKeys;
   serverPinProtected?: boolean;
   serverPinUnlocked?: boolean;
+  account?: React.ReactNode;
 }
 
 export const TopNav: React.FC<TopNavProps> = ({
@@ -33,6 +34,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   apiKeys,
   serverPinProtected = false,
   serverPinUnlocked = true,
+  account,
 }) => {
   const hasProKey = Boolean(
     apiKeys.falKey.trim() ||
@@ -193,6 +195,7 @@ export const TopNav: React.FC<TopNavProps> = ({
             </span>
           )}
         </button>
+        {account}
       </div>
     </header>
   );

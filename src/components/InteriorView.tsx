@@ -1,9 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { ImagePlus, Sofa, Sparkles } from 'lucide-react';
 import { buildInteriorPrompt, INTERIOR_FIELDS } from '../services/interiorBrief';
+import { scopedName } from '../services/storageDb';
+import { markDeleted } from '../services/librarySync';
 import { deleteInteriorProject, listInteriorProjects, saveInteriorProject, type InteriorProject } from '../services/interiorProjects';
 
 interface Props {
+  userId: string | null;
+  cloudSaved: boolean;
+  /** Øker når prosjekter er hentet fra eller fjernet av kontoen. */
+  pulledVersion: number;
+  onProjectsChanged: () => void;
   onOpenStudio: (image: string | null, prompt: string) => void;
 }
 
@@ -32,7 +39,8 @@ async function preparePhoto(file: File): Promise<string> {
   }
 }
 
-export const InteriorView: React.FC<Props> = ({ onOpenStudio }) => {
+export const InteriorView: React.FC<Props> = ({ userId, cloudSaved, pulledVersion, onProjectsChanged, onOpenStudio }) => {
+  const savedText = cloudSaved ? 'Prosjektet er lagret, og følger med kontoen din.' : 'Prosjektet er lagret lokalt i denne nettleseren.';
   const [photo, setPhoto] = useState<string | null>(null);
   const [style, setStyle] = useState(STYLES[0]);
   const [wishes, setWishes] = useState('');
@@ -54,10 +62,10 @@ export const InteriorView: React.FC<Props> = ({ onOpenStudio }) => {
   const [projectBusy, setProjectBusy] = useState(false);
 
   async function refreshProjects() {
-    try { setProjects(await listInteriorProjects()); }
+    try { setProjects(await listInteriorProjects(userId)); }
     catch { setSaveMessage('Kunne ikke åpne lokal prosjektlagring.'); }
   }
-  useEffect(() => { void refreshProjects(); }, []);
+  useEffect(() => { void refreshProjects(); }, [pulledVersion]);
   function snapshot(id: string): InteriorProject {
     return {id, name: projectName.trim() || 'Mitt rom', photo, style, wishes, keep, room, colors, budget, dimensions, intensity, concept, palette, materials, light, framing, updatedAt: new Date().toISOString()};
   }
@@ -65,8 +73,8 @@ export const InteriorView: React.FC<Props> = ({ onOpenStudio }) => {
     setProjectBusy(true);
     try {
       const id = (!asNew && projectId) || crypto.randomUUID();
-      await saveInteriorProject(snapshot(id));
-      setProjectId(id); await refreshProjects(); setSaveMessage('Prosjektet er lagret lokalt i denne nettleseren.');
+      await saveInteriorProject(snapshot(id), userId); onProjectsChanged();
+      setProjectId(id); await refreshProjects(); setSaveMessage(savedText);
     } catch { setSaveMessage('Kunne ikke lagre prosjektet. Kontroller lagring og ledig plass.'); }
     finally { setProjectBusy(false); }
   }
@@ -78,10 +86,11 @@ export const InteriorView: React.FC<Props> = ({ onOpenStudio }) => {
     setSaveMessage('Prosjektet er åpnet.');
   }
   async function removeProject(id: string) {
-    if (!window.confirm('Slette dette lagrede prosjektet fra nettleseren?')) return;
+    if (!window.confirm(cloudSaved ? 'Slette dette prosjektet fra kontoen din?' : 'Slette dette lagrede prosjektet fra nettleseren?')) return;
     setProjectBusy(true);
     try {
-      await deleteInteriorProject(id); if (projectId === id) setProjectId(null);
+      if (userId) await markDeleted(userId, 'interior', id);
+      await deleteInteriorProject(id, userId); onProjectsChanged(); if (projectId === id) setProjectId(null);
       await refreshProjects(); setSaveMessage('Prosjektet er slettet.');
     } catch { setSaveMessage('Kunne ikke slette prosjektet.'); }
     finally { setProjectBusy(false); }
@@ -95,13 +104,13 @@ export const InteriorView: React.FC<Props> = ({ onOpenStudio }) => {
 
   function saveProject() {
     try {
-      localStorage.setItem('imagecreator_interior_project_v1', JSON.stringify({photo, style, wishes, keep, room, colors, budget, dimensions, intensity, concept, palette, materials, light, framing}));
+      localStorage.setItem(scopedName('imagecreator_interior_project_v1', userId), JSON.stringify({photo, style, wishes, keep, room, colors, budget, dimensions, intensity, concept, palette, materials, light, framing}));
       setSaveMessage('Prosjektet er lagret lokalt i denne nettleseren.');
     } catch { setSaveMessage('Kunne ikke lagre: nettleseren har kanskje ikke nok lagringsplass.'); }
   }
   function loadProject() {
     try {
-      const raw = localStorage.getItem('imagecreator_interior_project_v1');
+      const raw = localStorage.getItem(scopedName('imagecreator_interior_project_v1', userId));
       if (!raw) { setSaveMessage('Ingen lagret skisse funnet.'); return; }
       const p = JSON.parse(raw);
       setPhoto(typeof p.photo === 'string' ? p.photo : null);
@@ -178,7 +187,7 @@ export const InteriorView: React.FC<Props> = ({ onOpenStudio }) => {
           <label className="block space-y-1.5 text-sm text-zinc-300">Konsept<select className={inputClass} value={concept} onChange={e => setConcept(e.target.value)}>{['Balansert', 'Rimelig oppfriskning', 'Familievennlig', 'Omfattende redesign'].map(s => <option key={s}>{s}</option>)}</select></label>
           <label className="block space-y-1.5 text-sm text-zinc-300">Prosjektnavn<input className={inputClass} value={projectName} onChange={e => setProjectName(e.target.value)} /></label>
           <div className="flex flex-wrap gap-2"><button type="button" disabled={projectBusy} onClick={() => void saveNamedProject()} className="rounded-xl bg-indigo-600 px-3 py-2 text-sm text-white disabled:opacity-40">Lagre prosjekt</button><button type="button" disabled={projectBusy} onClick={() => void saveNamedProject(true)} className="rounded-xl bg-white/10 px-3 py-2 text-sm text-white disabled:opacity-40">Lagre som nytt</button><button type="button" onClick={exportProject} className="rounded-xl bg-white/10 px-3 py-2 text-sm text-white">Eksporter JSON</button></div>
-          <p className="text-xs text-zinc-500">Prosjekter lagres lokalt i nettleseren. JSON-eksporten inneholder rombildet og ønskene dine.</p>
+          <p className="text-xs text-zinc-500">{cloudSaved ? 'Prosjekter lagres i kontoen din.' : 'Prosjekter lagres lokalt i nettleseren.'} JSON-eksporten inneholder rombildet og ønskene dine.</p>
           {projects.length > 0 && <div className="space-y-2"><h3 className="text-sm text-zinc-200">Lagrede prosjekter</h3>{projects.map(p => <div key={p.id} className="flex items-center gap-2 rounded-lg bg-white/5 p-2 text-sm"><span className="flex-1 truncate text-zinc-200">{p.name}</span><button type="button" onClick={() => openProject(p)} className="text-indigo-300">Åpne</button><button type="button" disabled={projectBusy} onClick={() => void removeProject(p.id)} className="text-zinc-400">Slett</button></div>)}</div>}
           <div className="flex flex-wrap gap-2"><button type="button" onClick={saveProject} className="rounded-xl bg-white/10 px-3 py-2 text-sm text-white">Lagre enkel skisse (eldre format)</button><button type="button" onClick={loadProject} className="rounded-xl bg-white/10 px-3 py-2 text-sm text-white">Åpne eldre skisse</button></div>
           {saveMessage && <p role="status" className="text-xs text-zinc-300">{saveMessage}</p>}
