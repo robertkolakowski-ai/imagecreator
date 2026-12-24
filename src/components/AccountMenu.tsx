@@ -50,10 +50,10 @@ export const AccountMenu: React.FC<AccountMenuProps> = (props) => {
         onClick={() => setOpen(!open)}
         aria-expanded={open}
         aria-label={user ? `Min konto. Innlogget som ${displayName(user)}` : 'Logg inn'}
-        className={`flex items-center gap-2 rounded-xl border text-xs font-medium transition ${
+        className={`items-center gap-2 rounded-xl border text-xs font-medium transition ${
           user
-            ? 'bg-[#111420] border-white/[0.07] text-zinc-100 hover:border-white/20 p-1 lg:pr-3'
-            : 'bg-indigo-600 border-indigo-400/50 text-white hover:bg-indigo-500 px-2.5 py-1.5'
+            ? 'flex bg-[#111420] border-white/[0.07] text-zinc-100 hover:border-white/20 p-1 lg:pr-3'
+            : 'hidden lg:flex bg-indigo-600 border-indigo-400/50 text-white hover:bg-indigo-500 px-2.5 py-1.5'
         }`}
       >
         {user ? (
