@@ -42,6 +42,7 @@ Lenken må åpnes i samme nettleser som den ble bestilt fra.
 
 - Nettleseren har en kopi per bruker. Den synkroniseres ved oppstart, etter endringer og når vinduet får fokus.
 - Endres det samme på to enheter samtidig, vinner den som lagrer sist.
+- Når innlogging er satt opp, åpner appen med en velkomstside. Man kan fortsette uten konto. Valget gjelder til fanen lukkes.
 - Logger du ut, slettes kopien fra nettleseren hvis alt er lagret i skyen. Ellers blir den liggende til neste innlogging.
 - API-nøkler lagres fortsatt bare i nettleseren, men hver konto har sine egne der.
 - Databasen håndhever at ingen kan lese andres rader eller filer (RLS). Den som eier Supabase-prosjektet, har teknisk tilgang til alt.
