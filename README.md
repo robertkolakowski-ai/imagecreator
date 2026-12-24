@@ -39,6 +39,12 @@ npm start
 
 ---
 
+## 3. Innlogging for flere brukere (valgfritt)
+
+Med Supabase får hver bruker sitt eget bibliotek på alle enheter. Se [docs/innlogging.md](docs/innlogging.md).
+
+---
+
 ## Høydepunkter i arkitekturen
 
 - **Dobbel Agent Graph-arkitektur (`agents/`):**

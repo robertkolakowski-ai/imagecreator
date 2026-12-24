@@ -4,13 +4,27 @@ const DB_NAME = 'imagecreator_studio_db_v2';
 const STORE_NAME = 'gallery_items';
 const LEGACY_LOCALSTORAGE_KEY = 'imagecreator_user_items_v1';
 
-function openGalleryDb(): Promise<IDBDatabase> {
+/** Innloggede brukere har egne baser, slik at flere kan dele samme nettleser. Uten konto: gammelt navn. */
+export function scopedName(name: string, userId: string | null): string {
+  return userId ? `${name}:${userId}` : name;
+}
+
+export function deleteDatabase(name: string): Promise<void> {
+  return new Promise((resolve) => {
+    const req = indexedDB.deleteDatabase(name);
+    req.onsuccess = () => resolve();
+    req.onerror = () => resolve();
+    req.onblocked = () => resolve();
+  });
+}
+
+function openGalleryDb(userId: string | null): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {
       reject(new Error('IndexedDB ikke støttet'));
       return;
     }
-    const req = indexedDB.open(DB_NAME, 1);
+    const req = indexedDB.open(scopedName(DB_NAME, userId), 1);
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains(STORE_NAME)) {
@@ -26,10 +40,10 @@ function openGalleryDb(): Promise<IDBDatabase> {
  * Laster alle brukerens høyoppløselige bilder fra IndexedDB (ubegrenset plass i forhold til localStorage),
  * og migrerer automatisk eventuelle eldre bilder fra localStorage ved første oppstart.
  */
-export async function loadAllStoredUserItems(): Promise<StudioImageItem[]> {
+export async function loadAllStoredUserItems(userId: string | null): Promise<StudioImageItem[]> {
   let legacyItems: StudioImageItem[] = [];
   try {
-    const raw = localStorage.getItem(LEGACY_LOCALSTORAGE_KEY);
+    const raw = userId ? null : localStorage.getItem(LEGACY_LOCALSTORAGE_KEY);
     if (raw) {
       legacyItems = JSON.parse(raw) as StudioImageItem[];
     }
@@ -38,7 +52,7 @@ export async function loadAllStoredUserItems(): Promise<StudioImageItem[]> {
   }
 
   try {
-    const db = await openGalleryDb();
+    const db = await openGalleryDb(userId);
     const dbItems = await new Promise<StudioImageItem[]>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readonly');
       const store = tx.objectStore(STORE_NAME);
@@ -49,7 +63,7 @@ export async function loadAllStoredUserItems(): Promise<StudioImageItem[]> {
     db.close();
 
     if (dbItems.length === 0 && legacyItems.length > 0) {
-      await saveAllStoredUserItems(legacyItems);
+      await saveAllStoredUserItems(legacyItems, userId);
       return legacyItems;
     }
 
@@ -61,16 +75,16 @@ export async function loadAllStoredUserItems(): Promise<StudioImageItem[]> {
   }
 }
 
-export async function saveAllStoredUserItems(items: StudioImageItem[]): Promise<void> {
+export async function saveAllStoredUserItems(items: StudioImageItem[], userId: string | null): Promise<void> {
   // Behold de 4 nyeste som lettvekts sikkerhetskopi i localStorage hvis det er plass
   try {
-    localStorage.setItem(LEGACY_LOCALSTORAGE_KEY, JSON.stringify(items.slice(0, 4)));
+    if (!userId) localStorage.setItem(LEGACY_LOCALSTORAGE_KEY, JSON.stringify(items.slice(0, 4)));
   } catch {
     // Ignorer hvis localStorage er full – IndexedDB håndterer alle bildene!
   }
 
   try {
-    const db = await openGalleryDb();
+    const db = await openGalleryDb(userId);
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readwrite');
       const store = tx.objectStore(STORE_NAME);
@@ -128,13 +142,13 @@ export async function parseImportedStudioLibraryJson(
 const RECIPE_DB = 'imagecreator_recipes_db_v1';
 const RECIPE_STORE = 'recipes';
 
-function openRecipesDb(): Promise<IDBDatabase> {
+function openRecipesDb(userId: string | null): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {
       reject(new Error('IndexedDB ikke støttet'));
       return;
     }
-    const req = indexedDB.open(RECIPE_DB, 1);
+    const req = indexedDB.open(scopedName(RECIPE_DB, userId), 1);
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains(RECIPE_STORE)) {
@@ -148,11 +162,11 @@ function openRecipesDb(): Promise<IDBDatabase> {
 
 const LEGACY_RECIPE_KEY = 'imagecreator_user_recipes_v1';
 
-export async function loadAllRecipes(): Promise<StudioRecipe[]> {
+export async function loadAllRecipes(userId: string | null): Promise<StudioRecipe[]> {
   try {
-    const raw = localStorage.getItem(LEGACY_RECIPE_KEY);
+    const raw = userId ? null : localStorage.getItem(LEGACY_RECIPE_KEY);
     const legacy = raw ? (JSON.parse(raw) as StudioRecipe[]) : [];
-    const db = await openRecipesDb();
+    const db = await openRecipesDb(userId);
     const dbItems = await new Promise<StudioRecipe[]>((resolve, reject) => {
       const tx = db.transaction(RECIPE_STORE, 'readonly');
       const store = tx.objectStore(RECIPE_STORE);
@@ -163,13 +177,13 @@ export async function loadAllRecipes(): Promise<StudioRecipe[]> {
     });
     db.close();
     if (dbItems.length === 0 && legacy.length > 0) {
-      await saveAllRecipes(legacy);
+      await saveAllRecipes(legacy, userId);
       return legacy;
     }
     return dbItems;
   } catch {
     try {
-      const raw = localStorage.getItem(LEGACY_RECIPE_KEY);
+      const raw = userId ? null : localStorage.getItem(LEGACY_RECIPE_KEY);
       return raw ? (JSON.parse(raw) as StudioRecipe[]) : [];
     } catch {
       return [];
@@ -177,14 +191,14 @@ export async function loadAllRecipes(): Promise<StudioRecipe[]> {
   }
 }
 
-export async function saveAllRecipes(items: StudioRecipe[]): Promise<void> {
+export async function saveAllRecipes(items: StudioRecipe[], userId: string | null): Promise<void> {
   try {
-    localStorage.setItem(LEGACY_RECIPE_KEY, JSON.stringify(items.slice(0, 8)));
+    if (!userId) localStorage.setItem(LEGACY_RECIPE_KEY, JSON.stringify(items.slice(0, 8)));
   } catch {
     // Ignorer
   }
   try {
-    const db = await openRecipesDb();
+    const db = await openRecipesDb(userId);
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(RECIPE_STORE, 'readwrite');
       const store = tx.objectStore(RECIPE_STORE);
@@ -197,4 +211,9 @@ export async function saveAllRecipes(items: StudioRecipe[]): Promise<void> {
   } catch {
     // Ignorer i privat modus
   }
+}
+
+/** Fjerner brukerens bilder og oppskrifter fra denne nettleseren. */
+export async function deleteLocalLibrary(userId: string): Promise<void> {
+  await Promise.all([DB_NAME, RECIPE_DB].map((name) => deleteDatabase(scopedName(name, userId))));
 }
