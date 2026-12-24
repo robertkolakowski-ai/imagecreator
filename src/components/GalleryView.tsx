@@ -16,6 +16,8 @@ import { StudioImageItem } from '../types/studio';
 
 interface GalleryViewProps {
   items: StudioImageItem[];
+  /** Bildene lagres også i brukerens konto. */
+  cloudSaved?: boolean;
   onUseRecipeInStudio: (item: StudioImageItem) => void;
   onOpenInDarkroom: (item: StudioImageItem) => void;
   onToggleFavorite: (id: string) => void;
@@ -26,6 +28,7 @@ interface GalleryViewProps {
 
 export const GalleryView: React.FC<GalleryViewProps> = ({
   items,
+  cloudSaved = false,
   onUseRecipeInStudio,
   onOpenInDarkroom,
   onToggleFavorite,
@@ -69,11 +72,14 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
               <span>Studio-galleri & Høykapasitets Arkiv</span>
               <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 inline-flex items-center gap-1">
                 <Database className="w-3 h-3" />
-                IndexedDB Lagring
+                {cloudSaved ? 'Lagret i kontoen din' : 'IndexedDB Lagring'}
               </span>
             </h1>
             <p className="text-xs text-zinc-400">
-              Alle bilder lagres i full oppløsning i nettleserens IndexedDB. Du kan også ta sikkerhetskopi av hele biblioteket til fil (.json).
+              {cloudSaved
+                ? 'Bildene dine lagres i full oppløsning i kontoen din, og følger med når du logger inn på en annen enhet.'
+                : 'Alle bilder lagres i full oppløsning i nettleserens IndexedDB.'}{' '}
+              Du kan også ta sikkerhetskopi av hele biblioteket til fil (.json).
             </p>
           </div>
 
@@ -270,7 +276,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                         <button
                           onClick={() => onDeleteItem(item.id)}
                           className="p-2 rounded-xl bg-[#141826] hover:bg-rose-500/20 text-zinc-400 hover:text-rose-300 border border-white/[0.08]"
-                          title="Slett bildet"
+                          title={cloudSaved ? 'Slett fra kontoen din' : 'Slett fra lokal historikk'}
                           aria-label={`Slett ${item.title}`}
                         >
                           <Trash2 className="w-3.5 h-3.5" />

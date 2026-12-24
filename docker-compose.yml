@@ -1,6 +1,11 @@
 services:
   imagecreator:
-    build: .
+    build:
+      context: .
+      args:
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:-}
+        VITE_SUPABASE_PUBLISHABLE_KEY: ${VITE_SUPABASE_PUBLISHABLE_KEY:-}
+        VITE_AUTH_EMAIL: ${VITE_AUTH_EMAIL:-}
     container_name: imagecreator-studio
     restart: unless-stopped
     ports:

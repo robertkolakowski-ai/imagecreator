@@ -1,7 +1,10 @@
-import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { StudioGenerationRequest } from '@agents/types';
 import type { DarkroomToolTab } from './components/DarkroomView';
+import { AccountMenu } from './components/AccountMenu';
+import { AuthProvider, useAuth } from './components/AuthProvider';
+import { GuestLibraryBanner } from './components/GuestLibraryBanner';
 import { StudioFormState, StudioView } from './components/StudioView';
 import { TopNav } from './components/TopNav';
 import { UndoDeleteToast } from './components/UndoDeleteToast';
@@ -13,13 +16,26 @@ import {
   runStudioImageSynthesis,
   SynthesisProgressEvent,
 } from './services/imageEngine';
+import { moveGuestLibrary, STORAGE_KEYS_KEY, STORAGE_SPENT_KEY } from './services/guestLibrary';
 import {
+  deleteInteriorProject,
+  deleteLocalInteriorProjects,
+  listInteriorProjects,
+  saveInteriorProject,
+  type InteriorProject,
+} from './services/interiorProjects';
+import { clearSyncState, deleteAccount, forgetDeleted, markDeleted } from './services/librarySync';
+import { supabase } from './services/supabase';
+import { useLibrarySync } from './services/useLibrarySync';
+import {
+  deleteLocalLibrary,
   exportStudioLibraryJson,
   loadAllRecipes,
   loadAllStoredUserItems,
   parseImportedStudioLibraryJson,
   saveAllRecipes,
   saveAllStoredUserItems,
+  scopedName,
 } from './services/storageDb';
 import {
   DarkroomAdjustments,
@@ -72,8 +88,6 @@ const VideoStudioView = lazy(() =>
 );
 
 const STORAGE_ITEMS_KEY = 'imagecreator_user_items_v1';
-const STORAGE_KEYS_KEY = 'imagecreator_api_keys_v1';
-const STORAGE_SPENT_KEY = 'imagecreator_spent_nok_v1';
 
 const DEFAULT_API_KEYS: ProviderApiKeys = {
   activeProvider: 'builtin_free',
@@ -85,13 +99,29 @@ const DEFAULT_API_KEYS: ProviderApiKeys = {
   accessPin: '',
 };
 
-export const App: React.FC = () => {
+const byNewest = (a: StudioImageItem, b: StudioImageItem) =>
+  new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+
+/** Sletter kopien av kontoens innhold i denne nettleseren. API-nøklene blir liggende. */
+async function forgetLocalCopy(userId: string): Promise<void> {
+  await Promise.all([deleteLocalLibrary(userId), deleteLocalInteriorProjects(userId), clearSyncState(userId)]);
+}
+
+interface WorkspaceProps {
+  /** null uten innlogging. Komponenten monteres på nytt når brukeren skifter. */
+  userId: string | null;
+  onMoveGuestLibrary: () => void;
+}
+
+const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => {
+  const { approved } = useAuth();
   const [activeTab, setActiveTab] = useState<MainTabId>('studio');
   const [videoExternalPrompt, setVideoExternalPrompt] = useState<string | null>(null);
   const [darkroomTool, setDarkroomTool] = useState<DarkroomToolTab>('grade');
   const [dbHydrated, setDbHydrated] = useState(false);
 
   const [userItems, setUserItems] = useState<StudioImageItem[]>(() => {
+    if (userId) return [];
     try {
       const raw = localStorage.getItem(STORAGE_ITEMS_KEY);
       return raw ? (JSON.parse(raw) as StudioImageItem[]) : [];
@@ -111,7 +141,7 @@ export const App: React.FC = () => {
 
   const [apiKeys, setApiKeys] = useState<ProviderApiKeys>(() => {
     try {
-      const raw = localStorage.getItem(STORAGE_KEYS_KEY);
+      const raw = localStorage.getItem(scopedName(STORAGE_KEYS_KEY, userId));
       return raw
         ? { ...DEFAULT_API_KEYS, ...(JSON.parse(raw) as Partial<ProviderApiKeys>) }
         : DEFAULT_API_KEYS;
@@ -121,11 +151,12 @@ export const App: React.FC = () => {
   });
 
   const [serverPinProtected, setServerPinProtected] = useState(false);
+  const [serverHasFalKey, setServerHasFalKey] = useState(false);
   const [serverPinUnlocked, setServerPinUnlocked] = useState(true);
 
   const [totalSpentNok, setTotalSpentNok] = useState<number>(() => {
     try {
-      return Number(localStorage.getItem(STORAGE_SPENT_KEY) || '0') || 0;
+      return Number(localStorage.getItem(scopedName(STORAGE_SPENT_KEY, userId)) || '0') || 0;
     } catch {
       return 0;
     }
@@ -134,7 +165,7 @@ export const App: React.FC = () => {
   // 1. Last høykapasitets-arkiv fra IndexedDB ved oppstart (og migrer eldre localStorage-bilder)
   useEffect(() => {
     let active = true;
-    loadAllStoredUserItems().then((stored) => {
+    loadAllStoredUserItems(userId).then((stored) => {
       if (!active) return;
       if (stored.length > 0) {
         setUserItems(stored);
@@ -149,13 +180,13 @@ export const App: React.FC = () => {
   // 2. Lagre alle brukerbilder i IndexedDB hver gang listen oppdateres
   useEffect(() => {
     if (!dbHydrated) return;
-    saveAllStoredUserItems(userItems).catch(() => {});
+    saveAllStoredUserItems(userItems, userId).catch(() => {});
   }, [userItems, dbHydrated]);
 
   // 2b. Last brukerens lagrede oppskrifter fra IndexedDB ved oppstart
   useEffect(() => {
     let active = true;
-    loadAllRecipes()
+    loadAllRecipes(userId)
       .then((stored) => {
         if (active) setUserRecipes(stored);
       })
@@ -171,13 +202,84 @@ export const App: React.FC = () => {
   // 2c. Persister brukerens oppskrifter ved endring
   useEffect(() => {
     if (!recipesHydrated) return;
-    saveAllRecipes(userRecipes).catch(() => {});
+    saveAllRecipes(userRecipes, userId).catch(() => {});
   }, [userRecipes, recipesHydrated]);
+
+  // 2d. Skylagring for innloggede og godkjente brukere
+  const cloudReady = Boolean(userId && approved);
+  const itemsRef = useRef(userItems);
+  itemsRef.current = userItems;
+  const recipesRef = useRef(userRecipes);
+  recipesRef.current = userRecipes;
+  const [projectsChanged, setProjectsChanged] = useState(0);
+  const [projectsPulled, setProjectsPulled] = useState(0);
+
+  const imageSync = useLibrarySync<StudioImageItem>({
+    userId, kind: 'image', active: cloudReady && dbHydrated, changeToken: userItems,
+    local: {
+      read: () => itemsRef.current,
+      put: (entry, unchanged) => setUserItems((prev) =>
+        unchanged(prev.find((it) => it.id === entry.id))
+          ? [...prev.filter((it) => it.id !== entry.id), entry].sort(byNewest)
+          : prev),
+      remove: (id) => setUserItems((prev) => prev.filter((it) => it.id !== id)),
+    },
+  });
+  const recipeSync = useLibrarySync<StudioRecipe>({
+    userId, kind: 'recipe', active: cloudReady && recipesHydrated, changeToken: userRecipes,
+    local: {
+      read: () => recipesRef.current,
+      put: (entry, unchanged) => setUserRecipes((prev) =>
+        unchanged(prev.find((it) => it.id === entry.id))
+          ? [...prev.filter((it) => it.id !== entry.id), entry].sort((a, b) => b.id.localeCompare(a.id))
+          : prev),
+      remove: (id) => setUserRecipes((prev) => prev.filter((it) => it.id !== id)),
+    },
+  });
+  const interiorSync = useLibrarySync<InteriorProject>({
+    userId, kind: 'interior', active: cloudReady, changeToken: projectsChanged,
+    local: {
+      read: () => listInteriorProjects(userId),
+      put: async (entry, unchanged) => {
+        const current = (await listInteriorProjects(userId)).find((p) => p.id === entry.id);
+        if (!unchanged(current)) return;
+        await saveInteriorProject(entry, userId);
+        setProjectsPulled((n) => n + 1);
+      },
+      remove: async (id) => {
+        await deleteInteriorProject(id, userId);
+        setProjectsPulled((n) => n + 1);
+      },
+    },
+  });
+  const syncs = [imageSync, recipeSync, interiorSync];
+  const syncStatus = !cloudReady ? 'off'
+    : syncs.some((s) => s.status === 'error') ? 'error'
+      : syncs.every((s) => s.status === 'synced') ? 'synced' : 'syncing';
+  const syncError = syncs.find((s) => s.error)?.error ?? null;
+
+  const handleSignOut = async () => {
+    if (!supabase || !userId) return;
+    const saved = (await Promise.all(syncs.map((s) => s.syncNow()))).every(Boolean);
+    const { error } = await supabase.auth.signOut({ scope: 'local' });
+    if (error) throw error;
+    // Det som ikke er lagret i skyen, blir liggende til neste innlogging.
+    if (saved) await forgetLocalCopy(userId);
+  };
+
+  const handleDeleteAccount = async () => {
+    if (!supabase || !userId) return;
+    await deleteAccount(supabase, userId);
+    await supabase.auth.signOut({ scope: 'local' });
+    localStorage.removeItem(scopedName(STORAGE_KEYS_KEY, userId));
+    localStorage.removeItem(scopedName(STORAGE_SPENT_KEY, userId));
+    await forgetLocalCopy(userId);
+  };
 
   // 3. Sjekk serverens PIN-status (/api/health) når nøkler/PIN endres
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEYS_KEY, JSON.stringify(apiKeys));
+      localStorage.setItem(scopedName(STORAGE_KEYS_KEY, userId), JSON.stringify(apiKeys));
     } catch {
       // Ignorer
     }
@@ -188,10 +290,11 @@ export const App: React.FC = () => {
         : undefined,
     })
       .then((r) => (r.ok ? r.json() : null))
-      .then((data: { pinProtected?: boolean; pinAuthorized?: boolean } | null) => {
+      .then((data: { pinProtected?: boolean; pinAuthorized?: boolean; serverKeysConfigured?: { fal?: boolean } } | null) => {
         if (data) {
           setServerPinProtected(Boolean(data.pinProtected));
           setServerPinUnlocked(Boolean(data.pinAuthorized));
+          setServerHasFalKey(Boolean(data.serverKeysConfigured?.fal));
         }
       })
       .catch(() => {});
@@ -199,17 +302,14 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_SPENT_KEY, String(totalSpentNok));
+      localStorage.setItem(scopedName(STORAGE_SPENT_KEY, userId), String(totalSpentNok));
     } catch {
       // Ignorer
     }
   }, [totalSpentNok]);
 
   const allItems: StudioImageItem[] = [
-    ...userItems.map((it) => ({
-      ...it,
-      isFavorite: favoriteIds[it.id] ?? it.isFavorite,
-    })),
+    ...userItems,
     ...SHOWCASE_PRESETS.map((it) => ({
       ...it,
       isFavorite: favoriteIds[it.id] ?? it.isFavorite,
@@ -229,6 +329,7 @@ export const App: React.FC = () => {
     lens: 'auto',
     lighting: 'auto',
     specialistModel: 'auto',
+    imageModel: 'auto',
     magicPrompt: true,
     seedLocked: false,
     seedValue: 482910,
@@ -265,11 +366,21 @@ export const App: React.FC = () => {
               ? request.seed + i
               : null;
 
-        const result = await runStudioImageSynthesis(
-          { ...request, seed: seedForThis, batchCount: 1 },
-          apiKeys,
-          (ev) => setProgressEvent(ev)
-        );
+        let result: Awaited<ReturnType<typeof runStudioImageSynthesis>>;
+        try {
+          result = await runStudioImageSynthesis(
+            { ...request, seed: seedForThis, batchCount: 1 },
+            apiKeys,
+            (ev) => setProgressEvent(ev)
+          );
+        } catch (err) {
+          // Behold bildene som alt er laget og kanskje betalt.
+          if (createdBatch.length === 0) throw err;
+          setGenerationError(
+            `Bilde ${i + 1} av ${count} ble ikke laget. ${err instanceof Error ? err.message : 'Prøv igjen.'}`
+          );
+          break;
+        }
 
         const newItem: StudioImageItem = {
           id: `gen-${Date.now()}-${i}`,
@@ -284,6 +395,8 @@ export const App: React.FC = () => {
           generationSettings: {
             negativePrompt: request.negativePrompt || '',
             specialistModel: request.specialistModel || 'auto',
+            imageModel: request.imageModel ?? 'auto',
+            imageModelVariant: request.imageModelVariant,
             magicPrompt: request.magicPrompt,
             creativity: request.creativity,
             batchCount: request.batchCount,
@@ -341,6 +454,10 @@ export const App: React.FC = () => {
   };
 
   const handleToggleFavorite = (id: string) => {
+    if (userItems.some((it) => it.id === id)) {
+      setUserItems((prev) => prev.map((it) => (it.id === id ? { ...it, isFavorite: !it.isFavorite } : it)));
+      return;
+    }
     setFavoriteIds((prev) => ({
       ...prev,
       [id]: !(prev[id] ?? allItems.find((i) => i.id === id)?.isFavorite),
@@ -350,15 +467,22 @@ export const App: React.FC = () => {
   const [deletedItems, setDeletedItems] = useState<DeletedItem[]>([]);
   const clearDeletedItems = useCallback(() => setDeletedItems([]), []);
 
-  const handleUndoDelete = () => {
-    setUserItems((prev) => restoreDeletedItems(prev, deletedItems));
+  const handleUndoDelete = async () => {
+    const restoring = deletedItems;
     clearDeletedItems();
+    try {
+      // Uten dette ville synkroniseringen slettet bildene igjen.
+      if (userId) await forgetDeleted(userId, 'image', restoring.map(({ item }) => item.id));
+    } finally {
+      setUserItems((prev) => restoreDeletedItems(prev, restoring));
+    }
   };
 
   const handleDeleteUserItem = (id: string) => {
     const index = userItems.findIndex((it) => it.id === id);
     if (index === -1) return;
     setDeletedItems((prev) => [...prev, { item: userItems[index], index }]);
+    if (userId) void markDeleted(userId, 'image', id);
     setUserItems((prev) => prev.filter((it) => it.id !== id));
     if (selectedId === id) {
       setSelectedId(SHOWCASE_PRESETS[0].id);
@@ -425,6 +549,8 @@ export const App: React.FC = () => {
       lens: studioForm.lens,
       lighting: studioForm.lighting,
       specialistModel: studioForm.specialistModel,
+      imageModel: studioForm.imageModel,
+      imageModelVariant: studioForm.imageModelVariant,
       creativity: studioForm.creativity,
       isBuiltIn: false,
     };
@@ -442,12 +568,15 @@ export const App: React.FC = () => {
       lens: recipe.lens,
       lighting: recipe.lighting,
       specialistModel: recipe.specialistModel,
+      imageModel: recipe.imageModel ?? 'auto',
+      imageModelVariant: recipe.imageModelVariant,
       creativity: recipe.creativity,
     }));
     setActiveTab('studio');
   };
 
   const handleDeleteRecipe = (id: string) => {
+    if (userId) void markDeleted(userId, 'recipe', id);
     setUserRecipes((prev) => prev.filter((r) => r.id !== id));
   };
 
@@ -480,6 +609,7 @@ export const App: React.FC = () => {
     try {
       const imported = await parseImportedStudioLibraryJson(file);
       if (imported.length > 0) {
+        if (userId) await forgetDeleted(userId, 'image', imported.map((it) => it.id).filter((id) => !userItems.some((u) => u.id === id)));
         setUserItems((prev) => {
           const existingIds = new Set(prev.map((p) => p.id));
           const uniqueNew = imported.filter((x) => !existingIds.has(x.id));
@@ -501,7 +631,17 @@ export const App: React.FC = () => {
         apiKeys={apiKeys}
         serverPinProtected={serverPinProtected}
         serverPinUnlocked={serverPinUnlocked}
+        account={
+          <AccountMenu
+            syncStatus={syncStatus}
+            syncError={syncError}
+            onRetrySync={() => syncs.forEach((s) => void s.syncNow())}
+            onSignOut={handleSignOut}
+            onDeleteAccount={handleDeleteAccount}
+          />
+        }
       />
+      {userId && <GuestLibraryBanner userId={userId} onMove={onMoveGuestLibrary} />}
 
       <div className="flex-1">
         {(activeTab === 'overview' ||
@@ -577,6 +717,7 @@ export const App: React.FC = () => {
             uploadPromptBanner={uploadPromptBanner}
             onDismissUploadBanner={() => setUploadPromptBanner(false)}
             apiKeys={apiKeys}
+            serverHasFalKey={serverHasFalKey}
             studioForm={studioForm}
             setStudioForm={setStudioForm}
             recipes={allRecipes}
@@ -614,10 +755,16 @@ export const App: React.FC = () => {
         )}
 
         {activeTab === 'interior' && (
-          <InteriorView onOpenStudio={(image, prompt) => {
+          <InteriorView
+            userId={userId}
+            cloudSaved={cloudReady}
+            pulledVersion={projectsPulled}
+            onProjectsChanged={() => setProjectsChanged((n) => n + 1)}
+            onOpenStudio={(image, prompt) => {
             setStudioForm((prev) => ({
               ...prev, prompt, referenceImageDataUrl: image, genre: 'architecture',
               specialistModel: image ? 'flux_kontext_edit' : 'auto',
+              imageModel: 'auto',
               lens: 'auto', lighting: 'auto',
             }));
             setActiveTab('studio');
@@ -637,7 +784,8 @@ export const App: React.FC = () => {
                 aspectRatio: item.aspectRatio || prev.aspectRatio,
                 lens: item.lens || prev.lens,
                 lighting: item.lighting || prev.lighting,
-                specialistModel: item.specialistModel || prev.specialistModel,
+                specialistModel: item.specialistModel || 'auto',
+                imageModel: 'auto',
               }));
               setActiveTab('studio');
             }}
@@ -659,6 +807,7 @@ export const App: React.FC = () => {
                 lens: setup.lens,
                 lighting: setup.lighting,
                 specialistModel: setup.specialistModel,
+                imageModel: 'auto',
               }));
               setUploadPromptBanner(Boolean(setup.openUploadHint));
               setActiveTab('studio');
@@ -691,6 +840,7 @@ export const App: React.FC = () => {
         {activeTab === 'gallery' && (
           <GalleryView
             items={allItems}
+            cloudSaved={cloudReady}
             onUseRecipeInStudio={handleUseRecipeInStudio}
             onOpenInDarkroom={handleOpenInDarkroom}
             onToggleFavorite={handleToggleFavorite}
@@ -722,5 +872,42 @@ export const App: React.FC = () => {
     </div>
   );
 };
+
+const ScopedWorkspace: React.FC = () => {
+  const { user } = useAuth();
+  const userId = user?.id ?? null;
+  const [moving, setMoving] = useState(false);
+  const [moveError, setMoveError] = useState<string | null>(null);
+
+  // Arbeidsflaten tas ned mens innholdet flyttes, så den ikke skriver til de samme basene.
+  const move = async () => {
+    if (!userId) return;
+    setMoving(true);
+    setMoveError(null);
+    try {
+      await moveGuestLibrary(userId);
+    } catch (err) {
+      setMoveError(err instanceof Error ? err.message : 'Kunne ikke flytte bildene.');
+    } finally {
+      setMoving(false);
+    }
+  };
+
+  if (moving) {
+    return <div className="min-h-screen bg-[#07080C] text-zinc-500 text-sm flex items-center justify-center">Flytter bildene dine…</div>;
+  }
+  return (
+    <>
+      {moveError && <p role="alert" className="bg-rose-950 text-rose-200 text-sm px-4 py-2">{moveError}</p>}
+      <Workspace key={userId ?? 'guest'} userId={userId} onMoveGuestLibrary={() => void move()} />
+    </>
+  );
+};
+
+export const App: React.FC = () => (
+  <AuthProvider>
+    <ScopedWorkspace />
+  </AuthProvider>
+);
 
 export default App;

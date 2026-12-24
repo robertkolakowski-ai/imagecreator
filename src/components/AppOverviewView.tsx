@@ -224,7 +224,7 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
         {
           num: 4,
           title: 'Steg 5–6: Smart Modell-Ruter & Feilsikker Fallback',
-          desc: 'Velger automatisk FLUX Kontext ved bilderedigering, Ideogram V3 ved tekst/skilt, og FLUX Pro/Schnell ved foto. Hvis én gratisserver har full kø, bytter motoren automatisk til neste uten å krasje!',
+          desc: 'Velger automatisk FLUX Kontext ved bilderedigering, Ideogram 4.6 ved tekst/skilt, og FLUX Pro/Schnell ved foto. Hvis én gratisserver har full kø, bytter motoren automatisk til neste uten å krasje!',
         },
       ],
     },
@@ -800,7 +800,7 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
                 </div>
                 <div className="font-semibold text-white">Riktig AI-motor hver gang</div>
                 <p className="text-[9px] text-zinc-400 leading-relaxed">
-                  Ruter automatisk til FLUX Pro/Schnell (foto), FLUX Kontext (eget bilde) eller Ideogram V3 (tekst/plakat).
+                  Ruter automatisk til FLUX Pro/Schnell (foto), FLUX Kontext (eget bilde) eller Ideogram 4.6 (tekst/plakat).
                 </p>
               </div>
             </div>
@@ -1071,7 +1071,7 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
               <strong className="text-white">0 kr i faste månedsutgifter</strong>
               . Gratismodusen er alltid åpen. Vil du koble til{' '}
               <code className="text-amber-200">fal.ai</code> for raskere
-              Pro-modeller (som FLUX 1.1 Pro, Ideogram V3 eller Kling 2.6 Pro
+              Pro-modeller (som FLUX 1.1 Pro, Ideogram 4.6 eller Kling 2.6 Pro
               video), betaler du kun noen øre akkurat når du trykker på knappen.
             </p>
           </div>
@@ -1165,7 +1165,7 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
                 </li>
                 <li className="flex items-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span>Pro (øre): fal.ai FLUX Pro, Ideogram V3 & Kling 2.6 Video</span>
+                  <span>Pro (øre): fal.ai FLUX Pro, Ideogram 4.6 & Kling 2.6 Video</span>
                 </li>
                 <li className="flex items-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />

@@ -11,7 +11,6 @@ import {
   BookOpen,
   Briefcase,
   Camera,
-  CheckCircle2,
   Cpu,
   Film,
   Layers,
@@ -22,11 +21,12 @@ import {
   Wand2,
 } from 'lucide-react';
 import {
-  AI_GENERATORS_2026,
   USE_CASE_RECOMMENDATIONS,
   UseCasePreset,
   VIDEO_GENERATORS_2026,
 } from '../data/modelKnowledge';
+import { IMAGE_MODELS, IMAGE_MODEL_ORDER } from '@agents/studio-graph/imageModels';
+import { ImageContentRules, ImageModelFacts, imageModelPriceLabel, PriceNote } from './ImageModelPicker';
 import { LINKEDIN_QUICK_PRESETS } from '../services/promptCoach';
 
 interface GuideAndModelsViewProps {
@@ -42,21 +42,6 @@ interface GuideAndModelsViewProps {
 }
 
 type SubSectionId = 'models' | 'linkedin' | 'censorship_video' | 'prompt_school';
-
-function ScoreDots({ score }: { score: number }) {
-  return (
-    <div className="flex items-center gap-1">
-      {[1, 2, 3, 4, 5].map((n) => (
-        <span
-          key={n}
-          className={`w-2 h-2 rounded-full ${
-            n <= score ? 'bg-indigo-400' : 'bg-white/10'
-          }`}
-        />
-      ))}
-    </div>
-  );
-}
 
 export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
   onApplySetupToStudio,
@@ -90,7 +75,7 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
           <p className="text-sm text-zinc-400 leading-relaxed">
             Ulike bildegeneratorer er trent for helt ulike oppgaver: én modell er suveren på å tilpasse
             ditt eget ansikt til LinkedIn, en annen staver tekst feilfritt på logoer, og noen har langt
-            strengere sensur enn andre. Klikk på enhver oppskrift under for å sende oppsettet rett til Skaperstudioet!
+            strengere regler enn andre. Klikk på enhver oppskrift under for å sende oppsettet rett til Skaperstudioet!
           </p>
         </div>
 
@@ -99,7 +84,7 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
           {[
             { id: 'models', label: 'Modellvalg & Styrker', icon: Cpu },
             { id: 'linkedin', label: 'Portrett, LinkedIn & Redigering', icon: UserCheck },
-            { id: 'censorship_video', label: 'Sensur & AI-Video', icon: Film },
+            { id: 'censorship_video', label: 'Regler og AI-video', icon: Film },
             { id: 'prompt_school', label: 'Prompt-skolen', icon: Wand2 },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -180,84 +165,37 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
           <section className="space-y-3">
             <div>
               <h2 className="text-base font-semibold text-white">
-                2. De viktigste AI-bildegeneratorene sammenlignet (2026)
+                2. Modellene du kan velge i appen
               </h2>
               <p className="text-xs text-zinc-400">
-                Ærlig oversikt over styrker, svakheter, pris, moderering og hvordan du bruker dem her i appen.
+                Hva de er best til, hva de ikke klarer, og hva et bilde koster. Du velger modell ved siden av Generer-knappen.
               </p>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              {AI_GENERATORS_2026.map((gen) => (
-                <div
-                  key={gen.id}
-                  className="rounded-2xl bg-[#0E111A] border border-white/[0.08] p-5 space-y-4"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-base font-semibold text-white">
-                          {gen.name}
-                        </h3>
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
-                          {gen.categoryBadge}
-                        </span>
+              {IMAGE_MODEL_ORDER.map((id) => {
+                const spec = IMAGE_MODELS[id];
+                return (
+                  <div
+                    key={id}
+                    className="rounded-2xl bg-[#0E111A] border border-white/[0.08] p-5 space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <h3 className="text-base font-semibold text-white">{spec.name}</h3>
+                        <p className="text-xs text-zinc-400">{spec.maker}</p>
                       </div>
-                      <p className="text-xs text-zinc-500 mt-0.5">
-                        Utvikler: {gen.maker} · {gen.priceInfo} · {gen.speedInfo}
-                      </p>
+                      <span className="shrink-0 text-sm font-semibold text-indigo-200">
+                        {imageModelPriceLabel(spec)}
+                      </span>
                     </div>
+                    <p className="text-xs text-zinc-200">{spec.tagline}</p>
+                    <ImageModelFacts spec={spec} />
                   </div>
-
-                  <p className="text-xs text-zinc-300 leading-relaxed">
-                    {gen.tagline}
-                  </p>
-
-                  {/* Score-rad */}
-                  <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-[#090B11] border border-white/[0.05] text-[11px]">
-                    <div className="space-y-1">
-                      <span className="text-zinc-400 block">Portrett & Hud</span>
-                      <ScoreDots score={gen.portraitScore} />
-                    </div>
-                    <div className="space-y-1">
-                      <span className="text-zinc-400 block">Bilderedigering</span>
-                      <ScoreDots score={gen.editingScore} />
-                    </div>
-                    <div className="space-y-1">
-                      <span className="text-zinc-400 block">Tekst & Logo</span>
-                      <ScoreDots score={gen.textLogoScore} />
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5 text-xs">
-                    <span className="text-zinc-400 font-medium block">Best til:</span>
-                    <ul className="space-y-1 text-zinc-300">
-                      {gen.bestFor.map((b) => (
-                        <li key={b} className="flex items-start gap-1.5">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                          <span>{b}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <div className="pt-2 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                    <span
-                      className={`px-2 py-0.5 rounded font-mono ${
-                        gen.censorshipLevel === 'Streng'
-                          ? 'bg-amber-500/15 text-amber-300'
-                          : gen.censorshipLevel === 'Åpen (Open-Weight)'
-                            ? 'bg-emerald-500/15 text-emerald-300'
-                            : 'bg-indigo-500/15 text-indigo-300'
-                      }`}
-                    >
-                      Sensur: {gen.censorshipLevel}
-                    </span>
-                    <span className="text-zinc-400">{gen.howToUseInApp}</span>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
+            <PriceNote />
           </section>
         </div>
       )}
@@ -375,53 +313,11 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
             <div className="flex items-center gap-2">
               <ShieldAlert className="w-5 h-5 text-amber-400" />
               <h2 className="text-base font-semibold text-white">
-                Er modellene sensurert? Slik fungerer filtrene i praksis
+                Kan jeg lage hva jeg vil?
               </h2>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-              <div className="p-4 rounded-xl bg-[#090B11] border border-amber-500/25 space-y-2">
-                <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-300">
-                  1. Strengt sensurert
-                </span>
-                <h3 className="text-sm font-semibold text-white">
-                  OpenAI (GPT Image / DALL·E) & Google Imagen
-                </h3>
-                <p className="text-zinc-400 leading-relaxed">
-                  Har tunge automatiske filtre både på tekst-prompten og bildet etterpå. Blokkerer ofte
-                  kjente personer, politikere, beskyttede merkevarer, dramatisk filmaction/våpen, kunstnerisk akt,
-                  og nekter ofte å redigere opplastede bilder av ekte ansikter.
-                </p>
-              </div>
-
-              <div className="p-4 rounded-xl bg-[#090B11] border border-indigo-500/25 space-y-2">
-                <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300">
-                  2. Balansert & Justerbar (Anbefalt)
-                </span>
-                <h3 className="text-sm font-semibold text-white">
-                  fal.ai (FLUX Pro, FLUX Kontext, Ideogram, Recraft)
-                </h3>
-                <p className="text-zinc-400 leading-relaxed">
-                  Tillater profesjonell bilderedigering av ditt eget ansikt (LinkedIn), mote/badetøy,
-                  dramatiske filmscener, spenningskunst og kreativ frihet uten overivrige falske alarmer
-                  (vi har satt <code className="text-indigo-300">safety_tolerance: 4</code> som standard), samtidig som ulovlig innhold stoppes.
-                </p>
-              </div>
-
-              <div className="p-4 rounded-xl bg-[#090B11] border border-emerald-500/25 space-y-2">
-                <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300">
-                  3. Åpne vekter (Ingen innebygd sensur)
-                </span>
-                <h3 className="text-sm font-semibold text-white">
-                  FLUX.1 [schnell]/[dev] & SDXL på egen server/GPU
-                </h3>
-                <p className="text-zinc-400 leading-relaxed">
-                  Selve modellvektene til Black Forest Labs (FLUX Schnell/Dev) og SDXL er åpne og har
-                  ingen politisk eller kunstnerisk sensur innebygd. Kjører du dem på egen GPU/VPS har du
-                  100 % privat kontroll og null sky-lagring av bildene dine.
-                </p>
-              </div>
-            </div>
+            <ImageContentRules />
           </div>
 
           {/* AI-Video */}

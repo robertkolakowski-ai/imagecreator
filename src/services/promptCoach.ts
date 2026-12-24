@@ -492,7 +492,7 @@ export function analyzePromptQuality(
   ) {
     setupRecommendation = {
       reason:
-        'Skal bildet inneholde logo eller lesbar tekst? Bytt til «Logo & Tekst» (rutes til Ideogram V3 / Recraft V3 ved Pro-nøkkel) og sett selve teksten i "anførselstegn".',
+        'Skal bildet inneholde logo eller lesbar tekst? Bytt til «Logo & Tekst» (rutes til Ideogram 4.6 / Recraft V4.1 ved Pro-nøkkel) og sett selve teksten i "anførselstegn".',
       actionLabel: 'Bytt til Logo & Tekst-spesialist',
       genre: 'design_logo',
       aspectRatio: '1:1',
@@ -618,7 +618,7 @@ export function buildThreePromptSuggestions(
         title: 'Sterk kontrast og sylskarp bokstavering',
         promptNo: `${base}, prisvinnende nordisk grafisk plakatdesign, skarp lesbar typografi med perfekt bokstavavstand, dristig fargekomposisjon og tydelig visuelt blikkfang`,
         whyItWorks:
-          'Optimalisert for Ideogram V3 og FLUX sin tekstmotor slik at bokstaver blir skarpe og rette.',
+          'Optimalisert for Ideogram 4.6 og FLUX sin tekstmotor slik at bokstaver blir skarpe og rette.',
         recommendedGenre: 'design_logo',
         recommendedAspect: '4:5',
         recommendedLens: 'auto',
