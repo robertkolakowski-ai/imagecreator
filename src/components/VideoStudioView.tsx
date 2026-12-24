@@ -8,6 +8,7 @@ import {
   Play,
   Sparkles,
 } from 'lucide-react';
+import { saveMedia } from '../services/saveImage';
 import {
   AtmosphereParticleEffect,
   generateStudioVideo,
@@ -309,7 +310,11 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
               {videoOutput && (
                 <a
                   href={videoOutput.url}
-                  download={`imagecreator-video-${Date.now()}.${videoOutput.ext}`}
+                  download={`imagecreator-video.${videoOutput.ext}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    void saveMedia(videoOutput.url, `imagecreator-video-${Date.now()}.${videoOutput.ext}`);
+                  }}
                   className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5"
                 >
                   <Download className="w-3.5 h-3.5" />

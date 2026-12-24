@@ -22,6 +22,7 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
+import { saveMedia } from '../services/saveImage';
 import { applyPortraitSkinRetouch } from '../services/portraitRetouch';
 import { ProviderApiKeys, StudioImageItem } from '../types/studio';
 import { ApiKeySetupGuide } from './ApiKeySetupGuide';
@@ -487,12 +488,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
   };
 
   const handleDownloadFullPortrait = () => {
-    const a = document.createElement('a');
-    a.href = workingPortraitUrl;
-    a.download = `linkedin-portrett-full-${Date.now()}.jpg`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+    void saveMedia(workingPortraitUrl, `linkedin-portrett-full-${Date.now()}.jpg`);
   };
 
   const handleExportSquareAvatar = () => {
@@ -522,12 +518,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
       const dy = (size - drawH) / 2 + (panY / 100) * size;
 
       ctx.drawImage(img, dx, dy, drawW, drawH);
-      const a = document.createElement('a');
-      a.href = c.toDataURL('image/png');
-      a.download = `linkedin-profilbilde-800x800.png`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
+      void saveMedia(c.toDataURL('image/png'), 'linkedin-profilbilde-800x800.png');
     };
     img.src = workingPortraitUrl;
   };
@@ -551,12 +542,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
       const dw = img.naturalWidth * s;
       const dh = img.naturalHeight * s;
       ctx.drawImage(img, (targetW - dw) / 2, (targetH - dh) / 2, dw, dh);
-      const a = document.createElement('a');
-      a.href = c.toDataURL('image/png');
-      a.download = `linkedin-toppbanner-1584x396.png`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
+      void saveMedia(c.toDataURL('image/png'), 'linkedin-toppbanner-1584x396.png');
     };
     img.src = srcUrl;
   };

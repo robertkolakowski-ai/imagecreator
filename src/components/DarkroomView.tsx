@@ -14,6 +14,7 @@ import {
   Type,
   Wand2,
 } from 'lucide-react';
+import { saveMedia } from '../services/saveImage';
 import {
   compositeSubjectOnBackdrop,
   removeBackgroundSmart,
@@ -309,12 +310,10 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
           : exportFormat === 'image/webp'
             ? 'webp'
             : 'jpg';
-      const link = document.createElement('a');
-      link.href = rendered.dataUrl;
-      link.download = `imagecreator-studio-${item.seed}-${rendered.width}x${rendered.height}.${ext}`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      await saveMedia(
+        rendered.dataUrl,
+        `imagecreator-studio-${item.seed}-${rendered.width}x${rendered.height}.${ext}`
+      );
     } finally {
       setIsExporting(false);
     }
@@ -346,7 +345,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
   const estOutH = Math.min(3840, item.height * adj.upscaleFactor);
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_395px] min-h-[calc(100vh-3.5rem)]">
+    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_395px] lg:min-h-[calc(100vh-3.5rem)]">
       {/* Venstre/Senter: Mørkerom, Pensel-Lerret eller Utklipps-Forhåndsvisning */}
       <div className="studio-dot-grid p-4 lg:p-8 flex flex-col justify-between items-center">
         {/* Verktøy-faner øverst */}
@@ -531,7 +530,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
       </div>
 
       {/* HØYRE SIDEFELT – skifter etter aktivt verktøy */}
-      <aside className="border-t lg:border-t-0 lg:border-l border-white/[0.07] bg-[#0B0D14] p-4 lg:p-5 space-y-5 overflow-y-auto max-h-[calc(100vh-3.5rem)]">
+      <aside className="border-t lg:border-t-0 lg:border-l border-white/[0.07] bg-[#0B0D14] p-4 lg:p-5 space-y-5 lg:overflow-y-auto lg:max-h-[calc(100vh-3.5rem)]">
         {/* === MODUS 2: PENSEL-REDIGERING (INPAINTING) === */}
         {toolTab === 'inpaint' && (
           <div className="space-y-4">
@@ -697,6 +696,10 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
                   <a
                     href={cutoutPreviewUrl || cutoutRawPng}
                     download={`utklippet-${item.seed}.png`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      void saveMedia(e.currentTarget.href, `utklippet-${item.seed}.png`);
+                    }}
                     className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-2"
                   >
                     <Download className="w-4 h-4" />

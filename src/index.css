@@ -107,3 +107,78 @@ input[type='range'].studio-slider::-webkit-slider-thumb:hover {
   stroke-dasharray: 6 6;
   animation: pulse-flow 2.2s linear infinite;
 }
+
+/* Høyden på bunnmenyen, så innhold og meldinger ikke havner bak den. */
+:root {
+  --bottom-nav: 0px;
+}
+
+/* Mobil og nettbrett: komponentene bruker 8–12 px tekst laget for PC, så den løftes samlet her. */
+@media (max-width: 1023px) {
+  :root {
+    --bottom-nav: calc(4rem + env(safe-area-inset-bottom));
+  }
+
+  .text-\[8px\],
+  .text-\[9px\],
+  .text-\[10px\] {
+    font-size: 12px;
+  }
+
+  .text-\[11px\] {
+    font-size: 13px;
+  }
+
+  .text-xs {
+    font-size: 14px;
+    line-height: 1.4;
+  }
+
+  .text-zinc-500,
+  .text-zinc-600 {
+    color: #a1a1aa;
+  }
+
+  /* Under 16 px zoomer iPhone inn når feltet får fokus. */
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  :where(button, select, input:not([type='range'], [type='checkbox'], [type='radio'], .sr-only), summary, a[download]) {
+    min-height: 44px;
+  }
+
+  :where(button, a[download]):has(> svg:only-child) {
+    min-width: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  button {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+.mobile-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: none;
+  max-height: 88dvh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: 1.25rem 1.25rem 0 0;
+  background: #10131d;
+  color: #f4f4f5;
+}
+
+.mobile-sheet::backdrop {
+  background: rgba(0, 0, 0, 0.65);
+}

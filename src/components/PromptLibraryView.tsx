@@ -38,6 +38,7 @@ interface PromptLibraryViewProps {
 type Lang = 'no' | 'en';
 type MediaFilter = PromptMediaType | 'all';
 
+const PAGE_SIZE = 24;
 const FAVORITES_KEY = 'imagecreator_prompt_favorites_v1';
 
 function loadFavorites(): Record<string, boolean> {
@@ -124,6 +125,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
     setFavorites((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const results = useMemo(
     () =>
       searchPromptLibrary(PROMPT_LIBRARY, {
@@ -137,6 +139,10 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
         sort,
       }),
     [query, mediaFilter, categoryId, genre, difficulty, onlyFavorites, favorites, sort]
+  );
+  useEffect(
+    () => setVisibleCount(PAGE_SIZE),
+    [query, mediaFilter, categoryId, genre, difficulty, onlyFavorites, sort]
   );
 
   const genres = useMemo(() => {
@@ -210,7 +216,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
       {/* Header */}
       <div className="rounded-2xl border border-white/[0.08] bg-gradient-to-br from-[#101423] via-[#0D101B] to-[#090B12] p-5 sm:p-6">
         <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
-          <div className="space-y-2 max-w-3xl">
+          <div className="max-lg:hidden space-y-2 max-w-3xl">
             <div className="inline-flex items-center gap-2 text-[11px] font-mono uppercase tracking-wider px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
               <BookOpen className="w-3.5 h-3.5" />
               <span>{t('Promptbibliotek', 'Prompt library')}</span>
@@ -482,7 +488,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
-          {results.map((item) => {
+          {results.slice(0, visibleCount).map((item) => {
             const isFav = Boolean(favorites[item.id]);
             const isCopied = copiedId === item.id;
             const title = lang === 'no' ? item.titleNo : item.titleEn;
@@ -611,6 +617,15 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
             );
           })}
         </div>
+      )}
+      {results.length > visibleCount && (
+        <button
+          type="button"
+          onClick={() => setVisibleCount((n) => n + PAGE_SIZE)}
+          className="mx-auto block rounded-xl border border-white/15 px-6 py-3 text-sm font-semibold text-white hover:bg-white/[0.06]"
+        >
+          {t('Vis flere', 'Show more')} ({results.length - visibleCount})
+        </button>
       )}
 
       {/* Detail modal */}

@@ -1,5 +1,5 @@
 import { restoreStudioForm } from '../services/restoreStudioForm';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ASPECT_RATIOS,
   GENRES,
@@ -58,6 +58,7 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
+import { saveMedia } from '../services/saveImage';
 import { ImageModelPicker, imageModelBlockText, orderPriceLabel } from './ImageModelPicker';
 import { QUICK_PROMPT_IDEAS } from '../data/presets';
 import { SynthesisProgressEvent } from '../services/imageEngine';
@@ -129,6 +130,8 @@ interface StudioViewProps {
   onDeleteRecipe?: (id: string) => void;
 }
 
+const MOBILE_QUERY = '(max-width: 1023px)';
+
 async function compressImageToDataUrl(file: File, maxDim = 1152): Promise<string> {
   const rawDataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
@@ -185,6 +188,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
   onDeleteRecipe,
 }) => {
   const [showAdvanced, setShowAdvanced] = useState(false);
+  /** Bare på mobil: bildevalgene ligger i et eget ark i stedet for i sidepanelet. */
+  const [adjustOpen, setAdjustOpen] = useState(false);
   const [showPromptInspector, setShowPromptInspector] = useState(false);
   const [coachOpen, setCoachOpen] = useState(false);
   const [coachTab, setCoachTab] = useState<'ideas' | 'enhance' | 'builder'>(
@@ -205,6 +210,30 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const promptInputRef = useRef<HTMLTextAreaElement>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
+
+  // På mobil ligger bildet under tekstfeltet, så resultat og feil må rulles fram.
+  useEffect(() => {
+    if (!isGenerating || !window.matchMedia(MOBILE_QUERY).matches) return;
+    promptInputRef.current?.blur();
+    resultRef.current?.scrollIntoView({ block: 'start' });
+  }, [isGenerating]);
+  useEffect(() => {
+    if (!generationError || !window.matchMedia(MOBILE_QUERY).matches) return;
+    errorRef.current?.scrollIntoView({ block: 'center' });
+  }, [generationError]);
+  useEffect(() => {
+    if (!adjustOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setAdjustOpen(false);
+    const { overflow } = document.body.style;
+    document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = overflow;
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [adjustOpen]);
 
   const handleRunPhotoCritique = async () => {
     if (critiqueRunning) return;
@@ -382,16 +411,16 @@ export const StudioView: React.FC<StudioViewProps> = ({
   const handleLoadRecipe = (item: StudioImageItem) => {
     onSelectItem(item);
     setStudioForm((prev) => restoreStudioForm(prev, item));
+    if (window.matchMedia(MOBILE_QUERY).matches) {
+      // Fokus ville åpnet tastaturet over bildet man nettopp valgte.
+      resultRef.current?.scrollIntoView({ block: 'start' });
+      return;
+    }
     setTimeout(() => promptInputRef.current?.focus(), 60);
   };
 
   const handleDownloadQuick = () => {
-    const link = document.createElement('a');
-    link.href = selectedItem.imageUrl;
-    link.download = `imagecreator-${selectedItem.genre}-${selectedItem.seed}.jpg`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    void saveMedia(selectedItem.imageUrl, `imagecreator-${selectedItem.genre}-${selectedItem.seed}.jpg`);
   };
 
   const handleReferenceUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -406,6 +435,14 @@ export const StudioView: React.FC<StudioViewProps> = ({
     onDismissUploadBanner?.();
   };
 
+  const removeReferenceImage = () =>
+    setStudioForm((prev) => ({
+      ...prev,
+      referenceImageDataUrl: null,
+      specialistModel:
+        prev.specialistModel === 'flux_kontext_edit' ? 'auto' : prev.specialistModel,
+    }));
+
   const activeLut =
     LUT_PRESETS.find(
       (l) =>
@@ -414,9 +451,24 @@ export const StudioView: React.FC<StudioViewProps> = ({
     ) ?? LUT_PRESETS[1];
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[310px_minmax(0,1fr)_205px] xl:grid-cols-[324px_minmax(0,1fr)_224px] min-h-[calc(100vh-3.5rem)]">
+    <div className="grid grid-cols-1 lg:grid-cols-[310px_minmax(0,1fr)_205px] xl:grid-cols-[324px_minmax(0,1fr)_224px] lg:min-h-[calc(100vh-3.5rem)]">
       {/* VENSTRE PANEL: 100 % DEDIKERT TIL SELVE BILDET (Ingen pris-, API- eller systemstøy!) */}
-      <aside className="border-b lg:border-b-0 lg:border-r border-white/[0.07] bg-[#0A0C13] p-4 space-y-5 overflow-y-auto lg:max-h-[calc(100vh-3.5rem)]">
+      <aside
+        aria-label="Tilpass bildet"
+        className={`${
+          adjustOpen ? 'fixed inset-0 z-50 pt-[calc(1rem+env(safe-area-inset-top))]' : 'hidden'
+        } lg:block lg:static lg:z-auto lg:pt-4 lg:border-r border-white/[0.07] bg-[#0A0C13] p-4 space-y-5 overflow-y-auto lg:max-h-[calc(100vh-3.5rem)]`}
+      >
+        <div className="lg:hidden flex items-center justify-between">
+          <h2 className="text-lg font-semibold text-white">Tilpass</h2>
+          <button
+            type="button"
+            onClick={() => setAdjustOpen(false)}
+            className="rounded-xl bg-indigo-600 px-5 text-base font-semibold text-white"
+          >
+            Ferdig
+          </button>
+        </div>
         {/* 1. Kildebilde (Valgfritt) */}
         <section className="space-y-2">
           <div className="flex items-center justify-between">
@@ -452,16 +504,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() =>
-                    setStudioForm((prev) => ({
-                      ...prev,
-                      referenceImageDataUrl: null,
-                      specialistModel:
-                        prev.specialistModel === 'flux_kontext_edit'
-                          ? 'auto'
-                          : prev.specialistModel,
-                    }))
-                  }
+                  onClick={removeReferenceImage}
                   title="Fjern kildebilde"
                   className="p-1.5 rounded-lg bg-black/30 text-zinc-300 hover:text-white"
                 >
@@ -776,7 +819,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
       </aside>
 
       {/* SENTER-SCENE: Rolig, rent lerret + fokusert tekstboks */}
-      <main className="flex flex-col justify-between studio-dot-grid relative min-h-[640px] p-4 lg:p-6">
+      <main className="flex flex-col justify-between studio-dot-grid relative lg:min-h-[640px] p-4 lg:p-6">
         {/* Kun vist dersom bruker åpner AI-oppskrift fra menyen */}
         {showPromptInspector && (
           <div className="max-w-4xl w-full mx-auto mb-3 studio-surface rounded-2xl p-4 space-y-3 animate-fadeIn">
@@ -838,7 +881,13 @@ export const StudioView: React.FC<StudioViewProps> = ({
         )}
 
         {/* Midt: Selve Hovedbildet / Lerretet */}
-        <div className="my-2 flex-1 flex flex-col items-center justify-center">
+        <div
+          ref={resultRef}
+          className="mt-6 mb-2 lg:mt-2 scroll-mt-20 flex-1 flex flex-col items-center justify-center"
+        >
+          <h2 className="lg:hidden w-full mb-3 text-base font-semibold text-white">
+            {isGenerating ? 'Lager bildet' : selectedItem.isShowcasePreset ? 'Eksempel' : 'Bildet ditt'}
+          </h2>
           <div className="relative group max-w-4xl w-full flex flex-col items-center">
             <div
               className={`relative rounded-2xl overflow-hidden border border-white/10 shadow-[0_28px_70px_-15px_rgba(0,0,0,0.85)] bg-[#0B0D14] transition-all duration-300 ${
@@ -1161,9 +1210,9 @@ export const StudioView: React.FC<StudioViewProps> = ({
         </div>
 
         {/* BUNN: REN, ROLIG TEKSTBOKS (Idéhjelp & Prompt-Coach åpnes kun ved klikk!) */}
-        <div className="max-w-4xl w-full mx-auto space-y-2.5">
+        <div className="order-first lg:order-none max-w-4xl w-full mx-auto space-y-2.5">
           {generationError && (
-            <div className="rounded-xl bg-rose-950/80 border border-rose-500/40 px-3.5 py-2.5 flex items-start justify-between gap-3 text-xs text-rose-200">
+            <div ref={errorRef} role="alert" className="rounded-xl bg-rose-950/80 border border-rose-500/40 px-3.5 py-2.5 flex items-start justify-between gap-3 text-xs text-rose-200">
               <div>
                 <span className="font-semibold text-rose-100 block">
                   Generering feilet:
@@ -1426,9 +1475,31 @@ export const StudioView: React.FC<StudioViewProps> = ({
           )}
           {/* SELVE SKRIVEFELTET – Rent, luftig og oversiktlig */}
           <div className="studio-surface rounded-2xl p-3.5 focus-within:ring-1 focus-within:ring-indigo-400/50 transition space-y-2.5">
+            <label htmlFor="studio-prompt" className="lg:sr-only block text-xl font-semibold text-white">
+              {hasOwnPhoto ? 'Hva vil du endre?' : 'Hva vil du lage?'}
+            </label>
+            {studioForm.referenceImageDataUrl && (
+              <div className="lg:hidden flex items-center gap-3">
+                <img
+                  src={studioForm.referenceImageDataUrl}
+                  alt=""
+                  className="w-14 h-14 rounded-lg object-cover"
+                />
+                <span className="flex-1 text-sm text-zinc-200">Du endrer dette bildet</span>
+                <button
+                  type="button"
+                  onClick={removeReferenceImage}
+                  aria-label="Fjern bildet"
+                  className="rounded-lg text-zinc-300"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            )}
             <textarea
+              id="studio-prompt"
               ref={promptInputRef}
-              rows={2}
+              rows={3}
               value={studioForm.prompt}
               onChange={(e) =>
                 setStudioForm((prev) => ({ ...prev, prompt: e.target.value }))
@@ -1446,6 +1517,23 @@ export const StudioView: React.FC<StudioViewProps> = ({
               }
               className="w-full bg-transparent text-sm text-zinc-100 placeholder:text-zinc-500 resize-none focus:outline-none leading-relaxed"
             />
+
+            {!studioForm.prompt.trim() && !hasOwnPhoto && (
+              <div role="group" aria-label="Forslag" className="lg:hidden flex gap-2 overflow-x-auto -mx-3.5 px-3.5">
+                {QUICK_PROMPT_IDEAS.map((idea) => (
+                  <button
+                    key={idea.label}
+                    type="button"
+                    onClick={() =>
+                      setStudioForm((prev) => ({ ...prev, prompt: idea.prompt, genre: idea.genre }))
+                    }
+                    className="shrink-0 rounded-full border border-white/15 px-4 text-sm text-zinc-200"
+                  >
+                    {idea.label}
+                  </button>
+                ))}
+              </div>
+            )}
 
             {/* Sanntids bekreftelse når bruker skriver */}
             {studioForm.prompt.trim().length > 3 &&
@@ -1518,7 +1606,15 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
             {/* Bunnrad i tekstboksen: Valgfri Idéhjelp til venstre · Kvalitet & Generer til høyre */}
             <div className="pt-2 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
+              <div className="w-full lg:w-auto grid grid-cols-2 lg:flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setAdjustOpen(true)}
+                  className="lg:hidden px-2.5 py-1.5 rounded-lg text-xs bg-white/[0.04] border border-white/[0.07] text-zinc-300 flex items-center gap-1.5"
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5 text-indigo-400" />
+                  <span>Tilpass</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
@@ -1526,7 +1622,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   className="px-2.5 py-1.5 rounded-lg text-xs bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.07] text-zinc-300 flex items-center gap-1.5 transition"
                 >
                   <ImagePlus className="w-3.5 h-3.5 text-indigo-400" />
-                  <span className="hidden sm:inline">Bilde</span>
+                  <span>Bilde</span>
                 </button>
 
                 <button
@@ -1556,7 +1652,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 </button>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="w-full lg:w-auto flex flex-wrap items-center gap-2">
                 <ImageModelPicker
                   value={studioForm.imageModel}
                   variantId={studioForm.imageModelVariant}
@@ -1577,7 +1673,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       }))
                     }
                     aria-label="Velg bildekvalitet"
-                    className="bg-[#10131D] border border-white/[0.09] rounded-xl px-2.5 py-2 text-xs text-zinc-200 focus:outline-none focus:border-indigo-400"
+                    className="max-lg:flex-1 max-lg:w-0 bg-[#10131D] border border-white/[0.09] rounded-xl px-2.5 py-2 text-xs text-zinc-200 focus:outline-none focus:border-indigo-400"
                   >
                     {(Object.keys(QUALITY_TIERS) as QualityTierId[]).map(
                       (tierId) => {
@@ -1600,7 +1696,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   type="button"
                   disabled={isGenerating || !studioForm.prompt.trim() || Boolean(modelBlock)}
                   onClick={() => triggerGenerate()}
-                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-400 hover:to-violet-500 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-2 shadow-lg shadow-indigo-500/25 transition"
+                  className="w-full lg:w-auto min-h-12 lg:min-h-0 justify-center px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-400 hover:to-violet-500 disabled:opacity-50 text-white text-base lg:text-xs font-semibold flex items-center gap-2 shadow-lg shadow-indigo-500/25 transition"
                 >
                   {isGenerating ? (
                     <>
@@ -1684,7 +1780,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
           <button
             type="button"
             onClick={() => setLightboxOpen(false)}
-            className="absolute top-5 right-5 p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white"
+            aria-label="Lukk"
+            className="absolute top-[calc(1.25rem+env(safe-area-inset-top))] right-5 p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white"
           >
             <X className="w-5 h-5" />
           </button>
