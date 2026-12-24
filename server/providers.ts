@@ -1,5 +1,15 @@
 import { QUALITY_TIERS } from '../agents/studio-graph/catalog';
-import { QualityTierId } from '../agents/types';
+import {
+  buildFalModelCall,
+  getImageModelBlock,
+  getImageModelCostOre,
+  getImageModelVariant,
+  IMAGE_MODELS,
+  isPaidImageModel,
+  PaidImageModelId,
+  usdToOre,
+} from '../agents/studio-graph/imageModels';
+import { AspectRatioId, ImageModelId, QualityTierId } from '../agents/types';
 import { isRequestPinAuthorized } from './auth';
 
 export interface ServerGenerateInput {
@@ -10,6 +20,11 @@ export interface ServerGenerateInput {
   seed: number;
   qualityTier: QualityTierId;
   selectedModelId?: string;
+  /** Brukerens eget valg. Da kjøres bare denne modellen, uten reserve. */
+  imageModel?: ImageModelId;
+  /** Modell og variant fra planen, også når appen valgte modellen selv. */
+  catalogModel?: { id: ImageModelId; variantId: string };
+  aspectRatio?: AspectRatioId;
   referenceImageDataUrl?: string | null;
   activeProvider?: string;
   accessPin?: string;
@@ -767,39 +782,6 @@ async function generateViaFalServer(
     }
   }
 
-  // 2. Hvis bruker lager Logo / Vektor / Skarp tekst med Ideogram V3 eller Recraft V3
-  if (
-    input.selectedModelId === 'fal-ai/recraft-v3' ||
-    input.selectedModelId === 'fal-ai/ideogram/v3'
-  ) {
-    const specEndpoint = `https://fal.run/${input.selectedModelId}`;
-    const specRes = await fetchWithTimeout(
-      specEndpoint,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Key ${falKey.trim()}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          prompt: input.masterPrompt,
-          image_size: { width: input.width, height: input.height },
-          seed: input.seed,
-        }),
-      },
-      40000
-    );
-    if (specRes.ok) {
-      const sData = (await specRes.json()) as {
-        images?: Array<{ url?: string }>;
-        image?: { url?: string };
-      };
-      const sUrl = sData?.images?.[0]?.url || sData?.image?.url;
-      if (sUrl) return await fetchImageAsDataUrl(sUrl, {}, 25000);
-    }
-    // Fallback videre til FLUX 1.1 Pro dersom spesialist-endepunktet avviste parametre
-  }
-
   const endpoint =
     input.qualityTier === 'draft'
       ? 'https://fal.run/fal-ai/flux/schnell'
@@ -838,6 +820,82 @@ async function generateViaFalServer(
   const url = data?.images?.[0]?.url || data?.image?.url;
   if (!url) throw new Error('Ingen URL fra fal.ai');
   return await fetchImageAsDataUrl(url, {}, 25000);
+}
+
+/** Feil fra fal med en melding brukeren kan gjøre noe med. */
+function explainFalError(status: number, body: string, modelName: string): string {
+  if (/content_policy_violation/i.test(body)) {
+    return `${modelName} sitt innholdsfilter stoppet bildet. Prøv å formulere det annerledes, eller velg en annen modell.`;
+  }
+  if (/exhausted balance|insufficient (?:balance|credit|funds)/i.test(body) || status === 402) {
+    return 'Kontoen hos fal.ai er tom. Fyll på hos fal.ai, eller velg Gratis.';
+  }
+  if (status === 401 || status === 403) {
+    return `fal.ai godtok ikke nøkkelen for ${modelName}. Sjekk nøkkelen under Innstillinger & Nøkler.`;
+  }
+  if (status === 429) return `${modelName} har for mange forespørsler akkurat nå. Prøv igjen om litt.`;
+  if (status === 504) return `${modelName} brukte for lang tid. Prøv igjen, eller velg en raskere modell.`;
+  return `${modelName} svarte med feil ${status}: ${body.slice(0, 160)}`;
+}
+
+/** Vercel avviser svar over 4,5 MB. Større bilder sendes som lenke og hentes av nettleseren. */
+const MAX_INLINE_IMAGE_CHARS = 4_000_000;
+
+async function generateViaCatalogModel(
+  input: ServerGenerateInput,
+  modelId: PaidImageModelId,
+  variantId: string | undefined,
+  falKey: string
+): Promise<{ imageUrl: string; costOre: number }> {
+  const { name } = IMAGE_MODELS[modelId];
+  const call = buildFalModelCall(modelId, variantId, {
+    prompt: input.masterPrompt,
+    width: input.width,
+    height: input.height,
+    aspectRatio: input.aspectRatio ?? '1:1',
+    seed: input.seed,
+    referenceImageUrl: input.referenceImageDataUrl,
+  });
+
+  let status: number;
+  let ok: boolean;
+  let raw: string;
+  try {
+    const res = await fetchWithTimeout(
+      `https://fal.run/${call.endpoint}`,
+      {
+        method: 'POST',
+        headers: { Authorization: `Key ${falKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(call.body),
+      },
+      50000
+    );
+    ({ status, ok } = res);
+    raw = await res.text();
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new Error(
+        `${name} brukte for lang tid. Prøv igjen eller velg en raskere modell. fal.ai kan likevel ha tatt betalt.`
+      );
+    }
+    throw new Error(`Fikk ikke kontakt med fal.ai for ${name}. Prøv igjen.`);
+  }
+  if (!ok) throw new Error(explainFalError(status, raw, name));
+
+  const data = JSON.parse(raw) as {
+    images?: Array<{ url?: string }>;
+    usage?: { cost?: number };
+  };
+  const url = data.images?.[0]?.url;
+  if (!url) throw new Error(`${name} leverte ikke noe bilde.`);
+
+  const cost = data.usage?.cost;
+  const costOre =
+    typeof cost === 'number' && cost > 0 ? usdToOre(cost) : getImageModelCostOre(modelId, variantId);
+
+  // Bildet er betalt. Klarer vi ikke å hente det her, får nettleseren lenken.
+  const imageUrl = await fetchImageAsDataUrl(url, {}, 6000).catch(() => url);
+  return { imageUrl: imageUrl.length > MAX_INLINE_IMAGE_CHARS ? url : imageUrl, costOre };
 }
 
 async function generateViaTogetherServer(
@@ -1019,13 +1077,47 @@ export async function executeServerImageSynthesis(
       '',
   };
 
+  // Et eksplisitt modellvalg kjører bare den modellen. Vi bytter aldri i det skjulte.
+  if (isPaidImageModel(input.imageModel)) {
+    const modelId = input.imageModel;
+    const variant = getImageModelVariant(modelId, input.catalogModel?.variantId);
+    const { name } = IMAGE_MODELS[modelId];
+    const fail = (errorMessage: string): ServerGenerateOutput => ({
+      ok: false,
+      allowBrowserFallback: false,
+      actualCostNok: 0,
+      actualCostOre: 0,
+      attempts,
+      errorMessage,
+    });
+    const block = getImageModelBlock(modelId, {
+      hasFalKey: Boolean(keys.falKey),
+      hasOwnPhoto: Boolean(input.referenceImageDataUrl),
+    });
+    if (block === 'needs_key') {
+      return fail(`${name} trenger en nøkkel fra fal.ai. Legg den inn under Innstillinger & Nøkler, eller velg Gratis.`);
+    }
+    const t0 = Date.now();
+    try {
+      const result = await generateViaCatalogModel(input, modelId, variant.id, keys.falKey);
+      attempts.push({ provider: name, ok: true, ms: Date.now() - t0 });
+      return {
+        ok: true,
+        imageUrl: result.imageUrl,
+        providerUsed: name,
+        paidUsed: true,
+        actualCostNok: result.costOre / 100,
+        actualCostOre: result.costOre,
+        attempts,
+      };
+    } catch (err) {
+      return fail(err instanceof Error ? err.message : `${name} svarte ikke.`);
+    }
+  }
+
   const tierCost = computeTierCost(input.qualityTier);
-  const explicitPaidProvider =
-    input.activeProvider === 'fal' ||
-    input.activeProvider === 'together' ||
-    input.activeProvider === 'openai' ||
-    input.activeProvider === 'gemini';
-  const wantsPaid = input.qualityTier !== 'free' || explicitPaidProvider;
+  // Gratis er gratis, også når brukeren har lagret en betalt nøkkel.
+  const wantsPaid = input.qualityTier !== 'free' && input.imageModel !== 'flux_free';
   const hasPaidKey = Boolean(
     keys.falKey || keys.togetherKey || keys.openaiKey || keys.geminiKey
   );
@@ -1090,20 +1182,30 @@ export async function executeServerImageSynthesis(
   };
 
   // 1. Betalt FAL-sti (kun når nivået/leverandøren faktisk er betalt).
-  if (keys.falKey?.trim() && (wantsPaid || input.activeProvider === 'fal')) {
+  if (keys.falKey?.trim() && wantsPaid) {
+    const autoModel = input.catalogModel?.id;
+    if (!input.referenceImageDataUrl && isPaidImageModel(autoModel)) {
+      let costOre = 0;
+      const hit = await runStep(IMAGE_MODELS[autoModel].name, true, async () => {
+        const result = await generateViaCatalogModel(
+          input,
+          autoModel,
+          input.catalogModel?.variantId,
+          keys.falKey
+        );
+        costOre = result.costOre;
+        return result.imageUrl;
+      });
+      if (hit) return { ...hit, actualCostOre: costOre, actualCostNok: costOre / 100 };
+    }
+
     const falLabel = input.referenceImageDataUrl
-      ? wantsPaid
-        ? 'fal.ai · FLUX.1 Kontext [Pro] (Bilderedigering)'
-        : 'fal.ai · FLUX.1 Kontext (Bilderedigering)'
-      : input.selectedModelId === 'fal-ai/ideogram/v3'
-        ? 'fal.ai · Ideogram V3'
-        : input.selectedModelId === 'fal-ai/recraft-v3'
-          ? 'fal.ai · Recraft V3'
-          : input.qualityTier === 'draft'
-            ? 'fal.ai · FLUX.1 [schnell]'
-            : input.qualityTier === 'master_4k'
-              ? 'fal.ai · FLUX 1.1 [pro] Ultra (4K)'
-              : 'fal.ai · FLUX 1.1 [pro] HD';
+      ? 'fal.ai · FLUX.1 Kontext [Pro] (Bilderedigering)'
+      : input.qualityTier === 'draft'
+        ? 'fal.ai · FLUX.1 [schnell]'
+        : input.qualityTier === 'master_4k'
+          ? 'fal.ai · FLUX 1.1 [pro] Ultra (4K)'
+          : 'fal.ai · FLUX 1.1 [pro] HD';
     const hit = await runStep(falLabel, true, () =>
       generateViaFalServer(input, keys.falKey!)
     );

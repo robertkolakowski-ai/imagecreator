@@ -149,6 +149,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
   });
 
   const [serverPinProtected, setServerPinProtected] = useState(false);
+  const [serverHasFalKey, setServerHasFalKey] = useState(false);
   const [serverPinUnlocked, setServerPinUnlocked] = useState(true);
 
   const [totalSpentNok, setTotalSpentNok] = useState<number>(() => {
@@ -287,10 +288,11 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
         : undefined,
     })
       .then((r) => (r.ok ? r.json() : null))
-      .then((data: { pinProtected?: boolean; pinAuthorized?: boolean } | null) => {
+      .then((data: { pinProtected?: boolean; pinAuthorized?: boolean; serverKeysConfigured?: { fal?: boolean } } | null) => {
         if (data) {
           setServerPinProtected(Boolean(data.pinProtected));
           setServerPinUnlocked(Boolean(data.pinAuthorized));
+          setServerHasFalKey(Boolean(data.serverKeysConfigured?.fal));
         }
       })
       .catch(() => {});
@@ -325,6 +327,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
     lens: 'auto',
     lighting: 'auto',
     specialistModel: 'auto',
+    imageModel: 'auto',
     magicPrompt: true,
     seedLocked: false,
     seedValue: 482910,
@@ -361,11 +364,21 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
               ? request.seed + i
               : null;
 
-        const result = await runStudioImageSynthesis(
-          { ...request, seed: seedForThis, batchCount: 1 },
-          apiKeys,
-          (ev) => setProgressEvent(ev)
-        );
+        let result: Awaited<ReturnType<typeof runStudioImageSynthesis>>;
+        try {
+          result = await runStudioImageSynthesis(
+            { ...request, seed: seedForThis, batchCount: 1 },
+            apiKeys,
+            (ev) => setProgressEvent(ev)
+          );
+        } catch (err) {
+          // Behold bildene som alt er laget og kanskje betalt.
+          if (createdBatch.length === 0) throw err;
+          setGenerationError(
+            `Bilde ${i + 1} av ${count} ble ikke laget. ${err instanceof Error ? err.message : 'Prøv igjen.'}`
+          );
+          break;
+        }
 
         const newItem: StudioImageItem = {
           id: `gen-${Date.now()}-${i}`,
@@ -380,6 +393,8 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
           generationSettings: {
             negativePrompt: request.negativePrompt || '',
             specialistModel: request.specialistModel || 'auto',
+            imageModel: request.imageModel ?? 'auto',
+            imageModelVariant: request.imageModelVariant,
             magicPrompt: request.magicPrompt,
             creativity: request.creativity,
             batchCount: request.batchCount,
@@ -515,6 +530,8 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
       lens: studioForm.lens,
       lighting: studioForm.lighting,
       specialistModel: studioForm.specialistModel,
+      imageModel: studioForm.imageModel,
+      imageModelVariant: studioForm.imageModelVariant,
       creativity: studioForm.creativity,
       isBuiltIn: false,
     };
@@ -532,6 +549,8 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
       lens: recipe.lens,
       lighting: recipe.lighting,
       specialistModel: recipe.specialistModel,
+      imageModel: recipe.imageModel ?? 'auto',
+      imageModelVariant: recipe.imageModelVariant,
       creativity: recipe.creativity,
     }));
     setActiveTab('studio');
@@ -679,6 +698,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
             uploadPromptBanner={uploadPromptBanner}
             onDismissUploadBanner={() => setUploadPromptBanner(false)}
             apiKeys={apiKeys}
+            serverHasFalKey={serverHasFalKey}
             studioForm={studioForm}
             setStudioForm={setStudioForm}
             recipes={allRecipes}
@@ -725,6 +745,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
             setStudioForm((prev) => ({
               ...prev, prompt, referenceImageDataUrl: image, genre: 'architecture',
               specialistModel: image ? 'flux_kontext_edit' : 'auto',
+              imageModel: 'auto',
               lens: 'auto', lighting: 'auto',
             }));
             setActiveTab('studio');
@@ -744,7 +765,8 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
                 aspectRatio: item.aspectRatio || prev.aspectRatio,
                 lens: item.lens || prev.lens,
                 lighting: item.lighting || prev.lighting,
-                specialistModel: item.specialistModel || prev.specialistModel,
+                specialistModel: item.specialistModel || 'auto',
+                imageModel: 'auto',
               }));
               setActiveTab('studio');
             }}
@@ -766,6 +788,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
                 lens: setup.lens,
                 lighting: setup.lighting,
                 specialistModel: setup.specialistModel,
+                imageModel: 'auto',
               }));
               setUploadPromptBanner(Boolean(setup.openUploadHint));
               setActiveTab('studio');

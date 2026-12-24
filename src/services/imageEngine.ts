@@ -4,6 +4,7 @@ import {
   enrichNorwegianLandmarks,
 } from '@agents/studio-graph/dictionary';
 import { executeStudioGraph } from '@agents/studio-graph/executeStudioGraph';
+import { isPaidImageModel } from '@agents/studio-graph/imageModels';
 import { parseSemanticStudioIntent } from '@agents/studio-graph/intentParser';
 import {
   StudioGenerationRequest,
@@ -739,6 +740,25 @@ async function compressReferenceImageForServer(
   return canvas.toDataURL('image/jpeg', 0.9);
 }
 
+/** Lenker fra leverandøren utløper, så bildet hentes hjem før det lagres. */
+async function inlineRemoteImage(url: string): Promise<string> {
+  if (!/^https:/i.test(url)) return url;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return url;
+    const blob = await res.blob();
+    if (!blob.type.startsWith('image/')) return url;
+    return await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return url;
+  }
+}
+
 export async function runStudioImageSynthesis(
   request: StudioGenerationRequest,
   apiKeys: ProviderApiKeys,
@@ -783,7 +803,9 @@ export async function runStudioImageSynthesis(
   onProgress?.({
     stepIndex: 4,
     nodeId: 'synthesis_worker',
-    message: 'Genererer ekte AI-bilde med FLUX (tar vanligvis 3–12 sek)...',
+    message: trace.catalogModel
+      ? `${trace.selectedModelLabel} lager bildet. Det kan ta opptil ett minutt.`
+      : 'Genererer ekte AI-bilde med FLUX (tar vanligvis 3–12 sek)...',
   });
 
   // 1. Kjør via Node/Vercel-backend (/api/generate) med sikker JSON-lesing
@@ -817,6 +839,9 @@ export async function runStudioImageSynthesis(
         seed: trace.resolvedSeed,
         qualityTier: request.qualityTier,
         selectedModelId: trace.selectedModelId,
+        imageModel: request.imageModel ?? 'auto',
+        catalogModel: trace.catalogModel,
+        aspectRatio: request.aspectRatio,
         referenceImageDataUrl: referenceImageForServer,
         activeProvider: apiKeys.activeProvider,
         accessPin: apiKeys.accessPin,
@@ -856,9 +881,16 @@ export async function runStudioImageSynthesis(
   let paidUsed = false;
 
   if (serverData.ok && serverData.imageUrl) {
-    imageUrl = serverData.imageUrl;
+    imageUrl = await inlineRemoteImage(serverData.imageUrl);
     providerUsed = serverData.providerUsed || 'FLUX Studio AI';
     paidUsed = Boolean(serverData.paidUsed);
+  } else if (isPaidImageModel(request.imageModel)) {
+    // Brukeren valgte modellen selv. Da bytter vi ikke til en annen uten å spørre.
+    throw new Error(
+      serverHttpOk && serverData.errorMessage
+        ? serverData.errorMessage
+        : `${trace.selectedModelLabel} svarte ikke. Prøv igjen, eller velg en annen modell. fal.ai kan ha tatt betalt.`
+    );
   } else if (
     serverData.sandboxRestricted ||
     serverData.allowBrowserFallback ||
@@ -1034,6 +1066,16 @@ export async function runStudioImageSynthesis(
         ? '1-klikks oppgradering til Studio HD / 4K med samme Seed er klar'
         : 'Høyoppløselig resultat klart for eksport/oppskalering',
     ];
+  }
+
+  if (trace.catalogModel && paidUsed) {
+    try {
+      const img = await loadImgElement(imageUrl);
+      trace.resolvedWidth = img.naturalWidth || trace.resolvedWidth;
+      trace.resolvedHeight = img.naturalHeight || trace.resolvedHeight;
+    } catch {
+      // Behold planlagt størrelse
+    }
   }
 
   const serverActualCostNok =

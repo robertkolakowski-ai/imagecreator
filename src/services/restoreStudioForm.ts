@@ -1,3 +1,4 @@
+import { isImageModelId } from '@agents/studio-graph/imageModels';
 import type { StudioFormState } from '../components/StudioView';
 import type { StudioImageItem } from '../types/studio';
 
@@ -14,6 +15,8 @@ export function restoreStudioForm(previous: StudioFormState, item: StudioImageIt
     lens: item.lens,
     lighting: item.lighting,
     specialistModel: saved?.specialistModel ?? 'auto',
+    imageModel: isImageModelId(saved?.imageModel) ? saved.imageModel : 'auto',
+    imageModelVariant: saved?.imageModelVariant,
     magicPrompt: saved?.magicPrompt ?? true,
     creativity: saved?.creativity ?? previous.creativity,
     batchCount: saved?.batchCount ?? 1,

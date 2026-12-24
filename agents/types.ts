@@ -40,6 +40,18 @@ export type SpecialistModelId =
   | 'gpt_image'
   | 'imagen3';
 
+/** Modellen brukeren selv har valgt. «auto» lar appen velge ut fra kvalitet og motiv. */
+export type ImageModelId =
+  | 'auto'
+  | 'flux_free'
+  | 'flux3'
+  | 'nano_banana'
+  | 'gpt_image'
+  | 'ideogram'
+  | 'recraft'
+  | 'seedream'
+  | 'kontext';
+
 export interface AgentNodeSpec {
   id: string;
   order: number;
@@ -107,6 +119,8 @@ export interface StudioGenerationRequest {
   batchCount: number;
   preferredProvider?: ProviderId;
   specialistModel?: SpecialistModelId;
+  imageModel?: ImageModelId;
+  imageModelVariant?: string;
   hasReferenceImage?: boolean;
   referenceImageDataUrl?: string | null;
 }
@@ -135,6 +149,8 @@ export interface StudioGraphExecutionResult {
   resolvedSeed: number;
   selectedModelId: string;
   selectedModelLabel: string;
+  /** Satt når planen peker på en modell fra modellkatalogen. */
+  catalogModel?: { id: ImageModelId; variantId: string };
   selectedProvider: ProviderId;
   estimatedCostNok: number;
   estimatedCostOre: number;

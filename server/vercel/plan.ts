@@ -1,4 +1,5 @@
 import { executeStudioGraph } from '../../agents/studio-graph/executeStudioGraph';
+import { isImageModelId } from '../../agents/studio-graph/imageModels';
 import { StudioGenerationRequest } from '../../agents/types';
 import { interpretStudioInstructionServer } from '../intentInterpreter';
 import { NodeReq, NodeRes, readJsonBody, sendJson } from './httpUtil';
@@ -56,6 +57,8 @@ export default async function handler(req: NodeReq, res: NodeRes) {
         batchCount: Number(payload.batchCount || 1),
         preferredProvider: payload.preferredProvider || 'builtin_free',
         specialistModel: payload.specialistModel || 'auto',
+        imageModel: isImageModelId(payload.imageModel) ? payload.imageModel : 'auto',
+        imageModelVariant: payload.imageModelVariant,
         hasReferenceImage: isImageEdit,
       },
       parsedIntent.englishVisualDirective,

@@ -52,6 +52,274 @@ var QUALITY_TIERS = {
   }
 };
 
+// agents/studio-graph/imageModels.ts
+var USD_TO_NOK = 10;
+var FAL_RULES = {
+  label: "Regler hos fal.ai",
+  url: "https://fal.ai/legal/acceptable-use-policy"
+};
+var BFL_RULES = {
+  label: "Regler hos Black Forest Labs",
+  url: "https://bfl.ai/legal/usage-policy"
+};
+var IMAGE_MODELS = {
+  flux_free: {
+    id: "flux_free",
+    name: "FLUX.1 schnell",
+    maker: "Black Forest Labs",
+    tagline: "Gratis. Fin til \xE5 pr\xF8ve ut ideer.",
+    bestFor: ["Raske utkast", "Enkle motiver, landskap og stemning"],
+    weakerAt: [
+      "Tekst i bildet blir ofte feil",
+      "Hender, mange personer og lange beskrivelser",
+      "Delt gratisk\xF8: kan v\xE6re treg, og en annen gratismodell kan ta over n\xE5r k\xF8en er full"
+    ],
+    contentNote: "Gratistjenestene har egne filtre og regler, og de kan variere. De samme grensene gjelder for deg.",
+    text: "svak",
+    supportsOwnPhoto: true,
+    supportsSeed: true,
+    maxSizeLabel: "Ca. 1 megapiksel",
+    speedLabel: "Noen sekunder, lenger ved k\xF8",
+    variants: [],
+    sources: [BFL_RULES]
+  },
+  flux3: {
+    id: "flux3",
+    name: "FLUX 3",
+    maker: "Black Forest Labs",
+    tagline: "Naturtro bilder med god kontroll p\xE5 komposisjonen.",
+    bestFor: ["Fotorealisme, portrett og natur", "Scener der plasseringen betyr noe", "Endre egne bilder"],
+    weakerAt: ["Kan ikke gjenta n\xF8yaktig samme bilde med seed"],
+    contentNote: "Black Forest Labs krever dokumentert samtykke f\xF8r ekte personer vises p\xE5 en intim, nedverdigende eller villedende m\xE5te.",
+    text: "god",
+    supportsOwnPhoto: true,
+    supportsSeed: false,
+    maxSizeLabel: "Ca. 1 megapiksel her",
+    speedLabel: "Ikke oppgitt",
+    variants: [{ id: "standard", label: "Standard", usd: 0.048 }],
+    sources: [
+      { label: "FLUX 3 hos fal.ai", url: "https://fal.ai/models/blackforestlabs/flux-3/text-to-image" },
+      BFL_RULES
+    ]
+  },
+  nano_banana: {
+    id: "nano_banana",
+    name: "Nano Banana 3",
+    maker: "Google",
+    tagline: "Allsidig, og sterk p\xE5 \xE5 endre egne bilder.",
+    bestFor: ["Endre egne bilder med vanlige ord", "Lange og sammensatte beskrivelser", "Bilder med litt tekst"],
+    weakerAt: ["Bruker rundt 20 sekunder", "Prisen varierer litt fra bilde til bilde"],
+    contentNote: "Google forbyr blant annet seksuelt innhold og \xE5 utgi seg for \xE5 v\xE6re andre. Kunst og undervisning kan ha unntak.",
+    text: "god",
+    supportsOwnPhoto: true,
+    supportsSeed: true,
+    maxSizeLabel: "2K her",
+    speedLabel: "Ca. 20 sekunder",
+    variants: [
+      { id: "1k", label: "Standard (1K)", usd: 0.04 },
+      { id: "2k", label: "H\xF8y oppl\xF8sning (2K)", usd: 0.059 }
+    ],
+    sources: [
+      { label: "Nano Banana 3 hos fal.ai", url: "https://fal.ai/models/google/nano-banana-3" },
+      { label: "Regler hos Google", url: "https://policies.google.com/terms/generative-ai/use-policy" }
+    ]
+  },
+  gpt_image: {
+    id: "gpt_image",
+    name: "GPT Image 2.6",
+    maker: "OpenAI",
+    tagline: "God p\xE5 \xE5 f\xF8lge detaljerte instrukser.",
+    bestFor: ["Mange bestemte ting i samme bilde", "Infografikk, tegneserier og forklarende bilder"],
+    weakerAt: ["Treg, og h\xF8y kvalitet kan ta n\xE6r ett minutt", "Kan ikke gjenta n\xF8yaktig samme bilde med seed"],
+    contentNote: "OpenAI forbyr \xE5 bruke ekte personers utseende uten samtykke n\xE5r bildet kan oppfattes som ekte.",
+    text: "sv\xE6rt god",
+    supportsOwnPhoto: false,
+    supportsSeed: false,
+    maxSizeLabel: "Ca. 2 megapiksler her",
+    speedLabel: "Ca. 40 sekunder",
+    variants: [
+      { id: "low", label: "Enkel kvalitet", usd: 0.025 },
+      { id: "high", label: "H\xF8y kvalitet", usd: 0.055 }
+    ],
+    sources: [
+      { label: "GPT Image 2.6 hos fal.ai", url: "https://fal.ai/models/openai/gpt-image-2.6/flare/text-to-image" },
+      { label: "Regler hos OpenAI", url: "https://openai.com/policies/usage-policies/" }
+    ]
+  },
+  ideogram: {
+    id: "ideogram",
+    name: "Ideogram 4.6",
+    maker: "Ideogram",
+    tagline: "F\xF8rstevalget n\xE5r bildet skal ha tekst.",
+    bestFor: ["Plakater, invitasjoner, kort og skilt", "Overskrifter og lengre tekst i bildet"],
+    weakerAt: ["Kan ikke endre egne bilder her", "Se over norsk tekst og \xE6, \xF8 og \xE5 f\xF8r du skriver ut"],
+    contentNote: "F\xF8lger fal.ai sine regler og filter.",
+    text: "sv\xE6rt god",
+    supportsOwnPhoto: false,
+    supportsSeed: true,
+    maxSizeLabel: "Ca. 2 megapiksler her",
+    speedLabel: "Ikke oppgitt",
+    variants: [
+      { id: "medium", label: "Standard", usd: 0.06 },
+      { id: "low", label: "Enkel kvalitet", usd: 0.03 },
+      { id: "high", label: "H\xF8y kvalitet", usd: 0.1 }
+    ],
+    sources: [{ label: "Ideogram 4.6 hos fal.ai", url: "https://fal.ai/models/ideogram/v4.6" }, FAL_RULES]
+  },
+  recraft: {
+    id: "recraft",
+    name: "Recraft V4.1",
+    maker: "Recraft",
+    tagline: "Laget for logo, ikoner og ren grafikk.",
+    bestFor: ["Logoer, ikoner og merker", "Flate illustrasjoner med rene farger"],
+    weakerAt: ["Kan ikke endre egne bilder her", "Leverer et vanlig bilde her, ikke en vektorfil"],
+    contentNote: "F\xF8lger fal.ai sine regler og filter. Ikke bruk andres varemerker i egen logo.",
+    text: "god",
+    supportsOwnPhoto: false,
+    supportsSeed: false,
+    maxSizeLabel: "Ca. 1 megapiksel",
+    speedLabel: "Ikke oppgitt",
+    variants: [{ id: "standard", label: "Standard", usd: 0.035 }],
+    sources: [
+      { label: "Recraft V4.1 hos fal.ai", url: "https://fal.ai/models/fal-ai/recraft/v4.1/text-to-image" },
+      FAL_RULES
+    ]
+  },
+  seedream: {
+    id: "seedream",
+    name: "Seedream 5.5",
+    maker: "ByteDance",
+    tagline: "Mange piksler for pengene.",
+    bestFor: ["Store bilder til utskrift", "Foto og illustrasjon til lav pris"],
+    weakerAt: ["Kan ikke endre egne bilder her", "Kan ikke gjenta n\xF8yaktig samme bilde med seed"],
+    contentNote: "F\xF8lger fal.ai sine regler og filter.",
+    text: "god",
+    supportsOwnPhoto: false,
+    supportsSeed: false,
+    maxSizeLabel: "Ca. 4 megapiksler her",
+    speedLabel: "Ikke oppgitt",
+    variants: [
+      { id: "standard", label: "Standard (2 MP)", usd: 0.03 },
+      { id: "large", label: "Stor (4 MP)", usd: 0.0525 }
+    ],
+    sources: [
+      { label: "Seedream 5.5 hos fal.ai", url: "https://fal.ai/models/bytedance/seedream/v5.5/text-to-image" },
+      FAL_RULES
+    ]
+  },
+  kontext: {
+    id: "kontext",
+    name: "FLUX.1 Kontext pro",
+    maker: "Black Forest Labs",
+    tagline: "Endrer bildet ditt og lar resten v\xE6re i fred.",
+    bestFor: ["Bytte bakgrunn, kl\xE6r eller lys", "Beholde ansiktet i et portrett"],
+    weakerAt: ["Virker bare med et opplastet bilde", "Eldre modell enn Nano Banana 3 og FLUX 3"],
+    contentNote: "Black Forest Labs krever dokumentert samtykke f\xF8r ekte personer vises p\xE5 en intim, nedverdigende eller villedende m\xE5te.",
+    text: "god",
+    supportsOwnPhoto: true,
+    requiresOwnPhoto: true,
+    supportsSeed: true,
+    maxSizeLabel: "Ca. 1 megapiksel",
+    speedLabel: "Ikke oppgitt",
+    variants: [{ id: "standard", label: "Standard", usd: 0.04 }],
+    sources: [
+      { label: "Kontext hos fal.ai", url: "https://fal.ai/models/fal-ai/flux-pro/kontext" },
+      BFL_RULES
+    ]
+  }
+};
+function isImageModelId(value) {
+  return value === "auto" || typeof value === "string" && Object.hasOwn(IMAGE_MODELS, value);
+}
+function isPaidImageModel(id) {
+  return isImageModelId(id) && id !== "auto" && id !== "flux_free";
+}
+function getImageModelVariant(id, variantId) {
+  const { variants } = IMAGE_MODELS[id];
+  return variants.find((v) => v.id === variantId) ?? variants[0];
+}
+function usdToOre(usd) {
+  return Math.round(usd * USD_TO_NOK * 100);
+}
+function getImageModelCostOre(id, variantId) {
+  return isPaidImageModel(id) ? usdToOre(getImageModelVariant(id, variantId).usd) : 0;
+}
+function getImageModelBlock(id, ctx) {
+  if (!id || id === "auto") return null;
+  const spec = IMAGE_MODELS[id];
+  if (ctx.hasOwnPhoto && !spec.supportsOwnPhoto) return "no_own_photo";
+  if (!ctx.hasOwnPhoto && spec.requiresOwnPhoto) return "needs_own_photo";
+  if (isPaidImageModel(id) && !ctx.hasFalKey) return "needs_key";
+  return null;
+}
+function scaledSize(input, factor, step) {
+  const snap = (n) => Math.round(n * factor / step) * step;
+  return { width: snap(input.width), height: snap(input.height) };
+}
+function buildFalModelCall(id, variantId, input) {
+  const spec = IMAGE_MODELS[id];
+  const variant = getImageModelVariant(id, variantId).id;
+  const { prompt, seed, aspectRatio, referenceImageUrl } = input;
+  if (referenceImageUrl && !spec.supportsOwnPhoto) {
+    throw new Error(`${spec.name} kan ikke endre egne bilder her. Fjern bildet eller velg en annen modell.`);
+  }
+  if (!referenceImageUrl && spec.requiresOwnPhoto) {
+    throw new Error(`${spec.name} trenger et opplastet bilde \xE5 endre.`);
+  }
+  switch (id) {
+    case "flux3":
+      return referenceImageUrl ? {
+        endpoint: "blackforestlabs/flux-3/edit-image",
+        body: { prompt, image_urls: [referenceImageUrl], aspect_ratio: "auto", resolution: "1k", output_format: "jpeg" }
+      } : {
+        endpoint: "blackforestlabs/flux-3/text-to-image",
+        body: { prompt, aspect_ratio: aspectRatio, resolution: "1k", output_format: "jpeg" }
+      };
+    case "nano_banana": {
+      const common = { prompt, seed, resolution: variant === "2k" ? "2K" : "1K", output_format: "jpeg", num_images: 1 };
+      return referenceImageUrl ? {
+        endpoint: "google/nano-banana-3/edit",
+        body: { ...common, image_urls: [referenceImageUrl], aspect_ratio: "auto" }
+      } : { endpoint: "google/nano-banana-3", body: { ...common, aspect_ratio: aspectRatio } };
+    }
+    case "gpt_image":
+      return {
+        endpoint: "openai/gpt-image-2.6/flare/text-to-image",
+        body: {
+          prompt,
+          image_size: scaledSize(input, variant === "high" ? 1.5 : 1, 16),
+          quality: variant,
+          output_format: "jpeg"
+        }
+      };
+    case "ideogram":
+      return {
+        endpoint: "ideogram/v4.6",
+        body: { prompt, seed, image_size: scaledSize(input, 1.5, 32), quality: variant, num_images: 1 }
+      };
+    case "recraft":
+      return {
+        endpoint: "fal-ai/recraft/v4.1/text-to-image",
+        body: { prompt, image_size: scaledSize(input, 1, 32) }
+      };
+    case "seedream":
+      return {
+        endpoint: "bytedance/seedream/v5.5/text-to-image",
+        body: {
+          prompt,
+          image_size: scaledSize(input, variant === "large" ? 2 : 1.5, 32),
+          output_format: "jpeg",
+          watermark: false
+        }
+      };
+    case "kontext":
+      return {
+        endpoint: "fal-ai/flux-pro/kontext",
+        body: { prompt, seed, image_url: referenceImageUrl }
+      };
+  }
+}
+
 // server/auth.ts
 function isRequestPinAuthorized(providedPin) {
   const required = process.env.STUDIO_ACCESS_CODE?.trim();
@@ -604,30 +872,6 @@ async function generateViaFalServer(input, falKey) {
       throw new Error(`FLUX Kontext HTTP ${kontextRes.status}: ${errTxt.slice(0, 120)}`);
     }
   }
-  if (input.selectedModelId === "fal-ai/recraft-v3" || input.selectedModelId === "fal-ai/ideogram/v3") {
-    const specEndpoint = `https://fal.run/${input.selectedModelId}`;
-    const specRes = await fetchWithTimeout(
-      specEndpoint,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Key ${falKey.trim()}`,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          prompt: input.masterPrompt,
-          image_size: { width: input.width, height: input.height },
-          seed: input.seed
-        })
-      },
-      4e4
-    );
-    if (specRes.ok) {
-      const sData = await specRes.json();
-      const sUrl = sData?.images?.[0]?.url || sData?.image?.url;
-      if (sUrl) return await fetchImageAsDataUrl(sUrl, {}, 25e3);
-    }
-  }
   const endpoint = input.qualityTier === "draft" ? "https://fal.run/fal-ai/flux/schnell" : input.qualityTier === "master_4k" || input.selectedModelId === "fal-ai/flux-pro/v1.1-ultra" ? "https://fal.run/fal-ai/flux-pro/v1.1-ultra" : "https://fal.run/fal-ai/flux-pro/v1.1";
   const res = await fetchWithTimeout(
     endpoint,
@@ -655,6 +899,63 @@ async function generateViaFalServer(input, falKey) {
   const url = data?.images?.[0]?.url || data?.image?.url;
   if (!url) throw new Error("Ingen URL fra fal.ai");
   return await fetchImageAsDataUrl(url, {}, 25e3);
+}
+function explainFalError(status, body, modelName) {
+  if (/content_policy_violation/i.test(body)) {
+    return `${modelName} sitt innholdsfilter stoppet bildet. Pr\xF8v \xE5 formulere det annerledes, eller velg en annen modell.`;
+  }
+  if (/exhausted balance|insufficient (?:balance|credit|funds)/i.test(body) || status === 402) {
+    return "Kontoen hos fal.ai er tom. Fyll p\xE5 hos fal.ai, eller velg Gratis.";
+  }
+  if (status === 401 || status === 403) {
+    return `fal.ai godtok ikke n\xF8kkelen for ${modelName}. Sjekk n\xF8kkelen under Innstillinger & N\xF8kler.`;
+  }
+  if (status === 429) return `${modelName} har for mange foresp\xF8rsler akkurat n\xE5. Pr\xF8v igjen om litt.`;
+  if (status === 504) return `${modelName} brukte for lang tid. Pr\xF8v igjen, eller velg en raskere modell.`;
+  return `${modelName} svarte med feil ${status}: ${body.slice(0, 160)}`;
+}
+var MAX_INLINE_IMAGE_CHARS = 4e6;
+async function generateViaCatalogModel(input, modelId, variantId, falKey) {
+  const { name } = IMAGE_MODELS[modelId];
+  const call = buildFalModelCall(modelId, variantId, {
+    prompt: input.masterPrompt,
+    width: input.width,
+    height: input.height,
+    aspectRatio: input.aspectRatio ?? "1:1",
+    seed: input.seed,
+    referenceImageUrl: input.referenceImageDataUrl
+  });
+  let status;
+  let ok;
+  let raw;
+  try {
+    const res = await fetchWithTimeout(
+      `https://fal.run/${call.endpoint}`,
+      {
+        method: "POST",
+        headers: { Authorization: `Key ${falKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify(call.body)
+      },
+      5e4
+    );
+    ({ status, ok } = res);
+    raw = await res.text();
+  } catch (err) {
+    if (err instanceof Error && err.name === "AbortError") {
+      throw new Error(
+        `${name} brukte for lang tid. Pr\xF8v igjen eller velg en raskere modell. fal.ai kan likevel ha tatt betalt.`
+      );
+    }
+    throw new Error(`Fikk ikke kontakt med fal.ai for ${name}. Pr\xF8v igjen.`);
+  }
+  if (!ok) throw new Error(explainFalError(status, raw, name));
+  const data = JSON.parse(raw);
+  const url = data.images?.[0]?.url;
+  if (!url) throw new Error(`${name} leverte ikke noe bilde.`);
+  const cost = data.usage?.cost;
+  const costOre = typeof cost === "number" && cost > 0 ? usdToOre(cost) : getImageModelCostOre(modelId, variantId);
+  const imageUrl = await fetchImageAsDataUrl(url, {}, 6e3).catch(() => url);
+  return { imageUrl: imageUrl.length > MAX_INLINE_IMAGE_CHARS ? url : imageUrl, costOre };
 }
 async function generateViaTogetherServer(input, togetherKey) {
   const model = input.qualityTier === "draft" || input.qualityTier === "free" ? "black-forest-labs/FLUX.1-schnell" : "black-forest-labs/FLUX.1.1-pro";
@@ -779,9 +1080,44 @@ async function executeServerImageSynthesis(input) {
     openaiKey: rawKeys.openaiKey?.trim() || (pinOk ? process.env.OPENAI_API_KEY?.trim() : "") || "",
     geminiKey: rawKeys.geminiKey?.trim() || (pinOk ? process.env.GEMINI_API_KEY?.trim() : "") || ""
   };
+  if (isPaidImageModel(input.imageModel)) {
+    const modelId = input.imageModel;
+    const variant = getImageModelVariant(modelId, input.catalogModel?.variantId);
+    const { name } = IMAGE_MODELS[modelId];
+    const fail = (errorMessage) => ({
+      ok: false,
+      allowBrowserFallback: false,
+      actualCostNok: 0,
+      actualCostOre: 0,
+      attempts,
+      errorMessage
+    });
+    const block = getImageModelBlock(modelId, {
+      hasFalKey: Boolean(keys.falKey),
+      hasOwnPhoto: Boolean(input.referenceImageDataUrl)
+    });
+    if (block === "needs_key") {
+      return fail(`${name} trenger en n\xF8kkel fra fal.ai. Legg den inn under Innstillinger & N\xF8kler, eller velg Gratis.`);
+    }
+    const t0 = Date.now();
+    try {
+      const result = await generateViaCatalogModel(input, modelId, variant.id, keys.falKey);
+      attempts.push({ provider: name, ok: true, ms: Date.now() - t0 });
+      return {
+        ok: true,
+        imageUrl: result.imageUrl,
+        providerUsed: name,
+        paidUsed: true,
+        actualCostNok: result.costOre / 100,
+        actualCostOre: result.costOre,
+        attempts
+      };
+    } catch (err) {
+      return fail(err instanceof Error ? err.message : `${name} svarte ikke.`);
+    }
+  }
   const tierCost = computeTierCost(input.qualityTier);
-  const explicitPaidProvider = input.activeProvider === "fal" || input.activeProvider === "together" || input.activeProvider === "openai" || input.activeProvider === "gemini";
-  const wantsPaid = input.qualityTier !== "free" || explicitPaidProvider;
+  const wantsPaid = input.qualityTier !== "free" && input.imageModel !== "flux_free";
   const hasPaidKey = Boolean(
     keys.falKey || keys.togetherKey || keys.openaiKey || keys.geminiKey
   );
@@ -826,8 +1162,23 @@ async function executeServerImageSynthesis(input) {
       return null;
     }
   };
-  if (keys.falKey?.trim() && (wantsPaid || input.activeProvider === "fal")) {
-    const falLabel = input.referenceImageDataUrl ? wantsPaid ? "fal.ai \xB7 FLUX.1 Kontext [Pro] (Bilderedigering)" : "fal.ai \xB7 FLUX.1 Kontext (Bilderedigering)" : input.selectedModelId === "fal-ai/ideogram/v3" ? "fal.ai \xB7 Ideogram V3" : input.selectedModelId === "fal-ai/recraft-v3" ? "fal.ai \xB7 Recraft V3" : input.qualityTier === "draft" ? "fal.ai \xB7 FLUX.1 [schnell]" : input.qualityTier === "master_4k" ? "fal.ai \xB7 FLUX 1.1 [pro] Ultra (4K)" : "fal.ai \xB7 FLUX 1.1 [pro] HD";
+  if (keys.falKey?.trim() && wantsPaid) {
+    const autoModel = input.catalogModel?.id;
+    if (!input.referenceImageDataUrl && isPaidImageModel(autoModel)) {
+      let costOre = 0;
+      const hit2 = await runStep(IMAGE_MODELS[autoModel].name, true, async () => {
+        const result = await generateViaCatalogModel(
+          input,
+          autoModel,
+          input.catalogModel?.variantId,
+          keys.falKey
+        );
+        costOre = result.costOre;
+        return result.imageUrl;
+      });
+      if (hit2) return { ...hit2, actualCostOre: costOre, actualCostNok: costOre / 100 };
+    }
+    const falLabel = input.referenceImageDataUrl ? "fal.ai \xB7 FLUX.1 Kontext [Pro] (Bilderedigering)" : input.qualityTier === "draft" ? "fal.ai \xB7 FLUX.1 [schnell]" : input.qualityTier === "master_4k" ? "fal.ai \xB7 FLUX 1.1 [pro] Ultra (4K)" : "fal.ai \xB7 FLUX 1.1 [pro] HD";
     const hit = await runStep(
       falLabel,
       true,
@@ -1026,6 +1377,9 @@ async function handler(req, res) {
       seed: Number(body.seed || 123456),
       qualityTier: body.qualityTier || "free",
       selectedModelId: body.selectedModelId,
+      imageModel: body.imageModel,
+      catalogModel: body.catalogModel,
+      aspectRatio: body.aspectRatio,
       referenceImageDataUrl: body.referenceImageDataUrl || null,
       activeProvider: body.activeProvider,
       accessPin: body.accessPin,

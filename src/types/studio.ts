@@ -1,6 +1,7 @@
 import {
   AspectRatioId,
   GenreId,
+  ImageModelId,
   LensPresetId,
   LightingPresetId,
   ProviderId,
@@ -62,6 +63,8 @@ export interface StudioImageItem {
   generationSettings?: {
     negativePrompt: string;
     specialistModel: SpecialistModelId;
+    imageModel?: ImageModelId;
+    imageModelVariant?: string;
     magicPrompt: boolean;
     creativity: number;
     batchCount: number;
@@ -110,6 +113,8 @@ export interface StudioRecipe {
   lens: LensPresetId;
   lighting: LightingPresetId;
   specialistModel: SpecialistModelId;
+  imageModel?: ImageModelId;
+  imageModelVariant?: string;
   creativity: number;
   isBuiltIn?: boolean;
 }

@@ -14,6 +14,15 @@ import {
   QUALITY_TIERS,
 } from './catalog';
 import {
+  autoModelFor,
+  getImageModelCostOre,
+  getImageModelVariant,
+  IMAGE_MODELS,
+  isPaidImageModel,
+  PaidImageModelId,
+  tierForImageModel,
+} from './imageModels';
+import {
   detectPromptLanguage,
   extractQuotedText,
 } from './dictionary';
@@ -128,10 +137,16 @@ export const STUDIO_RUNTIME_BLUEPRINT: AgentGraphBlueprint = {
 };
 
 export function executeStudioGraph(
-  req: StudioGenerationRequest,
+  request: StudioGenerationRequest,
   preTranslatedSubject?: string,
   preParsedIntent?: ParsedStudioIntent
 ): StudioGraphExecutionResult {
+  const hasExplicitModel = Boolean(request.imageModel && request.imageModel !== 'auto');
+  const req: StudioGenerationRequest = {
+    ...request,
+    qualityTier: tierForImageModel(request.imageModel, request.qualityTier),
+    specialistModel: hasExplicitModel ? 'auto' : request.specialistModel,
+  };
   const cleanPrompt = req.prompt.trim() || 'Dramatisk norsk fjordlandskap i gyllen kveldssol';
   const priorityNote = (req.userPriorityInstruction || '').trim();
   const genreSpec = GENRES[req.genre] ?? GENRES.photorealism;
@@ -313,6 +328,8 @@ export function executeStudioGraph(
   let unitCostNok = tierSpec.costNok;
   let unitCostOre = tierSpec.costOre;
 
+  let catalogId: PaidImageModelId | null = null;
+
   if (isImageEditMode) {
     if (req.qualityTier === 'free') {
       resolvedModelId = 'black-forest-labs/FLUX.1-Kontext-Dev';
@@ -325,26 +342,21 @@ export function executeStudioGraph(
       unitCostNok = 0.42;
       unitCostOre = 42;
     }
-  } else if (req.specialistModel === 'recraft_vector') {
-    resolvedModelId = 'fal-ai/recraft-v3';
-    resolvedModelLabel =
-      req.qualityTier === 'free'
-        ? 'FLUX Design Regi (Recraft V3 med Pro-nøkkel)'
-        : 'Recraft V3 · Logo & Vektordesign';
-  } else if (
-    req.specialistModel === 'ideogram_text' ||
-    ((req.genre === 'design_logo' || Boolean(quotedText)) &&
-      req.qualityTier !== 'free' &&
-      req.specialistModel === 'auto')
-  ) {
-    resolvedModelId = 'fal-ai/ideogram/v3';
-    resolvedModelLabel = 'Ideogram V3 · Skarp Tekst & Plakat';
-  } else if (req.specialistModel === 'gpt_image' && req.qualityTier !== 'free') {
-    resolvedModelId = 'gpt-image-1';
-    resolvedModelLabel = 'OpenAI GPT Image / DALL·E 3';
-  } else if (req.specialistModel === 'imagen3' && req.qualityTier !== 'free') {
-    resolvedModelId = 'imagen-3.0-generate-002';
-    resolvedModelLabel = 'Google Imagen 3';
+  } else {
+    catalogId = autoModelFor({ ...req, hasQuotedText: Boolean(quotedText) });
+  }
+
+  // Et eksplisitt valg går foran alt automatisk.
+  if (isPaidImageModel(req.imageModel)) catalogId = req.imageModel;
+
+  let catalogModel: StudioGraphExecutionResult['catalogModel'];
+  if (catalogId) {
+    const variant = getImageModelVariant(catalogId, req.imageModelVariant);
+    catalogModel = { id: catalogId, variantId: variant.id };
+    resolvedModelId = catalogId;
+    resolvedModelLabel = IMAGE_MODELS[catalogId].name;
+    unitCostOre = getImageModelCostOre(catalogId, variant.id);
+    unitCostNok = unitCostOre / 100;
   }
 
   const totalCostNok = Number((unitCostNok * batchCount).toFixed(2));
@@ -353,17 +365,15 @@ export function executeStudioGraph(
   const selectedProvider: ProviderId =
     req.qualityTier === 'free'
       ? 'builtin_free'
-      : req.specialistModel === 'gpt_image'
-        ? 'openai'
-        : req.specialistModel === 'imagen3'
-          ? 'gemini'
-          : req.preferredProvider && req.preferredProvider !== 'builtin_free'
-            ? req.preferredProvider
-            : 'fal';
+      : catalogModel
+        ? 'fal'
+        : req.preferredProvider && req.preferredProvider !== 'builtin_free'
+          ? req.preferredProvider
+          : 'fal';
 
   const typographyNotice =
     quotedText && req.qualityTier === 'draft'
-      ? 'Tekst i bilde oppdaget: Studio HD eller Ideogram V3 anbefales for 100% rettskriving'
+      ? 'Tekst i bilde oppdaget: Studio HD eller Ideogram 4.6 anbefales når teksten må bli riktig'
       : null;
 
   const node4: StudioGraphTraceNode = {
@@ -459,6 +469,7 @@ export function executeStudioGraph(
     resolvedSeed,
     selectedModelId: resolvedModelId,
     selectedModelLabel: resolvedModelLabel,
+    catalogModel,
     selectedProvider,
     estimatedCostNok: totalCostNok,
     estimatedCostOre: totalCostOre,
