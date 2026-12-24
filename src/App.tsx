@@ -1,5 +1,4 @@
-import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { StudioGenerationRequest } from '@agents/types';
 import type { DarkroomToolTab } from './components/DarkroomView';
 import { AccountMenu, AccountStatusBar } from './components/AccountMenu';
@@ -8,8 +7,10 @@ import { GuestLibraryBanner } from './components/GuestLibraryBanner';
 import { StudioFormState, StudioView } from './components/StudioView';
 import { MobileNav } from './components/MobileNav';
 import { TopNav } from './components/TopNav';
+import { ViewErrorBoundary, ViewLoading } from './components/ViewStatus';
 import { WelcomeScreen } from './components/WelcomeScreen';
 import { UndoDeleteToast } from './components/UndoDeleteToast';
+import { lazyView, preloadViews } from './services/lazyView';
 import { DeletedItem, restoreDeletedItems } from './services/deletedItems';
 import { restoreStudioForm } from './services/restoreStudioForm';
 import { useTabHistory } from './services/useTabHistory';
@@ -48,45 +49,35 @@ import {
   StudioRecipe,
 } from './types/studio';
 
-// Tunge visninger lastes Lazy (code-splitting) slik at første last er rask.
-const AgentGraphView = lazy(() =>
+// Tunge visninger lastes for seg (code-splitting) slik at første last er rask.
+const AgentGraphView = lazyView(() =>
   import('./components/AgentGraphView').then((m) => ({ default: m.AgentGraphView }))
 );
-const AppOverviewView = lazy(() =>
+const AppOverviewView = lazyView(() =>
   import('./components/AppOverviewView').then((m) => ({ default: m.AppOverviewView }))
 );
-const DarkroomView = lazy(() =>
-  import('./components/DarkroomView').then((m) => ({
-    default: m.DarkroomView,
-  }))
+const DarkroomView = lazyView(() =>
+  import('./components/DarkroomView').then((m) => ({ default: m.DarkroomView }))
 );
-const EconomySettingsView = lazy(() =>
-  import('./components/EconomySettingsView').then((m) => ({
-    default: m.EconomySettingsView,
-  }))
+const EconomySettingsView = lazyView(() =>
+  import('./components/EconomySettingsView').then((m) => ({ default: m.EconomySettingsView }))
 );
-const GalleryView = lazy(() =>
+const GalleryView = lazyView(() =>
   import('./components/GalleryView').then((m) => ({ default: m.GalleryView }))
 );
-const GuideAndModelsView = lazy(() =>
-  import('./components/GuideAndModelsView').then((m) => ({
-    default: m.GuideAndModelsView,
-  }))
+const GuideAndModelsView = lazyView(() =>
+  import('./components/GuideAndModelsView').then((m) => ({ default: m.GuideAndModelsView }))
 );
-const LinkedInStudioView = lazy(() =>
-  import('./components/LinkedInStudioView').then((m) => ({
-    default: m.LinkedInStudioView,
-  }))
+const LinkedInStudioView = lazyView(() =>
+  import('./components/LinkedInStudioView').then((m) => ({ default: m.LinkedInStudioView }))
 );
-const InteriorView = lazy(() =>
+const InteriorView = lazyView(() =>
   import('./components/InteriorView').then((m) => ({ default: m.InteriorView }))
 );
-const PromptLibraryView = lazy(() =>
-  import('./components/PromptLibraryView').then((m) => ({
-    default: m.PromptLibraryView,
-  }))
+const PromptLibraryView = lazyView(() =>
+  import('./components/PromptLibraryView').then((m) => ({ default: m.PromptLibraryView }))
 );
-const VideoStudioView = lazy(() =>
+const VideoStudioView = lazyView(() =>
   import('./components/VideoStudioView').then((m) => ({ default: m.VideoStudioView }))
 );
 
@@ -165,6 +156,8 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
       return 0;
     }
   });
+
+  useEffect(preloadViews, []);
 
   // 1. Last høykapasitets-arkiv fra IndexedDB ved oppstart (og migrer eldre localStorage-bilder)
   useEffect(() => {
@@ -689,13 +682,8 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
           </div>
         )}
 
-        <Suspense
-          fallback={
-            <div className="min-h-[60vh] flex items-center justify-center text-zinc-500 text-sm">
-              <RefreshCw className="w-4 h-4 animate-spin mr-2" /> Laster visning…
-            </div>
-          }
-        >
+        <ViewErrorBoundary key={activeTab}>
+        <Suspense fallback={<ViewLoading />}>
         {activeTab === 'overview' && (
           <AppOverviewView
             onNavigateTab={setActiveTab}
@@ -869,6 +857,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
           />
         )}
         </Suspense>
+        </ViewErrorBoundary>
       </div>
 
       <MobileNav activeTab={activeTab} onSelectTab={setActiveTab} />
