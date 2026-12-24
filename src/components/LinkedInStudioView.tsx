@@ -4,21 +4,14 @@ import { StudioGenerationRequest } from '@agents/types';
 import {
   AlertCircle,
   Camera,
-  Check,
   Columns2,
   Download,
   Eye,
   ImagePlus,
-  KeyRound,
   Layers,
-  LayoutGrid,
   Loader2,
-  Maximize2,
   RotateCcw,
-  Sparkles,
   Upload,
-  UserCheck,
-  Wand2,
   X,
 } from 'lucide-react';
 import {
@@ -35,10 +28,11 @@ import { saveMedia } from '../services/saveImage';
 import { applyPortraitSkinRetouch } from '../services/portraitRetouch';
 import { ProviderApiKeys, StudioImageItem } from '../types/studio';
 import { ApiKeySetupGuide } from './ApiKeySetupGuide';
-
-type WorkspaceLayoutMode = 'both' | 'side_by_side' | 'linkedin_card';
+import { ImageChooser } from './ImageChooser';
+import { MoreOptions } from './MoreOptions';
 
 interface LinkedInStudioViewProps {
+  items: StudioImageItem[];
   selectedItem: StudioImageItem;
   apiKeys: ProviderApiKeys;
   onSaveApiKeys: (next: ProviderApiKeys) => void;
@@ -134,23 +128,31 @@ async function compressFileToDataUrl(file: File, maxDim = 1088): Promise<string>
   });
 }
 
+/** Så mange valg vises før «Vis alle». */
+const SHORT_LIST = 4;
+
 const ChoiceRow: React.FC<{
   legend: string;
   choices: PortraitChoice[];
   value: string;
   onChange: (id: string) => void;
   overriddenNote: string | null;
-}> = ({ legend, choices, value, onChange, overriddenNote }) => (
+}> = ({ legend, choices, value, onChange, overriddenNote }) => {
+  const [showAll, setShowAll] = useState(false);
+  const visible = showAll
+    ? choices
+    : choices.filter((c, i) => i < SHORT_LIST || c.id === value);
+  return (
   <fieldset className="space-y-2">
-    <legend className="text-xs font-semibold text-white">{legend}</legend>
+    <legend className="text-base font-semibold text-white">{legend}</legend>
     <div className="flex flex-wrap gap-1.5">
-      {choices.map((c) => (
+      {visible.map((c) => (
         <button
           key={c.id}
           type="button"
           aria-pressed={c.id === value}
           onClick={() => onChange(c.id)}
-          className={`text-[11px] px-2.5 py-1.5 rounded-lg border transition ${
+          className={`text-sm px-3 py-1.5 rounded-lg border transition ${
             c.id === value
               ? 'bg-indigo-600 border-indigo-400 text-white font-semibold'
               : 'bg-[#090B11] border-white/[0.08] text-zinc-300 hover:text-white'
@@ -159,12 +161,23 @@ const ChoiceRow: React.FC<{
           {c.label}
         </button>
       ))}
+      {!showAll && choices.length > visible.length && (
+        <button
+          type="button"
+          onClick={() => setShowAll(true)}
+          className="px-3 py-1.5 text-sm text-indigo-300 underline underline-offset-4 hover:text-white"
+        >
+          Vis alle
+        </button>
+      )}
     </div>
-    {overriddenNote && <p className="text-[11px] text-amber-200">{overriddenNote}</p>}
+    {overriddenNote && <p className="text-xs text-amber-200">{overriddenNote}</p>}
   </fieldset>
-);
+  );
+};
 
 export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
+  items,
   selectedItem,
   apiKeys,
   onSaveApiKeys,
@@ -175,7 +188,8 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
   onClearError,
   lastEngineNotice,
 }) => {
-  const [layoutMode, setLayoutMode] = useState<WorkspaceLayoutMode>('both');
+  /** Hele LinkedIn-forbedringen: lys, hud og blikk i tillegg til valgene. */
+  const [optimize, setOptimize] = useState(true);
   const [keyGuideOpen, setKeyGuideOpen] = useState(false);
 
   const [uploadedSelfie, setUploadedSelfie] = useState<string | null>(null);
@@ -219,6 +233,8 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
   const [generatingBanner, setGeneratingBanner] = useState(false);
 
   const fileRef = useRef<HTMLInputElement>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
+  const [picking, setPicking] = useState(false);
 
   const generatedHeadshot =
     activeHistoryIdx >= 0 && activeHistoryIdx < headshotHistory.length
@@ -306,9 +322,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
     });
   };
 
-  const handleUploadSelfie = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0];
-    if (!f) return;
+  const usePhoto = async (f: File) => {
     onClearError?.();
     const compressed = await compressFileToDataUrl(f);
     setUploadedSelfie(compressed);
@@ -321,6 +335,18 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
     setPanY(0);
   };
 
+  const handleUploadSelfie = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (f) void usePhoto(f);
+  };
+
+  const handlePickItem = async (item: StudioImageItem) => {
+    const blob = await (await fetch(item.imageUrl)).blob();
+    await usePhoto(new File([blob], 'bilde', { type: blob.type }));
+    setPicking(false);
+  };
+
   const liveIntentPreview = useMemo(() => {
     const microText = MICRO_RETOUCHES.filter((m) => activeMicroIds[m.id])
       .map((m) => m.fragment)
@@ -330,8 +356,9 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
 
   const overrides = useMemo(() => noteOverrides(extraNote), [extraNote]);
 
-  const runHeadshotGeneration = async (optimize = false) => {
+  const runHeadshotGeneration = async () => {
     onClearError?.();
+    if (window.matchMedia('(max-width: 1023px)').matches) resultRef.current?.scrollIntoView({ block: 'start' });
     const { prompt, priorityNote } = buildPortraitPrompt({
       hasPhoto: Boolean(uploadedSelfie),
       note: extraNote,
@@ -462,179 +489,76 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
     img.src = srcUrl;
   };
 
+  const hasResult = Boolean(uploadedSelfie || generatedHeadshot);
+  const waiting = (
+    <div className="absolute inset-0 z-20 bg-[#070910]/80 backdrop-blur-sm flex flex-col items-center justify-center p-5 text-center">
+      <Loader2 className="w-8 h-8 text-indigo-400 animate-spin mb-3" />
+      <p className="text-sm font-semibold text-white">{progressMessage || 'Lager profilbildet…'}</p>
+    </div>
+  );
+
   return (
-    <div className="max-w-7xl mx-auto px-4 lg:px-8 py-5 space-y-5">
-      {/* TOPPBAR: Visningsvelger (Side-ved-Side Original vs Arbeidsbilde) + Nøkkel-Guide */}
-      <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-3.5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs font-semibold text-zinc-300 mr-1.5">
-            Arbeidsmodus:
-          </span>
-          {(
-            [
-              {
-                id: 'both',
-                label: 'Side-ved-Side + Profilkort',
-                icon: LayoutGrid,
-              },
-              {
-                id: 'side_by_side',
-                label: 'Kun Stor Side-ved-Side (Original ↔ Nytt)',
-                icon: Columns2,
-              },
-              {
-                id: 'linkedin_card',
-                label: 'Kun LinkedIn-Profilkort',
-                icon: UserCheck,
-              },
-            ] as Array<{
-              id: WorkspaceLayoutMode;
-              label: string;
-              icon: React.FC<{ className?: string }>;
-            }>
-          ).map((m) => {
-            const Icon = m.icon;
-            const active = layoutMode === m.id;
-            return (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setLayoutMode(m.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-medium border flex items-center gap-1.5 transition ${
-                  active
-                    ? 'bg-indigo-600 border-indigo-400 text-white shadow'
-                    : 'bg-[#080A11] border-white/[0.08] text-zinc-300 hover:text-white'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                <span>{m.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setKeyGuideOpen(true)}
-          className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold border flex items-center gap-1.5 transition ${
-            hasAnyUserKey
-              ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200 hover:bg-emerald-500/25'
-              : 'bg-amber-500/15 border-amber-400/40 text-amber-200 hover:bg-amber-500/25'
-          }`}
-        >
-          <KeyRound className="w-3.5 h-3.5" />
-          <span>
-            {hasPaidKey
-              ? '✓ Pro-nøkkel aktiv (Nøkkel-guide)'
-              : hasAnyUserKey
-                ? '✓ HF-Token aktiv (Nøkkel-guide)'
-                : 'Slik lager og legger du inn nøkler →'}
-          </span>
-        </button>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-[410px_minmax(0,1fr)] gap-6 items-start">
-        {/* VENSTRE KOLONNE: Opplasting, 1-klikks Optimalisering, Instrukser & Stil */}
-        <div className="space-y-4">
-          {/* 1. Kildebilde + 1-klikks «Gjør bildet optimalt for LinkedIn» */}
-          <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-white flex items-center gap-1.5">
-                <UserCheck className="w-4 h-4 text-indigo-400" />
-                1. Ditt Originalbilde (Alltid synlig til venstre)
-              </span>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300">
-                Låser identitet
-              </span>
-            </div>
-
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/*"
-              onChange={handleUploadSelfie}
-              className="hidden"
-            />
-
-            {uploadedSelfie ? (
-              <div className="space-y-2.5">
-                <div className="flex items-center gap-3 p-2.5 rounded-xl bg-indigo-500/10 border border-indigo-400/35">
-                  <img
-                    src={uploadedSelfie}
-                    alt="Din opplastede selfie"
-                    className="w-14 h-14 rounded-xl object-cover border border-white/15 shrink-0"
-                  />
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <p className="text-xs font-semibold text-white">
-                      Originalfoto er låst som referanse!
-                    </p>
-                    <div className="flex items-center gap-2 text-[11px]">
-                      <button
-                        type="button"
-                        onClick={() => fileRef.current?.click()}
-                        className="text-indigo-300 hover:text-white underline"
-                      >
-                        Bytt foto
-                      </button>
-                      <span className="text-zinc-600">·</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setUploadedSelfie(null);
-                          setHeadshotHistory([]);
-                          setActiveHistoryIdx(-1);
-                          resetLiveSliders();
-                        }}
-                        className="text-zinc-400 hover:text-white"
-                      >
-                        Fjern
-                      </button>
-                    </div>
-                  </div>
+    <div className="max-w-7xl mx-auto px-4 lg:px-8 py-5">
+      <div className="grid grid-cols-1 lg:grid-cols-[400px_minmax(0,1fr)] gap-6 items-start">
+        <div className="space-y-6">
+          <input ref={fileRef} type="file" accept="image/*" onChange={handleUploadSelfie} className="hidden" />
+          {uploadedSelfie ? (
+            <div className="flex items-center gap-4">
+              <img src={uploadedSelfie} alt="Bildet ditt" className="w-20 h-20 rounded-2xl object-cover shrink-0" />
+              <div>
+                <p className="text-base font-semibold text-white">Bildet ditt</p>
+                <div className="flex gap-4 text-sm">
+                  <button type="button" onClick={() => fileRef.current?.click()} className="text-indigo-300 hover:text-white">
+                    Bytt
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUploadedSelfie(null);
+                      setHeadshotHistory([]);
+                      setActiveHistoryIdx(-1);
+                      resetLiveSliders();
+                    }}
+                    className="text-zinc-400 hover:text-white"
+                  >
+                    Fjern
+                  </button>
                 </div>
-
-                {/* 1-klikks hurtigknapp inspirert av «gjør bildet optimalt for linkedin» */}
-                <button
-                  type="button"
-                  disabled={isGenerating}
-                  onClick={() => void runHeadshotGeneration(true)}
-                  className="w-full py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-50 text-white text-xs font-semibold flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition"
-                >
-                  <Sparkles className="w-4 h-4" />
-                  <span>Gjør bildet klart for LinkedIn</span>
-                </button>
               </div>
-            ) : (
+            </div>
+          ) : picking ? (
+            <div className="space-y-3">
+              <ImageChooser items={items} onSelect={(item) => void handlePickItem(item)} onUpload={usePhoto} />
+              <button type="button" onClick={() => setPicking(false)} className="text-sm text-indigo-300 underline underline-offset-4 hover:text-white">
+                Avbryt
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-2">
               <button
                 type="button"
                 onClick={() => fileRef.current?.click()}
-                className="w-full p-4 rounded-xl border border-dashed border-indigo-400/45 bg-indigo-500/10 hover:bg-indigo-500/15 text-left flex items-center gap-3 transition"
+                className="w-full p-4 rounded-2xl border border-dashed border-indigo-400/50 bg-indigo-500/10 hover:bg-indigo-500/15 text-left flex items-center gap-4"
               >
-                <div className="w-10 h-10 rounded-xl bg-indigo-500/20 flex items-center justify-center shrink-0">
-                  <Upload className="w-5 h-5 text-indigo-300" />
-                </div>
-                <div>
-                  <span className="text-xs font-semibold text-white block">
-                    Last opp bilde av deg selv for å starte
-                  </span>
-                  <span className="text-[11px] text-zinc-400 block mt-0.5">
-                    Originalen vises hele tiden side-ved-side mens du jobber med portrettet!
-                  </span>
-                </div>
+                <Upload aria-hidden className="w-6 h-6 text-indigo-300 shrink-0" />
+                <span>
+                  <span className="text-base font-semibold text-white block">Last opp et bilde av deg</span>
+                  <span className="text-sm text-zinc-400 block">Helst tatt i dagslys. Uten bilde lages en person som ikke finnes.</span>
+                </span>
               </button>
-            )}
-          </div>
+              <button type="button" onClick={() => setPicking(true)} className="text-sm text-indigo-300 underline underline-offset-4 hover:text-white">
+                Velg et bilde du har i appen
+              </button>
+            </div>
+          )}
 
-          {/* 2. Klær og bakgrunn velges hver for seg */}
-          <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-4 space-y-4">
+          <div className="space-y-3">
             <ChoiceRow
-              legend="2. Klær"
-              choices={CLOTHES_CHOICES}
+              legend="Klær"
+              choices={uploadedSelfie ? CLOTHES_CHOICES : CLOTHES_CHOICES.map((c) => (c.id === KEEP_CLOTHES ? { ...c, label: 'Automatisk' } : c))}
               value={clothesId}
               onChange={setClothesId}
-              overriddenNote={
-                overrides.clothes ? 'Beskjeden din nevner klær, så den brukes i stedet.' : null
-              }
+              overriddenNote={overrides.clothes ? 'Beskjeden din nevner klær, så den brukes i stedet.' : null}
             />
             {clothesId === CUSTOM_CLOTHES && (
               <input
@@ -643,53 +567,30 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                 onChange={(e) => setCustomClothes(e.target.value)}
                 aria-label="Beskriv klærne"
                 placeholder="For eksempel: grønn strikkegenser"
-                className="w-full bg-[#090B11] border border-white/[0.08] focus:border-indigo-400/60 focus:outline-none rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500"
+                className="w-full bg-[#10131D] border border-white/10 focus:border-indigo-400 focus:outline-none rounded-xl px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500"
               />
             )}
-            <ChoiceRow
-              legend="3. Bakgrunn"
-              choices={BACKGROUND_CHOICES}
-              value={backgroundId}
-              onChange={setBackgroundId}
-              overriddenNote={
-                overrides.background
-                  ? 'Beskjeden din nevner bakgrunnen, så den brukes i stedet.'
-                  : null
-              }
-            />
           </div>
+          <ChoiceRow
+            legend="Bakgrunn"
+            choices={uploadedSelfie ? BACKGROUND_CHOICES : BACKGROUND_CHOICES.filter((b) => b.id !== 'keep')}
+            value={backgroundId}
+            onChange={setBackgroundId}
+            overriddenNote={overrides.background ? 'Beskjeden din nevner bakgrunnen, så den brukes i stedet.' : null}
+          />
 
-          {/* 4. Dine Instrukser & Hurtigvalg (1. PRIORITET!) */}
-          <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-white flex items-center gap-1.5">
-                <Wand2 className="w-4 h-4 text-indigo-400" />
-                4. Din beskjed til bildet (valgfritt)
-              </span>
-              {headshotHistory.length > 0 && uploadedSelfie && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setEditSourceMode((m) =>
-                      m === 'original' ? 'current' : 'original'
-                    )
-                  }
-                  className="text-[10px] font-mono px-2 py-0.5 rounded bg-indigo-500/15 border border-indigo-400/30 text-indigo-200"
-                  title="Velg om neste AI-generering skal starte fra Originalen eller bygge videre på aktivt utkast"
-                >
-                  Kilde: {editSourceMode === 'current' ? 'Aktivt utkast' : 'Original'}
-                </button>
-              )}
-            </div>
-
+          <label className="block space-y-2">
+            <span className="block text-base font-semibold text-white">Noe mer? <span className="font-normal text-zinc-400">Valgfritt</span></span>
             <textarea
               rows={2}
               value={extraNote}
               onChange={(e) => setExtraNote(e.target.value)}
-              placeholder="Skriv på vanlig norsk – f.eks. «gjør bildet optimalt for linkedin», «kan du fjerne en større del av rynkene», «uten slips»..."
-              className="w-full bg-[#090B11] border border-white/[0.08] focus:border-indigo-400/60 focus:outline-none rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 resize-none"
+              placeholder="For eksempel: litt varmere smil, uten slips"
+              className="w-full bg-[#10131D] border border-white/10 focus:border-indigo-400 focus:outline-none rounded-xl px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 resize-none"
             />
+          </label>
 
+          <MoreOptions title="Flere valg" hint="Hud, øyne, hår og briller">
             <div className="flex flex-wrap gap-1.5">
               {MICRO_RETOUCHES.map((m) => {
                 const active = Boolean(activeMicroIds[m.id]);
@@ -716,7 +617,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
               Object.values(activeMicroIds).some(Boolean)) && (
               <div className="rounded-xl bg-indigo-500/[0.08] border border-indigo-400/25 px-3 py-2 space-y-1.5">
                 <span className="block text-[11px] font-semibold text-indigo-200">
-                  Slik tolker AI beskjeden din:
+                  Slik forstås beskjeden din:
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   {liveIntentPreview.detectedActionsNo.map((act) => (
@@ -730,36 +631,39 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                 </div>
               </div>
             )}
-
-            <button
-              type="button"
-              onClick={() => runHeadshotGeneration()}
-              disabled={isGenerating}
-              className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-400 hover:to-violet-500 disabled:opacity-50 text-white text-xs font-semibold flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/25 transition"
-            >
-              {isGenerating ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>{progressMessage || 'Oppgraderer portrettet ditt...'}</span>
-                </>
-              ) : (
-                <>
-                  <Sparkles className="w-4 h-4" />
-                  <span>
-                    {uploadedSelfie
-                      ? headshotHistory.length > 0
-                        ? `Lag nytt utkast (#${headshotHistory.length + 1}) med denne beskjeden`
-                        : 'Utfør på mitt bilde'
-                      : 'Generer LinkedIn-portrett'}
-                  </span>
-                </>
-              )}
+            {uploadedSelfie && (
+              <label className="flex items-center gap-3 text-sm text-zinc-200">
+                <input type="checkbox" checked={optimize} onChange={(e) => setOptimize(e.target.checked)} className="h-5 w-5 accent-indigo-500" />
+                Forbedre også lys, hud og blikk
+              </label>
+            )}
+            {headshotHistory.length > 0 && uploadedSelfie && (
+              <label className="flex items-center gap-3 text-sm text-zinc-200">
+                <input
+                  type="checkbox"
+                  checked={editSourceMode === 'current'}
+                  onChange={(e) => setEditSourceMode(e.target.checked ? 'current' : 'original')}
+                  className="h-5 w-5 accent-indigo-500"
+                />
+                Bygg videre på utkastet i stedet for originalen
+              </label>
+            )}
+            <button type="button" onClick={() => setKeyGuideOpen(true)} className="text-sm text-indigo-300 underline underline-offset-4 hover:text-white">
+              {hasPaidKey ? 'Betalt nøkkel er i bruk' : hasAnyUserKey ? 'Gratis nøkkel er i bruk. Få bedre kvalitet' : 'Få bedre kvalitet med egen nøkkel'}
             </button>
-          </div>
+          </MoreOptions>
+
+          <button
+            type="button"
+            onClick={() => void runHeadshotGeneration()}
+            disabled={isGenerating}
+            className="w-full min-h-12 rounded-xl bg-indigo-600 px-4 py-3 text-base font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+          >
+            {isGenerating ? 'Lager profilbildet…' : headshotHistory.length > 0 ? 'Lag et nytt utkast' : 'Lag profilbilde'}
+          </button>
         </div>
 
-        {/* HØYRE KOLONNE: Side-ved-Side Arbeidsbenk (Original ↔ Arbeidsbilde) + Sanntids Retusj + LinkedIn-kort */}
-        <div className="space-y-4">
+        <div ref={resultRef} className="scroll-mt-20 space-y-4">
           {/* Feilmelding */}
           {generationError && (
             <div className="rounded-xl bg-rose-950/85 border border-rose-500/45 px-4 py-3 flex items-start justify-between gap-3 text-xs text-rose-200">
@@ -783,149 +687,53 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
               )}
             </div>
           )}
-
-          {/* Statuskort etter generering */}
-          {generatedHeadshot && !isGenerating && (
-            <div className="rounded-xl bg-emerald-500/15 border border-emerald-400/35 px-4 py-2.5 text-xs text-emerald-200 space-y-1.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 font-medium">
-                  <Check className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>
-                    Utkast #{activeHistoryIdx + 1} er klar! (
-                    {lastEngineNotice || generatedHeadshot.providerUsed})
-                  </span>
-                </span>
-                <div className="flex items-center gap-2">
-                  {!hasPaidKey && (
-                    <button
-                      type="button"
-                      onClick={() => setKeyGuideOpen(true)}
-                      className="px-2.5 py-1 rounded-lg bg-indigo-500/25 hover:bg-indigo-500/35 text-indigo-100 text-[11px] font-semibold flex items-center gap-1"
-                    >
-                      <KeyRound className="w-3 h-3" />
-                      <span>Få Pro-kvalitet (~42 øre)</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setFullPreviewOpen(true)}
-                    className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-white text-[11px] font-semibold flex items-center gap-1"
-                  >
-                    <Maximize2 className="w-3 h-3" />
-                    <span>Fullskjerm</span>
-                  </button>
-                </div>
-              </div>
-              {generatedHeadshot.graphTrace?.parsedIntent && (
-                <div className="text-[11px] text-emerald-100/90 bg-black/20 rounded-lg px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2">
-                  <span>
-                    <strong>Utført instruks:</strong>{' '}
-                    {
-                      generatedHeadshot.graphTrace.parsedIntent
-                        .understoodSummaryNo
-                    }
-                  </span>
-                  <span className="text-[10px] font-mono text-emerald-300/80">
-                    {generatedHeadshot.graphTrace.parsedIntent.interpreterEngine}
-                  </span>
-                </div>
-              )}
+          {!hasResult ? (
+            <div className="relative flex min-h-48 lg:min-h-[420px] items-center justify-center overflow-hidden rounded-2xl bg-[#10131D] p-6 text-center text-sm text-zinc-400">
+              {isGenerating ? waiting : 'Profilbildet vises her.'}
             </div>
-          )}
-
-          {/* === SIDE-VED-SIDE ARBEIDSBENK: ORIGINAL (ALLTID SYNLIG) ↔ AKTIVT BILDE === */}
-          {(layoutMode === 'both' || layoutMode === 'side_by_side') && (
-            <div className="rounded-2xl bg-[#0D101A] border border-white/[0.09] p-4 space-y-4 shadow-2xl">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* VENSTRE KORT: ORIGINAL (Låst referanse – endres ALDRI) */}
-                <div className="rounded-xl bg-[#080A11] border border-white/[0.08] overflow-hidden flex flex-col">
-                  <div className="px-3.5 py-2.5 border-b border-white/[0.07] flex items-center justify-between text-xs">
-                    <span className="font-semibold text-zinc-200 flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-zinc-400" />
-                      Original (Urørt referanse)
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => fileRef.current?.click()}
-                      className="text-[11px] text-indigo-300 hover:text-white"
-                    >
-                      {uploadedSelfie ? 'Bytt original' : 'Last opp foto'}
-                    </button>
-                  </div>
-                  <div
-                    className={`relative w-full bg-[#06080E] flex items-center justify-center p-2 ${
-                      layoutMode === 'side_by_side'
-                        ? 'h-[470px]'
-                        : 'h-[350px]'
-                    }`}
-                  >
-                    <img
-                      src={originalReferenceUrl}
-                      alt="Originalbilde"
-                      className="max-h-full max-w-full object-contain rounded-lg"
-                    />
-                  </div>
-                </div>
-
-                {/* HØYRE KORT: DITT ARBEIDSBILDE (Oppdateres live med AI & retusjspaker!) */}
-                <div className="rounded-xl bg-[#080A11] border border-indigo-400/35 overflow-hidden flex flex-col">
-                  <div className="px-3.5 py-2.5 border-b border-white/[0.07] flex items-center justify-between gap-2 text-xs">
-                    <span className="font-semibold text-white flex items-center gap-1.5 truncate">
-                      <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                      {generatedHeadshot
-                        ? `Arbeidsbilde · Utkast #${activeHistoryIdx + 1}`
-                        : hasLiveSliderAdjustment
-                          ? 'Arbeidsbilde (Sanntids retusj)'
-                          : 'Arbeidsbilde (Klar for endring)'}
-                    </span>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => setFullPreviewOpen(true)}
-                        className="p-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-zinc-300 hover:text-white"
-                        title="Forstørr sammenligning"
-                      >
-                        <Maximize2 className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleDownloadFullPortrait}
-                        className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-semibold flex items-center gap-1"
-                        title="Last ned portrettet i full oppløsning"
-                      >
-                        <Download className="w-3 h-3" />
-                        <span>Last ned</span>
-                      </button>
+          ) : (
+            <>
+              <div className={`grid gap-4 ${generatedHeadshot || hasLiveSliderAdjustment ? 'md:grid-cols-2' : ''}`}>
+                {(generatedHeadshot || hasLiveSliderAdjustment) && (
+                  <figure className="hidden md:block space-y-2">
+                    <div className="flex h-[440px] items-center justify-center rounded-2xl bg-[#10131D] p-2">
+                      <img src={originalReferenceUrl} alt="Originalen" className="max-h-full max-w-full rounded-xl object-contain" />
                     </div>
+                    <figcaption className="text-sm text-zinc-400">Original</figcaption>
+                  </figure>
+                )}
+                <figure className="space-y-2">
+                  <div className="relative flex h-[400px] md:h-[440px] items-center justify-center overflow-hidden rounded-2xl bg-[#10131D] p-2">
+                    {isGenerating && waiting}
+                    <img src={displayAvatarUrl} alt="Profilbildet" className="max-h-full max-w-full rounded-xl object-contain" />
                   </div>
-
-                  <div
-                    className={`relative w-full bg-[#06080E] flex items-center justify-center p-2 ${
-                      layoutMode === 'side_by_side'
-                        ? 'h-[470px]'
-                        : 'h-[350px]'
-                    }`}
-                  >
-                    {isGenerating && (
-                      <div className="absolute inset-0 z-20 bg-[#070910]/80 backdrop-blur-sm flex flex-col items-center justify-center p-5 text-center">
-                        <Loader2 className="w-7 h-7 text-indigo-400 animate-spin mb-2.5" />
-                        <p className="text-xs font-semibold text-white">
-                          {progressMessage || 'Jobber med portrettet ditt...'}
-                        </p>
-                        <p className="text-[11px] text-zinc-400 mt-1">
-                          Originalbildet til venstre forblir helt urørt så du enkelt kan sammenligne!
-                        </p>
-                      </div>
+                  <figcaption className="text-sm text-zinc-400">
+                    {generatedHeadshot
+                      ? `Utkast ${activeHistoryIdx + 1}. ${lastEngineNotice || generatedHeadshot.providerUsed}`
+                      : 'Ikke endret med AI ennå'}
+                    {generatedHeadshot?.graphTrace?.parsedIntent && (
+                      <span className="block">{generatedHeadshot.graphTrace.parsedIntent.understoodSummaryNo}</span>
                     )}
-                    <img
-                      src={workingPortraitUrl}
-                      alt="Aktivt arbeidsbilde"
-                      className="max-h-full max-w-full object-contain rounded-lg"
-                    />
-                  </div>
-                </div>
+                  </figcaption>
+                </figure>
               </div>
 
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={handleDownloadFullPortrait}
+                  className="min-h-12 flex-1 rounded-xl bg-indigo-600 px-5 text-base font-semibold text-white hover:bg-indigo-500"
+                >
+                  Lagre bildet
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFullPreviewOpen(true)}
+                  className="min-h-12 flex-1 rounded-xl bg-white/10 px-5 text-base font-medium text-white hover:bg-white/15"
+                >
+                  Sammenlign
+                </button>
+              </div>
               {/* Versjons-velger hvis brukeren har generert ett eller flere utkast */}
               {headshotHistory.length > 0 && (
                 <div className="pt-2 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
@@ -943,7 +751,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                           : 'bg-[#080A11] border-white/10 text-zinc-400 hover:text-white'
                       }`}
                     >
-                      Kun Original + Spaker
+                      Original
                     </button>
                     {headshotHistory.map((h, idx) => (
                       <button
@@ -956,23 +764,14 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                             : 'bg-[#080A11] border-white/10 text-zinc-300 hover:text-white'
                         }`}
                       >
-                        Utkast #{idx + 1}
+                        Utkast {idx + 1}
                       </button>
                     ))}
                   </div>
-                  <span className="text-[10px] text-zinc-500">
-                    Klikk mellom utkastene dine – originalen til venstre blir alltid stående!
-                  </span>
                 </div>
               )}
 
-              {/* 4 Sanntids Studio-Retusjspaker rett under Side-ved-Side-bildene */}
-              <div className="p-3.5 rounded-xl bg-indigo-500/[0.06] border border-indigo-400/20 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-white flex items-center gap-1.5">
-                    <Wand2 className="w-3.5 h-3.5 text-indigo-300" />
-                    Sanntids Finjustering av Hud & Blikk (ser effekten direkte mot originalen!)
-                  </span>
+              <MoreOptions title="Juster hud og blikk" hint="Virker med en gang">
                   <div className="flex items-center gap-2 text-[11px]">
                     <button
                       type="button"
@@ -984,7 +783,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                       }}
                       className="text-emerald-300 hover:underline"
                     >
-                      Naturlig LinkedIn-glød
+                      Naturlig
                     </button>
                     <span className="text-zinc-600">·</span>
                     <button
@@ -997,7 +796,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                       }}
                       className="text-indigo-300 hover:underline"
                     >
-                      Sterk rynkedemping
+                      Mye glattere
                     </button>
                     {hasLiveSliderAdjustment && (
                       <>
@@ -1013,8 +812,6 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                       </>
                     )}
                   </div>
-                </div>
-
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                   <div>
                     <div className="flex justify-between mb-1 text-[11px] text-zinc-300">
@@ -1090,23 +887,10 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                     />
                   </div>
                 </div>
-              </div>
-            </div>
-          )}
+              </MoreOptions>
 
-          {/* === LINKEDIN PROFILKORT & SIRKEL-UTSNITT === */}
-          {(layoutMode === 'both' || layoutMode === 'linkedin_card') && (
-            <>
+              <MoreOptions title="Utsnitt til LinkedIn" hint="Rundt profilbilde">
               <div className="relative rounded-2xl overflow-hidden bg-[#0E111A] border border-white/[0.09] shadow-2xl">
-                {isGenerating && layoutMode === 'linkedin_card' && (
-                  <div className="absolute inset-0 z-30 bg-[#070910]/80 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
-                    <Loader2 className="w-7 h-7 text-indigo-400 animate-spin mb-2" />
-                    <p className="text-sm font-semibold text-white">
-                      {progressMessage || 'Oppgraderer portrettet ditt...'}
-                    </p>
-                  </div>
-                )}
-
                 {/* Toppbanner (4:1 forhold, 1584x396) */}
                 <div className="relative aspect-[4/1] w-full bg-gradient-to-r from-[#0F172A] via-[#1E293B] to-[#312E81] overflow-hidden">
                   {effectiveBannerImage && (
@@ -1118,7 +902,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                   )}
                   <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
                     <span className="px-2 py-0.5 rounded bg-black/60 backdrop-blur text-[10px] font-mono text-zinc-300">
-                      LinkedIn-simulering · 800×800 sirkel
+                      Slik ser det ut på LinkedIn
                     </span>
                   </div>
                 </div>
@@ -1155,7 +939,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                         className="px-3 py-1.5 rounded-lg bg-[#161A28] hover:bg-white/10 border border-white/10 text-xs text-zinc-200 flex items-center gap-1.5 select-none"
                       >
                         <Columns2 className="w-3.5 h-3.5 text-amber-300" />
-                        <span>Hold for Original</span>
+                        <span>Hold for original</span>
                       </button>
 
                       <button
@@ -1177,7 +961,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                         className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow"
                       >
                         <Download className="w-3.5 h-3.5" />
-                        <span>Last ned Sirkel-utsnitt (800×800)</span>
+                        <span>Lagre utsnittet</span>
                       </button>
                     </div>
                   </div>
@@ -1196,18 +980,17 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                       className="bg-transparent text-xs text-zinc-300 focus:outline-none focus:border-b border-indigo-400 w-full"
                     />
                     <p className="text-[11px] text-zinc-500">
-                      Norge · 500+ forbindelser · Klikk på navn/tittel over for å teste mot din egen profiltekst
+                      Norge · 500+ forbindelser · Trykk på navnet eller tittelen for å skrive din egen
                     </p>
                   </div>
                 </div>
               </div>
-
               {/* Sirkel-utsnitt & Zoom-kontroller */}
-              <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-4 space-y-3">
+              <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-white flex items-center gap-1.5">
                     <Camera className="w-4 h-4 text-indigo-400" />
-                    Finjuster utsnitt i LinkedIn-sirkelen
+                    Plasser ansiktet i sirkelen
                   </span>
                   <button
                     type="button"
@@ -1225,7 +1008,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                   <div>
                     <div className="flex justify-between mb-1 text-[11px] text-zinc-400">
-                      <span>Zoom (Nærhet)</span>
+                      <span>Zoom</span>
                       <span className="font-mono text-zinc-200">
                         {zoom.toFixed(2)}x
                       </span>
@@ -1243,7 +1026,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
 
                   <div>
                     <div className="flex justify-between mb-1 text-[11px] text-zinc-400">
-                      <span>Sideveis (X)</span>
+                      <span>Sideveis</span>
                       <span className="font-mono text-zinc-200">{panX}%</span>
                     </div>
                     <input
@@ -1259,7 +1042,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
 
                   <div>
                     <div className="flex justify-between mb-1 text-[11px] text-zinc-400">
-                      <span>Høyde (Y)</span>
+                      <span>Høyde</span>
                       <span className="font-mono text-zinc-200">{panY}%</span>
                     </div>
                     <input
@@ -1274,17 +1057,22 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                   </div>
                 </div>
               </div>
+              </MoreOptions>
+            </>
+          )}
 
+          <MoreOptions title="Toppbanner til LinkedIn" hint="Bakgrunnen bak profilbildet">
+            {effectiveBannerImage && <img src={effectiveBannerImage} alt="Toppbanneret" className="aspect-[4/1] w-full rounded-xl object-cover" />}
               {/* Matchende LinkedIn-toppbanner (1584 x 396) */}
-              <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-4 space-y-3">
+              <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <span className="text-xs font-semibold text-white flex items-center gap-1.5">
                       <ImagePlus className="w-4 h-4 text-indigo-400" />
-                      Lag matchende LinkedIn-toppbanner (1584×396 px)
+                      Velg et motiv
                     </span>
                     <p className="text-[11px] text-zinc-400">
-                      Komponert med rolig venstreside slik at profilsirkelen din aldri krasjer med motivet.
+                      Venstre side holdes rolig, så profilbildet får plass.
                     </p>
                   </div>
                   {effectiveBannerImage && (
@@ -1296,7 +1084,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                       className="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 text-xs font-medium flex items-center gap-1.5 shrink-0"
                     >
                       <Download className="w-3.5 h-3.5" />
-                      <span>Last ned 1584×396</span>
+                      <span>Lagre banneret</span>
                     </button>
                   )}
                 </div>
@@ -1314,14 +1102,13 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                         {bp.label}
                       </span>
                       <span className="text-[10px] text-indigo-300 mt-1 block">
-                        Klikk for å generere banner →
+                        Lag banner
                       </span>
                     </button>
                   ))}
                 </div>
               </div>
-            </>
-          )}
+          </MoreOptions>
         </div>
       </div>
 
@@ -1337,7 +1124,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
           >
             <div className="flex items-center justify-between">
               <span className="text-sm font-semibold text-white">
-                Side-ved-Side Inspeksjon i Full Størrelse (Original vs. Ditt Portrett)
+                Før og etter
               </span>
               <button
                 type="button"
@@ -1352,7 +1139,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5 text-center">
                 <span className="text-xs font-mono text-zinc-400">
-                  ORIGINAL (Urørt referanse)
+                  Original
                 </span>
                 <img
                   src={originalReferenceUrl}
@@ -1362,7 +1149,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
               </div>
               <div className="space-y-1.5 text-center">
                 <span className="text-xs font-mono text-emerald-300">
-                  AKTIVT PORTRETT
+                  Profilbildet
                 </span>
                 <img
                   src={workingPortraitUrl}

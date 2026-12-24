@@ -88,6 +88,14 @@ const VideoStudioView = lazyView(() =>
 
 const STORAGE_ITEMS_KEY = 'imagecreator_user_items_v1';
 
+/** Nettleserne melder nettverksfeil på engelsk («Failed to fetch», «Load failed»). */
+function errorText(err: unknown): string {
+  if (err instanceof TypeError && /fetch|load failed|network/i.test(err.message)) {
+    return 'Fikk ikke kontakt med bildetjenesten. Sjekk nettet, og prøv igjen.';
+  }
+  return err instanceof Error ? err.message : 'Prøv igjen.';
+}
+
 const DEFAULT_API_KEYS: ProviderApiKeys = {
   activeProvider: 'builtin_free',
   falKey: '',
@@ -347,7 +355,11 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
   const [isGenerating, setIsGenerating] = useState(false);
   const [progressEvent, setProgressEvent] =
     useState<SynthesisProgressEvent | null>(null);
-  const [generationError, setGenerationError] = useState<string | null>(null);
+  // Feilen vises bare på siden der bildet ble bestilt.
+  const [failure, setFailure] = useState<{ message: string; tab: MainTabId } | null>(null);
+  const generationError = failure?.tab === activeTab ? failure.message : null;
+  const setGenerationError = (message: string | null) =>
+    setFailure(message ? { message, tab: activeTab } : null);
   const [lastEngineNotice, setLastEngineNotice] = useState<string | null>(null);
 
   const handleGenerate = async (
@@ -381,7 +393,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
           // Behold bildene som alt er laget og kanskje betalt.
           if (createdBatch.length === 0) throw err;
           setGenerationError(
-            `Bilde ${i + 1} av ${count} ble ikke laget. ${err instanceof Error ? err.message : 'Prøv igjen.'}`
+            `Bilde ${i + 1} av ${count} ble ikke laget. ${errorText(err)}`
           );
           break;
         }
@@ -446,9 +458,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
       return latestCreated;
     } catch (err) {
       setGenerationError(
-        err instanceof Error
-          ? err.message
-          : 'Ukjent feil under bildegenerering. Prøv igjen.'
+        errorText(err)
       );
       return null;
     } finally {
@@ -744,6 +754,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
 
         {activeTab === 'linkedin' && (
           <LinkedInStudioView
+            items={allItems}
             selectedItem={selectedItem}
             apiKeys={apiKeys}
             onSaveApiKeys={(next) => setApiKeys(next)}

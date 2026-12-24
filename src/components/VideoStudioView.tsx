@@ -67,6 +67,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
   } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const resultRef = useRef<HTMLDivElement>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
 
   const activeSourceUrl = customImageUrl || selectedItem.imageUrl;
@@ -89,6 +90,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
   const handleRunVideo = async () => {
     if (isRendering) return;
     setIsRendering(true);
+    if (window.matchMedia('(max-width: 1023px)').matches) resultRef.current?.scrollIntoView({ block: 'start' });
     setErrorMsg(null);
     setStatusMsg('Starter videoproduksjon...');
     try {
@@ -152,7 +154,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
 
           <div>
             <label className="block text-[11px] text-zinc-400 mb-1">
-              Bevegelsesbeskrivelse på norsk (for AI-videomotorer)
+              Beskriv bevegelsen (brukes av AI-video)
             </label>
             <textarea
               rows={2}
@@ -165,7 +167,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
           {/* Atmosfære-effekter */}
           <div>
             <label className="block text-[11px] text-zinc-400 mb-1.5">
-              Valgfri nordisk atmosfære (for Kino-Kameramotoren)
+              Vær i bildet (brukes av gratisvideoen)
             </label>
             <div className="grid grid-cols-4 gap-1.5">
               {[
@@ -274,7 +276,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
       </div>
 
       {/* HØYRE: Videospiller / Startbilde & Filmrull-velger */}
-      <div className="space-y-5">
+      <div ref={resultRef} className="max-lg:order-first scroll-mt-20 space-y-5">
         <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -330,7 +332,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
             </div>
           )}
 
-          <div className="relative rounded-2xl overflow-hidden bg-[#07090F] border border-white/10 min-h-[340px] flex items-center justify-center">
+          <div className="relative rounded-2xl overflow-hidden bg-[#07090F] border border-white/10 min-h-[200px] lg:min-h-[340px] flex items-center justify-center">
             {videoOutput ? (
               <video
                 key={videoOutput.url}

@@ -219,7 +219,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
           <div className="max-lg:hidden space-y-2 max-w-3xl">
             <div className="inline-flex items-center gap-2 text-[11px] font-mono uppercase tracking-wider px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
               <BookOpen className="w-3.5 h-3.5" />
-              <span>{t('Promptbibliotek', 'Prompt library')}</span>
+              <span>{t('Finn en idé', 'Prompt library')}</span>
             </div>
             <h1 className="text-xl sm:text-2xl font-semibold text-white tracking-tight">
               {t(
@@ -229,7 +229,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
             </h1>
             <p className="text-sm text-zinc-400 leading-relaxed">
               {t(
-                'Kuraterte bilde- og videoprompter på norsk og engelsk. Søk på begge språk, fyll inn [variabler], kopier eller send rett til Skaperstudio / Video.',
+                'Kuraterte bilde- og videoprompter på norsk og engelsk. Søk på begge språk, fyll inn [variabler], kopier eller send rett til Lag bilde eller Video.',
                 'Curated image and video prompts in Norwegian and English. Search in both languages, fill in [variables], copy or send straight to Studio / Video.'
               )}
             </p>
@@ -851,7 +851,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                 >
                   <Sparkles className="w-4 h-4" />
                   {selected.mediaType === 'image'
-                    ? t('Bruk i Skaperstudio', 'Use in Studio')
+                    ? t('Bruk ideen', 'Use in Studio')
                     : t('Bruk i Video', 'Use in Video')}
                 </button>
               </div>

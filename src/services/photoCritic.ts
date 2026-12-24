@@ -242,7 +242,7 @@ export async function analyzeImageWithDirector(
     improvementsNo:
       improvementsNo.length > 0
         ? improvementsNo.slice(0, 3)
-        : ['Prøv gjerne 2x/4K oppskalering i Mørkerommet for maksimal utskriftskvalitet.'],
+        : ['Skal bildet skrives ut, kan du gjøre det større under Endre, Lys og 4K.'],
     recommendedDarkroom,
     darkroomSummaryNo:
       darkroomNotes.length > 0

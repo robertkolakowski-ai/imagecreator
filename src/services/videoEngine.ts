@@ -26,36 +26,36 @@ export interface VideoMotionPreset {
 export const VIDEO_MOTION_PRESETS: VideoMotionPreset[] = [
   {
     id: 'dolly_in',
-    label: 'Rolig Kino-Zoom Inn',
-    subtitle: 'Klassisk dokumentar- og filmglidning inn mot hovedmotivet',
+    label: 'Rolig zoom inn',
+    subtitle: 'Kameraet glir mot motivet',
     aiMotionPromptNo:
       'Rolig, jevn filmatisk kamerabevegelse fremover mot hovedmotivet med naturlig dybde og levende lys',
   },
   {
     id: 'portrait_breathe',
-    label: 'Levende Portrett & Blikk',
-    subtitle: 'Subtil organisk bevegelse, myk vind i hår og rolig pust',
+    label: 'Levende portrett',
+    subtitle: 'Små bevegelser, vind i håret og rolig pust',
     aiMotionPromptNo:
       'Personen blunker rolig med et svakt naturlig smil mens en lett bris beveger håret forsiktig, stabilt 85mm portrettkamera',
   },
   {
     id: 'nordic_pan',
-    label: 'Panorering over Landskap/By',
-    subtitle: 'Glidende horisontal kameraføring som viser bredden i miljøet',
+    label: 'Sveip til siden',
+    subtitle: 'Passer til landskap og by',
     aiMotionPromptNo:
       'Myk horisontal kamerapanorering over landskapet mens skyer og vannspeilinger beveger seg rolig og realistisk',
   },
   {
     id: 'cinema_crane',
-    label: 'Kran-løft Oppover',
-    subtitle: 'Starter lavt og løfter blikket oppover arkitektur eller fjell',
+    label: 'Løft oppover',
+    subtitle: 'Passer til bygninger og fjell',
     aiMotionPromptNo:
       'Storslått kranbevegelse som løfter kameraet rolig oppover og avslører arkitekturen og himmelen i bakgrunnen',
   },
   {
     id: 'dramatic_pullback',
-    label: 'Avslørende Utsveip (Pull-back)',
-    subtitle: 'Starter tett på detaljene og glir ut for å vise hele scenen',
+    label: 'Zoom ut',
+    subtitle: 'Starter tett på og viser hele motivet',
     aiMotionPromptNo:
       'Kameraet trekker seg rolig bakover fra nærbilde for å avsløre hele omgivelsene i filmatisk lys',
   },
