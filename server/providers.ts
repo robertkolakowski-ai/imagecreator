@@ -1190,7 +1190,7 @@ export async function executeServerImageSynthesis(
       actualCostOre: 0,
       attempts,
       errorMessage:
-        'Betalt nivå er valgt, men ingen gyldig betalt API-nøkkel er tilgjengelig. Legg inn nøkkel i Økonomi & Motorer, eller bytt til Gratis Studio.',
+        'Betalt nivå er valgt, men ingen gyldig betalt API-nøkkel er tilgjengelig. Legg inn nøkkel under Innstillinger & Nøkler, eller bytt til Gratis Studio.',
     };
   }
 

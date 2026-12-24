@@ -144,7 +144,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
                 badge: '~1,60 kr / 5 sek',
                 desc: hasFalKey
                   ? 'Rask sky-generert AI-video med din FAL_KEY.'
-                  : 'Krever FAL_KEY i Økonomi & Motorer (bruker gratis-motor hvis tom).',
+                  : 'Krever en betalt fal.ai-nøkkel under Innstillinger & Nøkler. Uten nøkkel brukes gratismotoren.',
               },
               {
                 id: 'kling_fal' as VideoEngineChoice,

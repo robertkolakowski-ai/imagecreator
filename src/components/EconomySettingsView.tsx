@@ -77,7 +77,7 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
         </div>
         <div className="flex items-center gap-2 text-[11px] font-mono text-zinc-400">
           <ShieldCheck className="w-4 h-4 text-emerald-400" />
-          <span>Kryptert lagring · Kun på denne enheten</span>
+          <span>Lagres bare i denne nettleseren</span>
         </div>
       </header>
 

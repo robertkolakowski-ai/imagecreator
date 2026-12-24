@@ -51,3 +51,8 @@ export function buildInteriorPrompt(b: InteriorBrief, hasPhoto = true): string {
     'Vis et realistisk møblert rom med naturlige materialer og belysning.',
   ].filter(Boolean).join(' ');
 }
+
+/** Kjenner igjen interiørbilder på beskrivelsen, siden de lagres med sjangeren arkitektur. */
+export function isInteriorPrompt(prompt: string): boolean {
+  return /interiør|interior/i.test(prompt);
+}

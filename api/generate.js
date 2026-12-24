@@ -905,7 +905,7 @@ async function executeServerImageSynthesis(input) {
       actualCostNok: 0,
       actualCostOre: 0,
       attempts,
-      errorMessage: "Betalt niv\xE5 er valgt, men ingen gyldig betalt API-n\xF8kkel er tilgjengelig. Legg inn n\xF8kkel i \xD8konomi & Motorer, eller bytt til Gratis Studio."
+      errorMessage: "Betalt niv\xE5 er valgt, men ingen gyldig betalt API-n\xF8kkel er tilgjengelig. Legg inn n\xF8kkel under Innstillinger & N\xF8kler, eller bytt til Gratis Studio."
     };
   }
   const isVercel = Boolean(process.env.VERCEL);

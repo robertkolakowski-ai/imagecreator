@@ -1,9 +1,11 @@
-import React, { lazy, Suspense, useEffect, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { StudioGenerationRequest } from '@agents/types';
 import type { DarkroomToolTab } from './components/DarkroomView';
 import { StudioFormState, StudioView } from './components/StudioView';
 import { TopNav } from './components/TopNav';
+import { UndoDeleteToast } from './components/UndoDeleteToast';
+import { DeletedItem, restoreDeletedItems } from './services/deletedItems';
 import { restoreStudioForm } from './services/restoreStudioForm';
 import { SHOWCASE_PRESETS } from './data/presets';
 import { BUILT_IN_PRO_RECIPES } from './data/recipes';
@@ -345,7 +347,18 @@ export const App: React.FC = () => {
     }));
   };
 
+  const [deletedItems, setDeletedItems] = useState<DeletedItem[]>([]);
+  const clearDeletedItems = useCallback(() => setDeletedItems([]), []);
+
+  const handleUndoDelete = () => {
+    setUserItems((prev) => restoreDeletedItems(prev, deletedItems));
+    clearDeletedItems();
+  };
+
   const handleDeleteUserItem = (id: string) => {
+    const index = userItems.findIndex((it) => it.id === id);
+    if (index === -1) return;
+    setDeletedItems((prev) => [...prev, { item: userItems[index], index }]);
     setUserItems((prev) => prev.filter((it) => it.id !== id));
     if (selectedId === id) {
       setSelectedId(SHOWCASE_PRESETS[0].id);
@@ -700,6 +713,12 @@ export const App: React.FC = () => {
         )}
         </Suspense>
       </div>
+
+      <UndoDeleteToast
+        count={deletedItems.length}
+        onUndo={handleUndoDelete}
+        onExpire={clearDeletedItems}
+      />
     </div>
   );
 };

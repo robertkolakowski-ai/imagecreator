@@ -196,7 +196,7 @@ export const AI_GENERATORS_2026: AiGeneratorKnowledgeItem[] = [
       'Svært streng innholds- og opphavsrettssensur: blokkerer kjente personer, varemerker, våpen, politisk satire og avviser ofte redigering av ekte personfoto.',
     videoCapability: 'Knyttet til Sora for video i OpenAI-økosystemet.',
     builtIntoApp: true,
-    howToUseInApp: 'Legg inn OPENAI_API_KEY under Økonomi & Motorer og velg OpenAI.',
+    howToUseInApp: 'Legg inn OpenAI-nøkkelen under Innstillinger & Nøkler og velg OpenAI.',
   },
   {
     id: 'google-imagen3',
@@ -222,7 +222,7 @@ export const AI_GENERATORS_2026: AiGeneratorKnowledgeItem[] = [
       'Streng moderering på linje med OpenAI, pluss usynlig SynthID-vannmerke i metadata.',
     videoCapability: 'Kobles direkte mot Google Veo 3 for kino-video med lyd.',
     builtIntoApp: true,
-    howToUseInApp: 'Legg inn GEMINI_API_KEY under Økonomi & Motorer.',
+    howToUseInApp: 'Legg inn Gemini-nøkkelen under Innstillinger & Nøkler.',
   },
 ];
 

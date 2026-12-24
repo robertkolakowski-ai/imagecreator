@@ -270,7 +270,8 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                         <button
                           onClick={() => onDeleteItem(item.id)}
                           className="p-2 rounded-xl bg-[#141826] hover:bg-rose-500/20 text-zinc-400 hover:text-rose-300 border border-white/[0.08]"
-                          title="Slett fra lokal historikk"
+                          title="Slett bildet"
+                          aria-label={`Slett ${item.title}`}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
