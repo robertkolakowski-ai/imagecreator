@@ -13,6 +13,9 @@
     "api/remove-bg.js": {
       "maxDuration": 60
     },
+    "api/restore.js": {
+      "maxDuration": 60
+    },
     "api/critic.js": {
       "maxDuration": 30
     },

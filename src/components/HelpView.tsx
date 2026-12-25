@@ -19,6 +19,11 @@ const HELP_TASKS: HelpTask[] = [
     steps: ['Velg et bilde, eller last opp ditt eget.', 'Skriv hva som skal endres, eller mal over stedet det gjelder.', 'Endringen lagres som et nytt bilde. Originalen beholdes.'],
   },
   {
+    tab: 'restore',
+    title: 'Restaurer et gammelt bilde',
+    steps: ['Ta bilde av papirbildet i dagslys fra siden, uten blits.', 'Dra hjørnene til kanten av papiret, og trykk «Rens bildet».', 'Trykk på flekker som står igjen. Bruk AI bare når noe er ødelagt.'],
+  },
+  {
     tab: 'linkedin',
     title: 'Profilbilde',
     steps: ['Last opp et bilde av deg selv, helst tatt i dagslys.', 'Velg klær og bakgrunn.', 'Trykk «Lag profilbilde».'],

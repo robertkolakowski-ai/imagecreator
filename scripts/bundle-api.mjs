@@ -8,6 +8,7 @@ const entries = [
   { in: 'server/vercel/plan.ts', out: 'api/agent-graph/plan.js' },
   { in: 'server/vercel/generate.ts', out: 'api/generate.js' },
   { in: 'server/vercel/remove-bg.ts', out: 'api/remove-bg.js' },
+  { in: 'server/vercel/restore.ts', out: 'api/restore.js' },
   { in: 'server/vercel/video.ts', out: 'api/video.js' },
   { in: 'server/vercel/critic.ts', out: 'api/critic.js' },
 ];

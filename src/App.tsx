@@ -61,6 +61,9 @@ const AgentGraphView = lazyView(() =>
 const AppOverviewView = lazyView(() =>
   import('./components/AppOverviewView').then((m) => ({ default: m.AppOverviewView }))
 );
+const RestoreView = lazyView(() =>
+  import('./components/RestoreView').then((m) => ({ default: m.RestoreView }))
+);
 const DarkroomView = lazyView(() =>
   import('./components/DarkroomView').then((m) => ({ default: m.DarkroomView }))
 );
@@ -876,6 +879,18 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
             apiKeys={apiKeys}
             initialTool={darkroomTool}
             onSaveEditedCopy={handleSaveDarkroomCopy}
+            onRecordCostNok={(nok) =>
+              setTotalSpentNok((prev) => Number((prev + nok).toFixed(2)))
+            }
+          />
+        )}
+
+        {activeTab === 'restore' && (
+          <RestoreView
+            items={allItems}
+            apiKeys={apiKeys}
+            hasFalKey={Boolean(apiKeys.falKey?.trim()) || serverHasFalKey}
+            onSave={handleSaveDarkroomCopy}
             onRecordCostNok={(nok) =>
               setTotalSpentNok((prev) => Number((prev + nok).toFixed(2)))
             }
