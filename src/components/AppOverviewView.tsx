@@ -76,11 +76,11 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
     {
       id: 'studio',
       badge: '1 · Hovedrommet',
-      title: 'Skaperstudioet – fra vanlig norsk setning til ferdig bilde',
+      title: 'Lag et nytt bilde – fra vanlig norsk setning til ferdig bilde',
       subtitle:
         'Her lager du helt nye bilder fra tekst eller redigerer egne bilder med full kontroll over kamera, linse og lys – uten at du trenger å kunne engelske faguttrykk.',
       costNote: '0,00 kr i gratismodus · 4–38 øre med Pro-nøkkel',
-      ctaLabel: 'Åpne Skaperstudioet',
+      ctaLabel: 'Åpne Lag et nytt bilde',
       action: () => onNavigateTab('studio'),
       steps: [
         {
@@ -108,11 +108,11 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
     {
       id: 'linkedin',
       badge: '2 · Portrett & Karriere',
-      title: 'LinkedIn Studio – gjør en vanlig selfie om til et studiobilde',
+      title: 'Profilbilde – gjør en vanlig selfie om til et studiobilde',
       subtitle:
         'I stedet for å betale 400–500 kr hos utenlandske portrett-apper, laster du opp et mobilbilde tatt i dagslys. Motoren beholder ditt ekte ansikt og bytter kun antrekk, lys og bakgrunn.',
       costNote: '0,00 kr via ZeroGPU · ~42 øre via fal.ai FLUX Kontext',
-      ctaLabel: 'Åpne LinkedIn Studio',
+      ctaLabel: 'Åpne Profilbilde',
       action: () => onNavigateTab('linkedin'),
       steps: [
         {
@@ -122,8 +122,8 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
         },
         {
           num: 2,
-          title: '6 skandinaviske bransjestiler + mikro-justeringer',
-          desc: 'Velg f.eks. «Tech & AI», «Toppleder & Jus» eller «Rådgiver», og kryss av for detaljer som «Fjern gjenskinn i briller», «Litt varmere smil» eller «Åpen skjortekrage uten slips».',
+          title: 'Klær, bakgrunn og små detaljer',
+          desc: 'Velg klær og bakgrunn, eller behold dem du har. Under «Flere valg» finner du detaljer som «Fjern gjenskinn i briller», «Litt varmere smil» eller «Åpen skjortekrage uten slips».',
         },
         {
           num: 3,
@@ -140,17 +140,17 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
     {
       id: 'darkroom',
       badge: '3 · Presisjons-retusj & Utklipp',
-      title: 'Mørkerom, Pensel-Redigering & 1-Klikks Bakgrunnsfjerner',
+      title: 'Endre et bilde – beskriv, mal over, bytt bakgrunn eller juster lys',
       subtitle:
-        'Når 95 % av et bilde er perfekt, men du bare vil fjerne én ting, bytte farge på en jakke eller klippe ut motivet til gjennomsiktig PNG, bruker du Mørkerommets tre verktøyfaner.',
+        'Når 95 % av et bilde er perfekt, men du bare vil fjerne én ting, bytte farge på en jakke eller klippe ut motivet til gjennomsiktig PNG, bruker du de fire fanene i Endre et bilde.',
       costNote: 'Fargegrading & 4K: 0,00 kr · Utklipp/Pensel: 0 kr – 42 øre',
-      ctaLabel: 'Åpne Mørkerom & Pensel',
+      ctaLabel: 'Åpne Endre et bilde',
       action: () => onOpenDarkroomTool('inpaint'),
       steps: [
         {
           num: 1,
-          title: '3 verktøyfaner øverst på skjermen',
-          desc: 'Bytt sømløst mellom «Lys, Farge & 4K», «Pensel-Redigering» og «Fjern Bakgrunn» på hvilket som helst bilde i studioet.',
+          title: 'Fire faner øverst på siden',
+          desc: 'Velg «Beskriv», «Mal over», «Bakgrunn» eller «Lys og 4K». Det virker på alle bilder, også dine egne.',
         },
         {
           num: 2,
@@ -172,7 +172,7 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
     {
       id: 'video',
       badge: '4 · Levende Film',
-      title: 'Video Studio – gjør ethvert bilde om til en 5 sekunders video',
+      title: 'Video – gjør ethvert bilde om til en 5 sekunders video',
       subtitle:
         'Bruk et bilde du nettopp har laget i studioet (eller last opp et eget) som startbilde, velg kamerabevegelse og lag en ferdig video på sekunder.',
       costNote: '0,00 kr med innebygd HD Kino-motor / ZeroGPU · 1,60–3,80 kr med fal.ai',
@@ -187,7 +187,7 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
         {
           num: 2,
           title: 'Kamerabevegelser & nordiske partikkeleffekter',
-          desc: 'Velg mellom Rolig Kino-Zoom, Levende Portrett, Horisontal Panorering eller Kran-løft, og legg eventuelt til gyllent lysstøv, snø eller regn.',
+          desc: 'Velg mellom Rolig zoom inn, Levende portrett, Sveip til siden, Løft oppover eller Zoom ut, og legg eventuelt til gyllent lysstøv, snø eller regn.',
         },
         {
           num: 3,
@@ -279,11 +279,11 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
             <span className="ml-2 font-mono text-zinc-400">
               ImageCreator Pro Studio ·{' '}
               {chapterId === 'studio'
-                ? 'Skaperstudio'
+                ? 'Lag et nytt bilde'
                 : chapterId === 'linkedin'
-                  ? 'LinkedIn Studio'
+                  ? 'Profilbilde'
                   : chapterId === 'darkroom'
-                    ? 'Mørkerom & Pensel'
+                    ? 'Endre et bilde'
                     : chapterId === 'video'
                       ? 'Video Studio'
                       : '6-Noders AI-Arkitektur'}
@@ -352,7 +352,7 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
                 <PinBadge n={2} className="absolute top-2 left-2" />
                 <img
                   src="/showcase/trollstigen-car.jpg"
-                  alt="Skaperstudio eksempelbilde fra Trollstigen"
+                  alt="Lag et nytt bilde eksempelbilde fra Trollstigen"
                   className="w-full h-full object-cover"
                 />
                 <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/75 border border-white/15 font-mono text-[9px] text-zinc-200">
@@ -689,7 +689,7 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
                   2. Kamerabane & Atmosfære
                 </div>
                 <div className="text-[9px] text-indigo-200">
-                  ✓ Rolig Kino-Zoom Inn · + Nordisk Snødrev
+                  ✓ Rolig zoom inn · + Nordisk Snødrev
                 </div>
               </div>
             </div>
@@ -855,25 +855,25 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
               {
                 icon: Sparkles,
                 title: 'Lage nytt bilde fra tekst',
-                how: 'Skriv på norsk i Skaperstudioet',
+                how: 'Skriv på norsk',
                 onClick: () => onNavigateTab('studio'),
               },
               {
                 icon: Briefcase,
                 title: 'Lage proft LinkedIn-bilde',
-                how: 'Last opp selfie i LinkedIn Studio',
+                how: 'Last opp selfie i Profilbilde',
                 onClick: () => onNavigateTab('linkedin'),
               },
               {
                 icon: Brush,
                 title: 'Endre én detalj med pensel',
-                how: 'Mal over området i Mørkerommet',
+                how: 'Mal over området i Endre',
                 onClick: () => onOpenDarkroomTool('inpaint'),
               },
               {
                 icon: Scissors,
                 title: 'Fjerne bakgrunn (PNG)',
-                how: '1 klikk med BiRefNet i Mørkerom',
+                how: 'Velg Bakgrunn i Endre',
                 onClick: () => onOpenDarkroomTool('cutout'),
               },
               {
@@ -1019,7 +1019,7 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
             Hvordan hele programmet er lagt opp under panseret
           </h2>
           <p className="text-xs sm:text-sm text-zinc-400">
-            En ryddig oversikt over fanene i toppmenyen, hvor bildene dine lagres, hvordan prismodellen fungerer og hvordan nøklene dine beskyttes.
+            En ryddig oversikt over sidene i appen, hvor bildene dine lagres, hvordan prismodellen fungerer og hvordan nøklene dine beskyttes.
           </p>
         </div>
 
@@ -1053,7 +1053,7 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
               nettleserens egen database (
               <code className="text-emerald-300">IndexedDB</code>) på din maskin
               – uten trang 5 MB grense og uten at bildene dine havner i et
-              offentlig galleri. I «Galleri» kan du ta{' '}
+              offentlig galleri. Under «Meg» kan du ta{' '}
               <code className="text-emerald-300">.json</code>-sikkerhetskopi når
               du vil.
             </p>
@@ -1176,14 +1176,14 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
           </div>
         </div>
 
-        {/* Komplett kart over alle fanene i toppmenyen */}
+        {/* Komplett kart over alle sidene */}
         <div className="rounded-3xl bg-[#0B0E17] border border-white/[0.08] p-6 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-base font-bold text-white">
-              Kart over alle fanene i toppmenyen – hvor finner jeg hva?
+              Kart over appen – hvor finner jeg hva?
             </h3>
             <span className="text-[11px] font-mono text-zinc-400">
-              Klikk på et kort for å åpne fanen
+              Trykk på et kort for å åpne siden
             </span>
           </div>
 
@@ -1192,14 +1192,14 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
               {
                 tab: 'studio' as MainTabId,
                 icon: Sparkles,
-                name: 'Skaperstudio',
-                desc: 'Hovedarbeidsrommet for tekst-til-bilde, bildeopplasting, Norsk Prompt-Coach og AI-Regissør.',
+                name: 'Lag et nytt bilde',
+                desc: 'Beskriv et bilde, legg til et eget bilde eller finn en idé. Modell, stil og format ligger under «Flere valg».',
               },
               {
                 tab: 'linkedin' as MainTabId,
                 icon: Briefcase,
-                name: 'LinkedIn Studio',
-                desc: 'Dedikert profilbilde- og bannergenerator med rund utsnittsramme, øyelinje og 6 bransjestiler.',
+                name: 'Profilbilde',
+                desc: 'Velg klær og bakgrunn. Utsnitt i sirkel og toppbanner til LinkedIn ligger under bildet.',
               },
               {
                 tab: 'video' as MainTabId,
@@ -1210,14 +1210,14 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
               {
                 tab: 'darkroom' as MainTabId,
                 icon: SlidersHorizontal,
-                name: 'Mørkerom & Pensel',
-                desc: 'Fargegrading med film-LUTs, 4K oppskalering, lilla pensel-redigering (Inpaint) og bakgrunnsfjerner.',
+                name: 'Endre et bilde',
+                desc: 'Beskriv endringen, mal over et område, bytt bakgrunn eller juster lys, farge og størrelse.',
               },
               {
                 tab: 'gallery' as MainTabId,
                 icon: Compass,
-                name: 'Galleri',
-                desc: 'Søkbart arkiv over alle bildene dine i IndexedDB + gjenbrukbare oppskrifter og JSON-backup.',
+                name: 'Bilder',
+                desc: 'Alle bildene dine, med søk og favoritter. Sikkerhetskopi ligger under «Meg».',
               },
               {
                 tab: 'guide' as MainTabId,
@@ -1234,8 +1234,8 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
               {
                 tab: 'economy' as MainTabId,
                 icon: Coins,
-                name: 'Innstillinger & Nøkler',
-                desc: 'Forbruksteller i kroner, priskalkulator mot Midjourney/ChatGPT, valgfrie API-nøkler og PIN-kode.',
+                name: 'Nøkler og kode',
+                desc: 'Egne nøkler og kode. Forbruk og priskalkulator har en egen side under «Meg».',
               },
             ].map((card) => {
               const Icon = card.icon;

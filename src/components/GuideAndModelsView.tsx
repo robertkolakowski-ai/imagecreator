@@ -75,7 +75,7 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
           <p className="text-sm text-zinc-400 leading-relaxed">
             Ulike bildegeneratorer er trent for helt ulike oppgaver: én modell er suveren på å tilpasse
             ditt eget ansikt til LinkedIn, en annen staver tekst feilfritt på logoer, og noen har langt
-            strengere regler enn andre. Klikk på enhver oppskrift under for å sende oppsettet rett til Skaperstudioet!
+            strengere regler enn andre. Klikk på enhver oppskrift under for å sende oppsettet rett til Lag et nytt bilde.
           </p>
         </div>
 
@@ -153,7 +153,7 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
                     onClick={() => handleUsePreset(uc)}
                     className="w-full py-2 px-3 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/35 text-xs font-medium text-indigo-100 flex items-center justify-between transition"
                   >
-                    <span>Åpne oppsett i Skaperstudio</span>
+                    <span>Bruk oppsettet</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -479,7 +479,7 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
                   className="w-full py-2 px-3 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/35 text-xs font-medium text-indigo-100 flex items-center justify-center gap-2 transition"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>Prøv denne mester-prompten i Skaperstudio →</span>
+                  <span>Prøv denne teksten</span>
                 </button>
               </div>
             ))}

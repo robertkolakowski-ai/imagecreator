@@ -2,12 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Check,
   Download,
-  Film,
   ImagePlus,
   Loader2,
   Play,
   Sparkles,
 } from 'lucide-react';
+import { MoreOptions } from './MoreOptions';
 import { saveMedia } from '../services/saveImage';
 import {
   AtmosphereParticleEffect,
@@ -26,6 +26,13 @@ interface VideoStudioViewProps {
   onRecordCostNok: (nok: number) => void;
   externalMotionPrompt?: string | null;
 }
+
+const ENGINE_NAMES: Record<VideoEngineChoice, string> = {
+  cinema_free: 'Kamerabevegelse, gratis',
+  ltx_free: 'AI-bevegelse, gratis',
+  ltx_fal: 'LTX, ca. 1,60 kr',
+  kling_fal: 'Kling, ca. 3,80 kr',
+};
 
 export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
   items,
@@ -60,6 +67,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
   } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const resultRef = useRef<HTMLDivElement>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
 
   const activeSourceUrl = customImageUrl || selectedItem.imageUrl;
@@ -82,6 +90,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
   const handleRunVideo = async () => {
     if (isRendering) return;
     setIsRendering(true);
+    if (window.matchMedia('(max-width: 1023px)').matches) resultRef.current?.scrollIntoView({ block: 'start' });
     setErrorMsg(null);
     setStatusMsg('Starter videoproduksjon...');
     try {
@@ -117,14 +126,74 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
     <div className="max-w-7xl mx-auto px-4 lg:px-8 py-6 grid grid-cols-1 lg:grid-cols-[400px_minmax(0,1fr)] gap-6">
       {/* VENSTRE: Videomotor, Kamerabevegelse & Atmosfære */}
       <div className="space-y-4">
+        {/* 2. Kamerabevegelse */}
         <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-white flex items-center gap-1.5">
-              <Film className="w-4 h-4 text-indigo-400" />
-              1. Velg Videomotor & Pris
-            </span>
+          <span className="text-xs font-semibold text-white block">
+            Hvordan skal kameraet bevege seg?
+          </span>
+
+          <div className="grid grid-cols-1 gap-1.5">
+            {VIDEO_MOTION_PRESETS.map((mp) => {
+              const active = motionPresetId === mp.id;
+              return (
+                <button
+                  key={mp.id}
+                  onClick={() => handleSelectMotion(mp.id)}
+                  className={`p-2 rounded-xl border text-left transition ${
+                    active
+                      ? 'bg-indigo-500/20 border-indigo-400/45 text-white'
+                      : 'bg-[#090B11] border-white/[0.06] text-zinc-300 hover:border-white/15'
+                  }`}
+                >
+                  <div className="text-xs font-medium">{mp.label}</div>
+                  <div className="text-[10px] text-zinc-400">{mp.subtitle}</div>
+                </button>
+              );
+            })}
           </div>
 
+          <div>
+            <label className="block text-[11px] text-zinc-400 mb-1">
+              Beskriv bevegelsen (brukes av AI-video)
+            </label>
+            <textarea
+              rows={2}
+              value={motionPromptNo}
+              onChange={(e) => setMotionPromptNo(e.target.value)}
+              className="w-full bg-[#090B11] border border-white/[0.08] rounded-xl p-2.5 text-xs text-zinc-100 resize-none"
+            />
+          </div>
+
+          {/* Atmosfære-effekter */}
+          <div>
+            <label className="block text-[11px] text-zinc-400 mb-1.5">
+              Vær i bildet (brukes av gratisvideoen)
+            </label>
+            <div className="grid grid-cols-4 gap-1.5">
+              {[
+                { id: 'none', label: 'Ingen' },
+                { id: 'light_dust', label: 'Lysstøv' },
+                { id: 'snow', label: 'Snø' },
+                { id: 'rain', label: 'Regn' },
+              ].map((at) => (
+                <button
+                  key={at.id}
+                  onClick={() =>
+                    setAtmosphere(at.id as AtmosphereParticleEffect)
+                  }
+                  className={`py-1.5 rounded-lg text-[11px] border transition ${
+                    atmosphere === at.id
+                      ? 'bg-indigo-500/25 border-indigo-400 text-white'
+                      : 'bg-[#090B11] border-white/[0.07] text-zinc-400'
+                  }`}
+                >
+                  {at.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <MoreOptions title="Videotype" hint={ENGINE_NAMES[engine]}>
           <div className="space-y-2">
             {[
               {
@@ -145,7 +214,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
                 badge: '~1,60 kr / 5 sek',
                 desc: hasFalKey
                   ? 'Rask sky-generert AI-video med din FAL_KEY.'
-                  : 'Krever en betalt fal.ai-nøkkel under Innstillinger & Nøkler. Uten nøkkel brukes gratismotoren.',
+                  : 'Krever en betalt fal.ai-nøkkel under Meg, Nøkler og kode. Uten nøkkel brukes gratismotoren.',
               },
               {
                 id: 'kling_fal' as VideoEngineChoice,
@@ -184,74 +253,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
               );
             })}
           </div>
-        </div>
-
-        {/* 2. Kamerabevegelse */}
-        <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-4 space-y-3">
-          <span className="text-xs font-semibold text-white block">
-            2. Kamerabevegelse & Regi
-          </span>
-
-          <div className="grid grid-cols-1 gap-1.5">
-            {VIDEO_MOTION_PRESETS.map((mp) => {
-              const active = motionPresetId === mp.id;
-              return (
-                <button
-                  key={mp.id}
-                  onClick={() => handleSelectMotion(mp.id)}
-                  className={`p-2 rounded-xl border text-left transition ${
-                    active
-                      ? 'bg-indigo-500/20 border-indigo-400/45 text-white'
-                      : 'bg-[#090B11] border-white/[0.06] text-zinc-300 hover:border-white/15'
-                  }`}
-                >
-                  <div className="text-xs font-medium">{mp.label}</div>
-                  <div className="text-[10px] text-zinc-400">{mp.subtitle}</div>
-                </button>
-              );
-            })}
-          </div>
-
-          <div>
-            <label className="block text-[11px] text-zinc-400 mb-1">
-              Bevegelsesbeskrivelse på norsk (for AI-videomotorer)
-            </label>
-            <textarea
-              rows={2}
-              value={motionPromptNo}
-              onChange={(e) => setMotionPromptNo(e.target.value)}
-              className="w-full bg-[#090B11] border border-white/[0.08] rounded-xl p-2.5 text-xs text-zinc-100 resize-none"
-            />
-          </div>
-
-          {/* Atmosfære-effekter */}
-          <div>
-            <label className="block text-[11px] text-zinc-400 mb-1.5">
-              Valgfri nordisk atmosfære (for Kino-Kameramotoren)
-            </label>
-            <div className="grid grid-cols-4 gap-1.5">
-              {[
-                { id: 'none', label: 'Ingen' },
-                { id: 'light_dust', label: 'Lysstøv' },
-                { id: 'snow', label: 'Snø' },
-                { id: 'rain', label: 'Regn' },
-              ].map((at) => (
-                <button
-                  key={at.id}
-                  onClick={() =>
-                    setAtmosphere(at.id as AtmosphereParticleEffect)
-                  }
-                  className={`py-1.5 rounded-lg text-[11px] border transition ${
-                    atmosphere === at.id
-                      ? 'bg-indigo-500/25 border-indigo-400 text-white'
-                      : 'bg-[#090B11] border-white/[0.07] text-zinc-400'
-                  }`}
-                >
-                  {at.label}
-                </button>
-              ))}
-            </div>
-          </div>
+          </MoreOptions>
 
           <button
             onClick={handleRunVideo}
@@ -266,7 +268,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
             ) : (
               <>
                 <Play className="w-4 h-4 fill-current" />
-                <span>Lag 5 sek Video nå</span>
+                <span>Lag video</span>
               </>
             )}
           </button>
@@ -274,20 +276,20 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
       </div>
 
       {/* HØYRE: Videospiller / Startbilde & Filmrull-velger */}
-      <div className="space-y-5">
+      <div ref={resultRef} className="max-lg:order-first scroll-mt-20 space-y-5">
         <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-semibold text-white flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-indigo-400" />
                 <span>
-                  {videoOutput ? 'Ferdig generert video (Loop)' : 'Startbilde (Start-Frame)'}
+                  {videoOutput ? 'Videoen din' : 'Bildet som skal bevege seg'}
                 </span>
               </h2>
               <p className="text-xs text-zinc-400">
                 {videoOutput
                   ? `Produsert med ${videoOutput.provider}`
-                  : 'Velg et bilde fra filmrullen under eller last opp eget startbilde'}
+                  : 'Velg et bilde under, eller last opp ditt eget'}
               </p>
             </div>
 
@@ -304,7 +306,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
                 className="px-3 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs text-zinc-200 flex items-center gap-1.5"
               >
                 <ImagePlus className="w-3.5 h-3.5 text-indigo-400" />
-                <span>Last opp startbilde</span>
+                <span>Last opp bilde</span>
               </button>
 
               {videoOutput && (
@@ -318,7 +320,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
                   className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span>Last ned .{videoOutput.ext}</span>
+                  <span>Lagre</span>
                 </a>
               )}
             </div>
@@ -330,7 +332,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
             </div>
           )}
 
-          <div className="relative rounded-2xl overflow-hidden bg-[#07090F] border border-white/10 min-h-[340px] flex items-center justify-center">
+          <div className="relative rounded-2xl overflow-hidden bg-[#07090F] border border-white/10 min-h-[200px] lg:min-h-[340px] flex items-center justify-center">
             {videoOutput ? (
               <video
                 key={videoOutput.url}
@@ -361,13 +363,13 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
             <div className="flex items-center justify-between text-xs text-emerald-300 bg-emerald-950/40 border border-emerald-500/25 px-3.5 py-2 rounded-xl">
               <span className="flex items-center gap-1.5">
                 <Check className="w-4 h-4" />
-                Video klar! Du kan spille den av i loop eller laste den rett ned.
+                Videoen er klar.
               </span>
               <button
                 onClick={() => setVideoOutput(null)}
                 className="text-zinc-300 hover:text-white underline"
               >
-                Vis startbildet igjen
+                Vis bildet igjen
               </button>
             </div>
           )}
@@ -376,7 +378,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
         {/* Hurtigvelger fra eksisterende Studio-bilder */}
         <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-4 space-y-2.5">
           <span className="text-xs font-semibold text-zinc-300 block">
-            Velg startbilde fra Studio-filmrullen:
+            Velg et bilde du har
           </span>
           <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
             {items.slice(0, 12).map((it) => {

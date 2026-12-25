@@ -3,7 +3,7 @@ import { StudioRecipe } from '../types/studio';
 /**
  * Ferdige profesjonelle oppskrifter (pro graph-oppsett) — alle med fokus på
  * høy kvalitet (Studio HD / Master 4K) og riktig optikk/lys for sjangeren.
- * Disse kan ikke slettes, men brukes som utgangspunkt i Skaperstudio.
+ * Disse kan ikke slettes, men brukes som utgangspunkt i Lag et nytt bilde.
  */
 export const BUILT_IN_PRO_RECIPES: StudioRecipe[] = [
   {

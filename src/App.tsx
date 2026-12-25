@@ -1,11 +1,15 @@
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { IMAGE_MODELS } from '@agents/studio-graph/imageModels';
 import { StudioGenerationRequest } from '@agents/types';
 import type { DarkroomToolTab } from './components/DarkroomView';
 import { AccountMenu, AccountStatusBar } from './components/AccountMenu';
 import { AuthProvider, useAuth } from './components/AuthProvider';
 import { GuestLibraryBanner } from './components/GuestLibraryBanner';
 import { StudioFormState, StudioView } from './components/StudioView';
+import { HelpView } from './components/HelpView';
+import { MeView } from './components/MeView';
 import { MobileNav } from './components/MobileNav';
+import { StartView } from './components/StartView';
 import { TopNav } from './components/TopNav';
 import { ViewErrorBoundary, ViewLoading } from './components/ViewStatus';
 import { WelcomeScreen } from './components/WelcomeScreen';
@@ -13,6 +17,7 @@ import { UndoDeleteToast } from './components/UndoDeleteToast';
 import { lazyView, preloadViews } from './services/lazyView';
 import { DeletedItem, restoreDeletedItems } from './services/deletedItems';
 import { restoreStudioForm } from './services/restoreStudioForm';
+import { createUploadedItem } from './services/uploadedItem';
 import { useTabHistory } from './services/useTabHistory';
 import { SHOWCASE_PRESETS } from './data/presets';
 import { BUILT_IN_PRO_RECIPES } from './data/recipes';
@@ -83,6 +88,14 @@ const VideoStudioView = lazyView(() =>
 
 const STORAGE_ITEMS_KEY = 'imagecreator_user_items_v1';
 
+/** Nettleserne melder nettverksfeil på engelsk («Failed to fetch», «Load failed»). */
+function errorText(err: unknown): string {
+  if (err instanceof TypeError && /fetch|load failed|network/i.test(err.message)) {
+    return 'Fikk ikke kontakt med bildetjenesten. Sjekk nettet, og prøv igjen.';
+  }
+  return err instanceof Error ? err.message : 'Prøv igjen.';
+}
+
 const DEFAULT_API_KEYS: ProviderApiKeys = {
   activeProvider: 'builtin_free',
   falKey: '',
@@ -110,9 +123,11 @@ interface WorkspaceProps {
 const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => {
   const { approved } = useAuth();
   const [accountOpen, setAccountOpen] = useState(false);
-  const [activeTab, setActiveTab] = useTabHistory('studio');
+  const [activeTab, setActiveTab] = useTabHistory('start');
   const [videoExternalPrompt, setVideoExternalPrompt] = useState<string | null>(null);
-  const [darkroomTool, setDarkroomTool] = useState<DarkroomToolTab>('grade');
+  const [darkroomTool, setDarkroomTool] = useState<DarkroomToolTab>('words');
+  /** «Endre et bilde» fra startsiden begynner med å velge bilde. */
+  const [pickingImage, setPickingImage] = useState(false);
   const [dbHydrated, setDbHydrated] = useState(false);
 
   const [userItems, setUserItems] = useState<StudioImageItem[]>(() => {
@@ -340,7 +355,11 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
   const [isGenerating, setIsGenerating] = useState(false);
   const [progressEvent, setProgressEvent] =
     useState<SynthesisProgressEvent | null>(null);
-  const [generationError, setGenerationError] = useState<string | null>(null);
+  // Feilen vises bare på siden der bildet ble bestilt.
+  const [failure, setFailure] = useState<{ message: string; tab: MainTabId } | null>(null);
+  const generationError = failure?.tab === activeTab ? failure.message : null;
+  const setGenerationError = (message: string | null) =>
+    setFailure(message ? { message, tab: activeTab } : null);
   const [lastEngineNotice, setLastEngineNotice] = useState<string | null>(null);
 
   const handleGenerate = async (
@@ -374,7 +393,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
           // Behold bildene som alt er laget og kanskje betalt.
           if (createdBatch.length === 0) throw err;
           setGenerationError(
-            `Bilde ${i + 1} av ${count} ble ikke laget. ${err instanceof Error ? err.message : 'Prøv igjen.'}`
+            `Bilde ${i + 1} av ${count} ble ikke laget. ${errorText(err)}`
           );
           break;
         }
@@ -439,9 +458,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
       return latestCreated;
     } catch (err) {
       setGenerationError(
-        err instanceof Error
-          ? err.message
-          : 'Ukjent feil under bildegenerering. Prøv igjen.'
+        errorText(err)
       );
       return null;
     } finally {
@@ -488,7 +505,8 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
 
   const handleOpenInDarkroom = (item: StudioImageItem) => {
     setSelectedId(item.id);
-    setDarkroomTool('grade');
+    setPickingImage(false);
+    setDarkroomTool('words');
     setActiveTab('darkroom');
   };
 
@@ -520,6 +538,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
     } else {
       setSelectedId(item.id);
     }
+    setPickingImage(false);
     setDarkroomTool(tool);
     setActiveTab('darkroom');
   };
@@ -583,7 +602,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
     width: number,
     height: number,
     adjustments: DarkroomAdjustments,
-    customTitleSuffix = 'Mørkerom Master'
+    customTitleSuffix = 'Justert'
   ) => {
     const editedItem: StudioImageItem = {
       ...baseItem,
@@ -618,16 +637,47 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
     }
   };
 
+  const handleStartTask = (tab: MainTabId) => {
+    if (tab === 'darkroom') {
+      setDarkroomTool('words');
+      setPickingImage(true);
+    }
+    setActiveTab(tab);
+  };
+
+  const handleAddPhoto = async (file: File) => {
+    const item = await createUploadedItem(file);
+    setUserItems((prev) => [item, ...prev]);
+    setSelectedId(item.id);
+  };
+
+  const handleEditWithWords = async (item: StudioImageItem, prompt: string) => {
+    const model = studioForm.imageModel;
+    const canEdit = model !== 'auto' && IMAGE_MODELS[model].supportsOwnPhoto;
+    return handleGenerate({
+      prompt,
+      genre: item.genre,
+      qualityTier: studioForm.qualityTier,
+      aspectRatio: item.aspectRatio,
+      lens: item.lens,
+      lighting: item.lighting,
+      specialistModel: canEdit ? 'auto' : 'flux_kontext_edit',
+      imageModel: canEdit ? model : 'auto',
+      imageModelVariant: canEdit ? studioForm.imageModelVariant : undefined,
+      magicPrompt: true,
+      creativity: studioForm.creativity,
+      batchCount: 1,
+      preferredProvider: apiKeys.activeProvider,
+      hasReferenceImage: true,
+      referenceImageDataUrl: item.imageUrl,
+    });
+  };
+
   return (
     <div className="min-h-screen bg-[#07080C] text-zinc-100 flex flex-col pb-[var(--bottom-nav)]">
       <TopNav
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
-        totalSpentNok={totalSpentNok}
-        generatedCount={allItems.length}
-        apiKeys={apiKeys}
-        serverPinProtected={serverPinProtected}
-        serverPinUnlocked={serverPinUnlocked}
+        onSelectTab={handleStartTask}
         account={
           <AccountMenu
             open={accountOpen}
@@ -644,51 +694,31 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
       {userId && <GuestLibraryBanner userId={userId} onMove={onMoveGuestLibrary} />}
 
       <div className="flex-1">
-        {(activeTab === 'overview' ||
-          activeTab === 'guide' ||
-          activeTab === 'graph') && (
-          <div className="border-b border-white/[0.07] bg-[#0B0D14]">
-            <div className="max-w-6xl mx-auto px-4 lg:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {(
-                  [
-                    { id: 'overview', label: '1. Slik fungerer alt (Brukerveiledning)' },
-                    { id: 'guide', label: '2. AI-Modeller & Tips' },
-                    { id: 'graph', label: '3. AI-Agentene under panseret' },
-                  ] as Array<{ id: MainTabId; label: string }>
-                ).map((sub) => (
-                  <button
-                    key={sub.id}
-                    type="button"
-                    onClick={() => setActiveTab(sub.id)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition ${
-                      activeTab === sub.id
-                        ? 'bg-indigo-600 border-indigo-400 text-white'
-                        : 'bg-[#111420] border-white/[0.07] text-zinc-300 hover:text-white'
-                    }`}
-                  >
-                    {sub.label}
-                  </button>
-                ))}
-              </div>
-              <button
-                type="button"
-                onClick={() => setActiveTab('studio')}
-                className="text-xs text-indigo-300 hover:text-white"
-              >
-                ← Tilbake til Skaperstudio
-              </button>
-            </div>
-          </div>
-        )}
-
         <ViewErrorBoundary key={activeTab}>
         <Suspense fallback={<ViewLoading />}>
+        {activeTab === 'start' && <StartView onSelectTask={handleStartTask} />}
+
+        {activeTab === 'me' && (
+          <MeView
+            onNavigateTab={setActiveTab}
+            onOpenAccount={() => setAccountOpen(true)}
+            totalSpentNok={totalSpentNok}
+            cloudSaved={cloudReady}
+            serverPinProtected={serverPinProtected}
+            serverPinUnlocked={serverPinUnlocked}
+            onExportLibrary={() => exportStudioLibraryJson(userItems)}
+            onImportLibrary={handleImportJsonFile}
+          />
+        )}
+
+        {activeTab === 'help' && <HelpView onNavigateTab={handleStartTask} />}
+
         {activeTab === 'overview' && (
           <AppOverviewView
             onNavigateTab={setActiveTab}
             onOpenDarkroomTool={(tool) => {
               setDarkroomTool(tool);
+              setPickingImage(true);
               setActiveTab('darkroom');
             }}
           />
@@ -724,6 +754,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
 
         {activeTab === 'linkedin' && (
           <LinkedInStudioView
+            items={allItems}
             selectedItem={selectedItem}
             apiKeys={apiKeys}
             onSaveApiKeys={(next) => setApiKeys(next)}
@@ -823,6 +854,25 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
         {activeTab === 'darkroom' && (
           <DarkroomView
             item={selectedItem}
+            items={allItems}
+            picking={pickingImage}
+            onPickingChange={setPickingImage}
+            onSelectItem={(it) => setSelectedId(it.id)}
+            onAddPhoto={handleAddPhoto}
+            onEditWithWords={handleEditWithWords}
+            isGenerating={isGenerating}
+            progressMessage={progressEvent?.message}
+            generationError={generationError}
+            onClearError={() => setGenerationError(null)}
+            onOpenInStudio={(it) => {
+              setStudioForm((prev) => ({
+                ...prev,
+                prompt: '',
+                referenceImageDataUrl: it.imageUrl,
+                specialistModel: 'flux_kontext_edit',
+              }));
+              setActiveTab('studio');
+            }}
             apiKeys={apiKeys}
             initialTool={darkroomTool}
             onSaveEditedCopy={handleSaveDarkroomCopy}
@@ -840,13 +890,16 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
             onOpenInDarkroom={handleOpenInDarkroom}
             onToggleFavorite={handleToggleFavorite}
             onDeleteItem={handleDeleteUserItem}
-            onExportLibraryJson={() => exportStudioLibraryJson(userItems)}
-            onImportLibraryJson={handleImportJsonFile}
+            onMakeVideo={(item) => {
+              setSelectedId(item.id);
+              setActiveTab('video');
+            }}
           />
         )}
 
-        {activeTab === 'economy' && (
+        {(activeTab === 'economy' || activeTab === 'usage') && (
           <EconomySettingsView
+            section={activeTab === 'usage' ? 'usage' : 'keys'}
             apiKeys={apiKeys}
             onSaveApiKeys={(next) => setApiKeys(next)}
             totalSpentNok={totalSpentNok}

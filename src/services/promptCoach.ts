@@ -259,10 +259,10 @@ export function analyzePromptQuality(
             ? 'Sterk beskrivelse'
             : 'God skisse',
       coachAdvice: !hasEditAction
-        ? 'Du har lastet opp et bilde (FLUX Kontext er aktiv!). Fortell nå med enkle ord hva du vil endre – f.eks. klær, bakgrunn eller lys.'
+        ? 'Fortell med enkle ord hva du vil endre – f.eks. klær, bakgrunn eller lys.'
         : !mentionsKeepFace
           ? 'Tips for bilderedigering: Klikk «+ Behold ansiktet helt uendret» under hvis du vil være 100 % sikker på at personen beholder egne trekk.'
-          : 'Strålende redigeringsinstruks! FLUX Kontext endrer kun det du ba om og bevarer resten naturlig.',
+          : 'Beskrivelsen er klar. Bare det du ber om, blir endret.',
       dimensions: dims,
       quickChips: chips,
       setupRecommendation: null,
@@ -515,7 +515,7 @@ export function analyzePromptQuality(
   let coachAdvice = '';
   if (!p) {
     coachAdvice =
-      'Start med 3–4 enkle ord om hva du vil se (f.eks. «ung dame foran operaen i oslo»), eller klikk «Bygg med mal» / «LinkedIn-hjelper» for ferdig veiledning!';
+      'Start med 3–4 enkle ord om hva du vil se (f.eks. «ung dame foran operaen i oslo»), eller velg et av forslagene.';
   } else if (!hasLighting && !isLogoOrText) {
     coachAdvice =
       'Godt motiv! Legg til LYS eller VÆR (f.eks. «myk blåtime», «lav kveldssol» eller «naturlig vinduslys») – det er enkeltgrepet som øker fotokvaliteten mest.';

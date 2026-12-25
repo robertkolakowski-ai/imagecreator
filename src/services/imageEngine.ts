@@ -1033,7 +1033,7 @@ export async function runStudioImageSynthesis(
   onProgress?.({
     stepIndex: 5,
     nodeId: 'quality_critic',
-    message: 'Kvalitetskritiker verifiserer skarphet og klargjør Mørkerom...',
+    message: 'Kvalitetskritiker verifiserer at bildet er skarpt …',
   });
   await delay(100);
 
@@ -1102,7 +1102,7 @@ function loadImageElement(url: string, timeoutMs = 15000): Promise<HTMLImageElem
     }
     const timer = window.setTimeout(() => {
       img.src = '';
-      reject(new Error('Tidsavbrudd ved lasting av bilde til Mørkerom'));
+      reject(new Error('Tidsavbrudd ved lasting av bildet'));
     }, timeoutMs);
 
     img.onload = () => {
@@ -1111,7 +1111,7 @@ function loadImageElement(url: string, timeoutMs = 15000): Promise<HTMLImageElem
     };
     img.onerror = () => {
       window.clearTimeout(timer);
-      reject(new Error('Kunne ikke laste bilde i Mørkerom'));
+      reject(new Error('Kunne ikke laste bildet'));
     };
     img.src = url;
   });

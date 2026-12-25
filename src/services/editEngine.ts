@@ -28,7 +28,7 @@ export const STUDIO_BACKDROPS: Array<{
   },
   {
     id: 'linkedin_warm_gray',
-    label: 'LinkedIn Studio Grå',
+    label: 'Grå studiobakgrunn',
     previewCss: 'radial-gradient(circle at 50% 35%, #E5E7EB 0%, #9CA3AF 100%)',
   },
   {

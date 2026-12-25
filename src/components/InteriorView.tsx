@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { MoreOptions } from './MoreOptions';
 import { ImagePlus, Sofa, Sparkles } from 'lucide-react';
 import { buildInteriorPrompt, INTERIOR_FIELDS } from '../services/interiorBrief';
 import { scopedName } from '../services/storageDb';
@@ -151,7 +152,7 @@ export const InteriorView: React.FC<Props> = ({ userId, cloudSaved, pulledVersio
       <header className="space-y-2">
         <div className="flex items-center gap-2 text-indigo-300 text-xs uppercase tracking-wider"><Sofa className="w-4 h-4" /> Interiørforslag</div>
         <h1 className="text-2xl font-semibold text-white">Se nye muligheter i rommet ditt</h1>
-        <p className="text-sm text-zinc-400 max-w-2xl">Beskriv rommet du vil skape, med eller uten bilde. Send rombriefen til Skaperstudio og tilpass den før du genererer.</p>
+        <p className="text-sm text-zinc-400 max-w-2xl">Beskriv rommet du vil skape, med eller uten bilde. Du kan justere beskrivelsen før bildet lages.</p>
       </header>
       <div className="grid md:grid-cols-2 gap-5">
         <section className="rounded-2xl bg-[#0D101A] border border-white/10 p-5 space-y-4">
@@ -169,29 +170,33 @@ export const InteriorView: React.FC<Props> = ({ userId, cloudSaved, pulledVersio
           <label className="block space-y-1.5 text-sm text-zinc-300">Stil<select className={inputClass} value={style} onChange={e => setStyle(e.target.value)}>{STYLES.map(s => <option key={s}>{s}</option>)}</select></label>
           <label className="block space-y-1.5 text-sm text-zinc-300">Hva ønsker du {photo ? 'å endre' : 'å skape'}? {photo && <span className="text-rose-300">*</span>}<textarea className={inputClass} rows={4} value={wishes} onChange={e => setWishes(e.target.value)} placeholder="For eksempel: lysere vegger, en lun lesekrok og mer oppbevaring" /></label>
           <label className="block space-y-1.5 text-sm text-zinc-300">Hva skal beholdes? <span className="text-zinc-500">(valgfritt)</span><textarea className={inputClass} rows={2} value={keep} onChange={e => setKeep(e.target.value)} placeholder="For eksempel: sofaen, gulvet og vinduene" /></label>
-          <label className="block space-y-1.5 text-sm text-zinc-300">Farger og materialer <span className="text-zinc-500">(valgfritt)</span><input className={inputClass} value={colors} onChange={e => setColors(e.target.value)} placeholder="For eksempel varm hvit, eik og lin" /></label>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {([
-              { key: 'palette', value: palette, set: setPalette },
-              { key: 'materials', value: materials, set: setMaterials },
-              { key: 'light', value: light, set: setLight },
-              { key: 'framing', value: framing, set: setFraming },
-            ] as const).map(({ key, value, set }) => {
-              const field = INTERIOR_FIELDS.find(item => item.key === key)!;
-              return <label key={key} className="block space-y-1.5 text-sm text-zinc-300">{field.label} <span className="text-zinc-500">(valgfritt)</span><select className={inputClass} value={value} onChange={e => set(e.target.value)}><option value="">Ikke valgt</option>{field.options.map(option => <option key={option} value={option}>{option}</option>)}</select></label>;
-            })}
-          </div>
-          <label className="block space-y-1.5 text-sm text-zinc-300">Budsjettramme <span className="text-zinc-500">(valgfritt)</span><input className={inputClass} value={budget} onChange={e => setBudget(e.target.value)} placeholder="For eksempel 20 000 kr" /></label>
-          <label className="block space-y-1.5 text-sm text-zinc-300">Rommål <span className="text-zinc-500">(valgfritt, ikke målfast)</span><input className={inputClass} value={dimensions} onChange={e => setDimensions(e.target.value)} placeholder="For eksempel 4 × 5 meter" /></label>
-          <label className="block space-y-1.5 text-sm text-zinc-300">Endringsnivå<select className={inputClass} value={intensity} onChange={e => setIntensity(e.target.value)}>{['Forsiktig oppfriskning', 'Moderat fornyelse', 'Omfattende redesign'].map(s => <option key={s}>{s}</option>)}</select></label>
-          <label className="block space-y-1.5 text-sm text-zinc-300">Konsept<select className={inputClass} value={concept} onChange={e => setConcept(e.target.value)}>{['Balansert', 'Rimelig oppfriskning', 'Familievennlig', 'Omfattende redesign'].map(s => <option key={s}>{s}</option>)}</select></label>
-          <label className="block space-y-1.5 text-sm text-zinc-300">Prosjektnavn<input className={inputClass} value={projectName} onChange={e => setProjectName(e.target.value)} /></label>
-          <div className="flex flex-wrap gap-2"><button type="button" disabled={projectBusy} onClick={() => void saveNamedProject()} className="rounded-xl bg-indigo-600 px-3 py-2 text-sm text-white disabled:opacity-40">Lagre prosjekt</button><button type="button" disabled={projectBusy} onClick={() => void saveNamedProject(true)} className="rounded-xl bg-white/10 px-3 py-2 text-sm text-white disabled:opacity-40">Lagre som nytt</button><button type="button" onClick={exportProject} className="rounded-xl bg-white/10 px-3 py-2 text-sm text-white">Eksporter JSON</button></div>
-          <p className="text-xs text-zinc-500">{cloudSaved ? 'Prosjekter lagres i kontoen din.' : 'Prosjekter lagres lokalt i nettleseren.'} JSON-eksporten inneholder rombildet og ønskene dine.</p>
-          {projects.length > 0 && <div className="space-y-2"><h3 className="text-sm text-zinc-200">Lagrede prosjekter</h3>{projects.map(p => <div key={p.id} className="flex items-center gap-2 rounded-lg bg-white/5 p-2 text-sm"><span className="flex-1 truncate text-zinc-200">{p.name}</span><button type="button" onClick={() => openProject(p)} className="text-indigo-300">Åpne</button><button type="button" disabled={projectBusy} onClick={() => void removeProject(p.id)} className="text-zinc-400">Slett</button></div>)}</div>}
-          <div className="flex flex-wrap gap-2"><button type="button" onClick={saveProject} className="rounded-xl bg-white/10 px-3 py-2 text-sm text-white">Lagre enkel skisse (eldre format)</button><button type="button" onClick={loadProject} className="rounded-xl bg-white/10 px-3 py-2 text-sm text-white">Åpne eldre skisse</button></div>
-          {saveMessage && <p role="status" className="text-xs text-zinc-300">{saveMessage}</p>}
-          <button type="button" disabled={Boolean(photo && !wishes.trim()) || loading} onClick={useInStudio} className="w-full flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed"><Sparkles className="w-4 h-4" /> Fortsett til Skaperstudio</button>
+          <MoreOptions title="Flere valg" hint="Farger, lys, budsjett og mål">
+            <label className="block space-y-1.5 text-sm text-zinc-300">Farger og materialer <span className="text-zinc-500">(valgfritt)</span><input className={inputClass} value={colors} onChange={e => setColors(e.target.value)} placeholder="For eksempel varm hvit, eik og lin" /></label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {([
+                { key: 'palette', value: palette, set: setPalette },
+                { key: 'materials', value: materials, set: setMaterials },
+                { key: 'light', value: light, set: setLight },
+                { key: 'framing', value: framing, set: setFraming },
+              ] as const).map(({ key, value, set }) => {
+                const field = INTERIOR_FIELDS.find(item => item.key === key)!;
+                return <label key={key} className="block space-y-1.5 text-sm text-zinc-300">{field.label} <span className="text-zinc-500">(valgfritt)</span><select className={inputClass} value={value} onChange={e => set(e.target.value)}><option value="">Ikke valgt</option>{field.options.map(option => <option key={option} value={option}>{option}</option>)}</select></label>;
+              })}
+            </div>
+            <label className="block space-y-1.5 text-sm text-zinc-300">Budsjettramme <span className="text-zinc-500">(valgfritt)</span><input className={inputClass} value={budget} onChange={e => setBudget(e.target.value)} placeholder="For eksempel 20 000 kr" /></label>
+            <label className="block space-y-1.5 text-sm text-zinc-300">Rommål <span className="text-zinc-500">(valgfritt, ikke målfast)</span><input className={inputClass} value={dimensions} onChange={e => setDimensions(e.target.value)} placeholder="For eksempel 4 × 5 meter" /></label>
+            <label className="block space-y-1.5 text-sm text-zinc-300">Endringsnivå<select className={inputClass} value={intensity} onChange={e => setIntensity(e.target.value)}>{['Forsiktig oppfriskning', 'Moderat fornyelse', 'Omfattende redesign'].map(s => <option key={s}>{s}</option>)}</select></label>
+            <label className="block space-y-1.5 text-sm text-zinc-300">Konsept<select className={inputClass} value={concept} onChange={e => setConcept(e.target.value)}>{['Balansert', 'Rimelig oppfriskning', 'Familievennlig', 'Omfattende redesign'].map(s => <option key={s}>{s}</option>)}</select></label>
+          </MoreOptions>
+          <button type="button" disabled={Boolean(photo && !wishes.trim()) || loading} onClick={useInStudio} className="w-full flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed"><Sparkles className="w-4 h-4" /> Fortsett</button>
+          <MoreOptions title="Prosjekter" hint="Lagre og åpne">
+            <label className="block space-y-1.5 text-sm text-zinc-300">Prosjektnavn<input className={inputClass} value={projectName} onChange={e => setProjectName(e.target.value)} /></label>
+            <div className="flex flex-wrap gap-2"><button type="button" disabled={projectBusy} onClick={() => void saveNamedProject()} className="rounded-xl bg-indigo-600 px-3 py-2 text-sm text-white disabled:opacity-40">Lagre prosjekt</button><button type="button" disabled={projectBusy} onClick={() => void saveNamedProject(true)} className="rounded-xl bg-white/10 px-3 py-2 text-sm text-white disabled:opacity-40">Lagre som nytt</button><button type="button" onClick={exportProject} className="rounded-xl bg-white/10 px-3 py-2 text-sm text-white">Eksporter JSON</button></div>
+            <p className="text-xs text-zinc-500">{cloudSaved ? 'Prosjekter lagres i kontoen din.' : 'Prosjekter lagres lokalt i nettleseren.'} JSON-eksporten inneholder rombildet og ønskene dine.</p>
+            {projects.length > 0 && <div className="space-y-2"><h3 className="text-sm text-zinc-200">Lagrede prosjekter</h3>{projects.map(p => <div key={p.id} className="flex items-center gap-2 rounded-lg bg-white/5 p-2 text-sm"><span className="flex-1 truncate text-zinc-200">{p.name}</span><button type="button" onClick={() => openProject(p)} className="text-indigo-300">Åpne</button><button type="button" disabled={projectBusy} onClick={() => void removeProject(p.id)} className="text-zinc-400">Slett</button></div>)}</div>}
+            <div className="flex flex-wrap gap-2"><button type="button" onClick={saveProject} className="rounded-xl bg-white/10 px-3 py-2 text-sm text-white">Lagre enkel skisse (eldre format)</button><button type="button" onClick={loadProject} className="rounded-xl bg-white/10 px-3 py-2 text-sm text-white">Åpne eldre skisse</button></div>
+            {saveMessage && <p role="status" className="text-xs text-zinc-300">{saveMessage}</p>}
+          </MoreOptions>
           <p className="text-xs text-zinc-500 leading-relaxed">Når du bruker rombilde, må du beskrive hva som skal endres. Budsjett og mål er kun veiledende tekst og kontrolleres ikke automatisk. Dette er en visuell idé, ikke en målfast tegning. Resultatet og muligheten til å bevare rommet avhenger av tilgjengelig bilde-redigeringsmodell og valgte innstillinger.</p>
         </section>
       </div>

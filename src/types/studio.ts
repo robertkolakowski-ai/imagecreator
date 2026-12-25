@@ -11,6 +11,10 @@ import {
 } from '@agents/types';
 
 export type MainTabId =
+  | 'start'
+  | 'me'
+  | 'help'
+  | 'usage'
   | 'overview'
   | 'studio'
   | 'linkedin'
