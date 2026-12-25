@@ -841,8 +841,11 @@ function explainFalError(status: number, body: string, modelName: string): strin
 /** Vercel avviser svar over 4,5 MB. Større bilder sendes som lenke og hentes av nettleseren. */
 const MAX_INLINE_IMAGE_CHARS = 4_000_000;
 
-async function generateViaCatalogModel(
-  input: ServerGenerateInput,
+export async function generateViaCatalogModel(
+  input: Pick<
+    ServerGenerateInput,
+    'masterPrompt' | 'width' | 'height' | 'aspectRatio' | 'seed' | 'referenceImageDataUrl'
+  >,
   modelId: PaidImageModelId,
   variantId: string | undefined,
   falKey: string

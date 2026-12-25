@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  History,
   ArrowRight,
   BookOpen,
   Briefcase,
@@ -1212,6 +1213,12 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
                 icon: SlidersHorizontal,
                 name: 'Endre et bilde',
                 desc: 'Beskriv endringen, mal over et område, bytt bakgrunn eller juster lys, farge og størrelse.',
+              },
+              {
+                tab: 'restore' as MainTabId,
+                icon: History,
+                name: 'Restaurer et gammelt bilde',
+                desc: 'Rett opp, fjern gjenskinn og flekker gratis. Reparer eller fargelegg med AI når du vil.',
               },
               {
                 tab: 'gallery' as MainTabId,

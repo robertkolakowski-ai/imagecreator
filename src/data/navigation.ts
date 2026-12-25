@@ -13,6 +13,7 @@ export interface Task {
 export const TASKS: Task[] = [
   { id: 'studio', label: 'Lag et nytt bilde', hint: 'Beskriv det med egne ord', image: '/showcase/nordic-architecture.jpg' },
   { id: 'darkroom', label: 'Endre et bilde', hint: 'Bytt bakgrunn, fjern noe eller juster lyset', image: '/showcase/luxury-product.jpg' },
+  { id: 'restore', label: 'Restaurer et gammelt bilde', hint: 'Fjern gjenskinn, flekker og falming', image: '/showcase/gammelt-bilde.jpg' },
   { id: 'linkedin', label: 'Profilbilde', hint: 'Til LinkedIn og CV', image: '/showcase/nordic-portrait.jpg' },
   { id: 'interior', label: 'Interiør', hint: 'Se rommet ditt i en ny stil', image: '/showcase/nordic-watercolor-art.jpg' },
   { id: 'video', label: 'Video', hint: 'Gi et bilde bevegelse', image: '/showcase/trollstigen-car.jpg' },
@@ -22,6 +23,7 @@ export const TITLES: Record<MainTabId, string> = {
   start: 'Lag',
   studio: 'Lag et nytt bilde',
   darkroom: 'Endre et bilde',
+  restore: 'Restaurer et gammelt bilde',
   linkedin: 'Profilbilde',
   interior: 'Interiør',
   video: 'Video',

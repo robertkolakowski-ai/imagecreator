@@ -131,6 +131,9 @@ export async function planWithAgentGraph(
   );
 }
 
+/** Det en redigeringsmodell trenger: ferdig engelsk tekst og et frø. */
+export type EditInstruction = Pick<StudioGraphExecutionResult, 'masterPrompt' | 'resolvedSeed'>;
+
 async function extractGradioFirstImageDataUrl(resultData: unknown): Promise<string> {
   const dataArr = resultData as unknown[];
   const rawFirst = Array.isArray(dataArr?.[0])
@@ -172,7 +175,7 @@ async function extractGradioFirstImageDataUrl(resultData: unknown): Promise<stri
  */
 async function browserSmartGradioImageEdit(
   spaceId: string,
-  trace: StudioGraphExecutionResult,
+  trace: EditInstruction,
   referenceImageDataUrl: string,
   hfToken?: string,
   defaultSteps = 8,
@@ -292,7 +295,7 @@ async function browserSmartGradioImageEdit(
 }
 
 async function browserDirectQwenFastEdit(
-  trace: StudioGraphExecutionResult,
+  trace: EditInstruction,
   referenceImageDataUrl: string,
   hfToken?: string
 ): Promise<string> {
@@ -318,7 +321,7 @@ async function browserDirectQwenFastEdit(
 }
 
 async function browserDirectKontextEdit(
-  trace: StudioGraphExecutionResult,
+  trace: EditInstruction,
   referenceImageDataUrl: string,
   hfToken?: string
 ): Promise<string> {
@@ -333,7 +336,7 @@ async function browserDirectKontextEdit(
 }
 
 async function browserDirectQwenOfficialEdit(
-  trace: StudioGraphExecutionResult,
+  trace: EditInstruction,
   referenceImageDataUrl: string,
   hfToken?: string
 ): Promise<string> {
@@ -345,6 +348,30 @@ async function browserDirectQwenOfficialEdit(
     20,
     4.0
   );
+}
+
+/**
+ * Endrer et bilde med gratistjenestene, etter en ferdig engelsk instruks.
+ * Gir feil når alle er opptatt. Reserveløsningen for portretter bytter bakgrunn, og brukes derfor ikke her.
+ */
+export async function editImageWithFreeModels(
+  instruction: EditInstruction,
+  imageDataUrl: string,
+  hfToken?: string
+): Promise<{ imageUrl: string; providerUsed: string }> {
+  const attempts = [
+    { run: browserDirectQwenFastEdit, label: 'Qwen Image Edit (gratis)' },
+    { run: browserDirectKontextEdit, label: 'FLUX.1 Kontext (gratis)' },
+    { run: browserDirectQwenOfficialEdit, label: 'Qwen Image Edit (gratis)' },
+  ];
+  for (const { run, label } of attempts) {
+    try {
+      return { imageUrl: await run(instruction, imageDataUrl, hfToken), providerUsed: label };
+    } catch {
+      // Prøv neste gratistjeneste.
+    }
+  }
+  throw new Error('Gratistjenestene svarer ikke akkurat nå. Prøv igjen om litt.');
 }
 
 function loadImgElement(src: string): Promise<HTMLImageElement> {
@@ -716,7 +743,7 @@ async function browserDirectAiHorde(
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function compressReferenceImageForServer(
+export async function compressReferenceImageForServer(
   src: string,
   maxDim = 1536
 ): Promise<string> {
@@ -741,7 +768,7 @@ async function compressReferenceImageForServer(
 }
 
 /** Lenker fra leverandøren utløper, så bildet hentes hjem før det lagres. */
-async function inlineRemoteImage(url: string): Promise<string> {
+export async function inlineRemoteImage(url: string): Promise<string> {
   if (!/^https:/i.test(url)) return url;
   try {
     const res = await fetch(url);

@@ -1,3 +1,4 @@
+import { executePhotoRestore, type PhotoRestoreInput } from './photoRestore';
 import { INTERIOR_BLUEPRINT, INTERIOR_WORK_PACKAGES } from '../agents/interior-graph/blueprint';
 import express from 'express';
 import http from 'http';
@@ -178,6 +179,17 @@ async function startServer() {
         ok: false,
         allowBrowserFallback: true,
         errorMessage: error instanceof Error ? error.message : 'Feil ved bakgrunnsfjerning',
+      });
+    }
+  });
+
+  app.post('/api/restore', async (req, res) => {
+    try {
+      res.json(await executePhotoRestore(req.body as PhotoRestoreInput));
+    } catch (error) {
+      res.json({
+        ok: false,
+        errorMessage: error instanceof Error ? error.message : 'Bildet ble ikke reparert. Prøv igjen.',
       });
     }
   });
