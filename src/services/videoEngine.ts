@@ -1,4 +1,5 @@
 import { requestHeaders } from './accountKeys';
+import { formatOre } from '@agents/studio-graph/imageModels';
 import { Client } from '@gradio/client';
 import { ProviderApiKeys } from '../types/studio';
 
@@ -19,34 +20,42 @@ export type VideoEngineChoice =
 export const VIDEO_MODELS: Array<{
   id: VideoEngineChoice;
   name: string;
+  maker: string;
   chooseWhen: string;
   costNok: number;
 }> = [
   {
     id: 'cinema_free',
     name: 'Kamerabevegelse',
+    maker: 'Lages på enheten din',
     chooseWhen: 'Når du vil ha en rolig video med en gang. Kameraet beveger seg, men motivet står stille.',
     costNok: 0,
   },
   {
     id: 'ltx_free',
     name: 'LTX-Video, gratis',
+    maker: 'Lightricks',
     chooseWhen: 'Når motivet skal bevege seg uten at det koster noe. Er køen full, får du kamerabevegelse i stedet.',
     costNok: 0,
   },
   {
     id: 'ltx_fal',
     name: 'LTX-Video',
+    maker: 'Lightricks',
     chooseWhen: 'Når motivet skal bevege seg, og du vil prøve flere ganger for en lav pris.',
     costNok: 0.2,
   },
   {
     id: 'kling_fal',
     name: 'Kling 2.6 Pro',
+    maker: 'Kuaishou',
     chooseWhen: 'Når videoen skal se best mulig ut, med jevne bevegelser. Dyrest av disse.',
     costNok: 3.5,
   },
 ];
+
+export const videoPriceLabel = (nok: number): string =>
+  nok === 0 ? 'Gratis' : `ca. ${formatOre(Math.round(nok * 100))}`;
 
 export type AtmosphereParticleEffect = 'none' | 'light_dust' | 'snow' | 'rain';
 

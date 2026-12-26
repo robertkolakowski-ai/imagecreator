@@ -37,6 +37,11 @@ export function imageModelName(id: ImageModelId): string {
   return id === 'auto' ? 'Automatisk' : IMAGE_MODELS[id].name;
 }
 
+/** Hvem som har laget modellen, og om den går gjennom fal.ai-nøkkelen. */
+export function modelSourceLabel(spec: ImageModelSpec): string {
+  return isPaidImageModel(spec.id) ? `${spec.maker}, via fal.ai` : spec.maker;
+}
+
 type Need = 'all' | 'free' | 'photo' | 'text' | 'logo' | 'edit' | 'print';
 
 const NEEDS: Array<{ id: Need; label: string; models: ImageModelSpec['id'][] }> = [
@@ -307,7 +312,7 @@ export const ImageModelPicker: React.FC<ImageModelPickerProps> = ({
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <h3 className="text-sm font-semibold text-white">{spec.name}</h3>
-                        <p className="text-[11px] text-zinc-400">{spec.maker}</p>
+                        <p className="text-[11px] text-zinc-400">{modelSourceLabel(spec)}</p>
                       </div>
                       <span className="shrink-0 text-sm font-semibold text-indigo-200">
                         {imageModelPriceLabel(spec)}

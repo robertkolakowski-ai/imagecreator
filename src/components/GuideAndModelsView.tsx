@@ -26,7 +26,7 @@ import {
   VIDEO_GENERATORS_2026,
 } from '../data/modelKnowledge';
 import { IMAGE_MODELS, IMAGE_MODEL_ORDER } from '@agents/studio-graph/imageModels';
-import { ImageContentRules, ImageModelFacts, imageModelPriceLabel, PriceNote } from './ImageModelPicker';
+import { ImageContentRules, ImageModelFacts, imageModelPriceLabel, modelSourceLabel, PriceNote } from './ImageModelPicker';
 import { LINKEDIN_QUICK_PRESETS } from '../services/promptCoach';
 
 interface GuideAndModelsViewProps {
@@ -183,7 +183,7 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <h3 className="text-base font-semibold text-white">{spec.name}</h3>
-                        <p className="text-xs text-zinc-400">{spec.maker}</p>
+                        <p className="text-xs text-zinc-400">{modelSourceLabel(spec)}</p>
                       </div>
                       <span className="shrink-0 text-sm font-semibold text-indigo-200">
                         {imageModelPriceLabel(spec)}

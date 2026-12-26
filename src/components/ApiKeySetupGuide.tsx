@@ -16,6 +16,7 @@ import { isSavedKey } from '@agents/accountKeys';
 import type { KeySaveResult } from '../services/accountKeys';
 import { ProviderApiKeys } from '../types/studio';
 import { KeyInput } from './KeyInput';
+import { FalModelList } from './FalModelList';
 
 type GuideTabId = 'hf' | 'fal' | 'gemini' | 'openai_together' | 'vercel';
 
@@ -225,6 +226,7 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
       {/* === FANE 1: FAL.AI === */}
       {activeTab === 'fal' && (
         <div className="rounded-2xl bg-[#080A11] border border-white/[0.08] p-4 lg:p-5 space-y-4">
+          <FalModelList />
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">
