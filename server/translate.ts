@@ -43,12 +43,19 @@ async function fetchJsonWithTimeout(url: string, timeoutMs = 3500): Promise<unkn
  * Bevarer sitert tekst ("...") uendret for logoer/skilt.
  */
 export async function translateNorwegianSubjectServer(rawPrompt: string): Promise<string> {
+  return (await translateNorwegianSubjectWithStatus(rawPrompt)).text;
+}
+
+/** Som over, men sier også om en ekte oversetter svarte. */
+export async function translateNorwegianSubjectWithStatus(
+  rawPrompt: string
+): Promise<{ text: string; translated: boolean }> {
   const stripped = stripNorwegianCommandPrefix(rawPrompt);
-  if (!stripped) return 'scenic Norwegian landscape';
+  if (!stripped) return { text: 'scenic Norwegian landscape', translated: true };
 
   const lang = detectPromptLanguage(rawPrompt);
   if (lang === 'en') {
-    return enrichNorwegianLandmarks(stripped, rawPrompt);
+    return { text: enrichNorwegianLandmarks(stripped, rawPrompt), translated: true };
   }
 
   // Beskytt eksakt sitert tekst for skilt / logoer
@@ -75,7 +82,7 @@ export async function translateNorwegianSubjectServer(rawPrompt: string): Promis
         .join('')
         .trim();
       if (joined.length > 1) {
-        return finalize(joined);
+        return { text: finalize(joined), translated: true };
       }
     }
   } catch {
@@ -92,12 +99,12 @@ export async function translateNorwegianSubjectServer(rawPrompt: string): Promis
     };
     const txt = mmData?.responseData?.translatedText?.trim();
     if (txt && txt.length > 1 && !txt.includes('MYMEMORY WARNING')) {
-      return finalize(txt);
+      return { text: finalize(txt), translated: true };
     }
   } catch {
     // Gå videre til lokalt leksikon
   }
 
   // 3. Offline fallback: Lokalt visuelt leksikon + landemerkeberikelse
-  return finalize(translateNorwegianConceptToStudioEnglish(masked));
+  return { text: finalize(translateNorwegianConceptToStudioEnglish(masked)), translated: false };
 }

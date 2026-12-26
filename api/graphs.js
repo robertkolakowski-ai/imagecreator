@@ -1091,7 +1091,9 @@ var NORWEGIAN_VISUAL_LEXICON = [
   [nw("mann(en)?|menn"), "man"],
   [nw("jente(r|n)?"), "girl"],
   [nw("gutt(er|en)?"), "boy"],
-  [nw("barn(a|et)?"), "child"],
+  [nw("et\\s+barn"), "a child"],
+  [nw("barnet"), "the child"],
+  [nw("barn(a)?"), "children"],
   [nw("ung(t|e)?"), "young"],
   [nw("baby"), "baby"],
   [nw("familie(n)?"), "family"],
@@ -1223,7 +1225,10 @@ var NORWEGIAN_VISUAL_LEXICON = [
   [nw("strand(en|a)?"), "sandy beach shoreline"],
   [nw("\xF8y(a|er)?"), "coastal island"],
   [nw("skog(en)?"), "lush pine forest"],
-  [nw("tre|tr\xE6r(ne)?"), "trees"],
+  [nw("(et|hvert)\\s+tre"), "a tree"],
+  [nw("(av|i)\\s+tre"), "made of wood"],
+  [nw("tr\xE6r(ne)?"), "trees"],
+  [nw("tre"), "three"],
   [nw("blomst(er|ene)?"), "wildflowers"],
   [nw("eng(a|en)?"), "sunlit meadow"],
   [nw("\xF8rken"), "sand dunes desert"],
@@ -1293,6 +1298,7 @@ var NORWEGIAN_VISUAL_LEXICON = [
   [nw("dramatisk(e)?"), "dramatic"],
   [nw("koselig(e)?"), "cozy warm"],
   [nw("moderne"), "contemporary minimalist"],
+  [nw("\xE5r\\s+gam(mel|melt|le)"), "year old"],
   [nw("gammel(t|le)?|antikk"), "weathered vintage"],
   [nw("stor(t|e)?|mektig"), "grand"],
   [nw("liten|lite|sm\xE5"), "small delicate"],
@@ -1341,7 +1347,7 @@ var NORWEGIAN_VISUAL_LEXICON = [
   [nw("en|ei|et"), "a"]
 ];
 var NORWEGIAN_INDICATOR_WORDS = nw(
-  "en|ei|et|p\xE5|med|og|av|foran|bak|utenfor|ung|dame|kvinne|mann|jente|gutt|hund|katt|operaen|oslo|solnedgang|regnv\xE6r|nordlys|portrett|n\xE6rbilde|fjell|fjord|hytte|bilde|farger|lys|skog|strand"
+  "en|ei|et|p\xE5|med|og|av|foran|bak|utenfor|ung|dame|kvinne|mann|jente|gutt|hund|katt|operaen|oslo|solnedgang|regnv\xE6r|nordlys|portrett|n\xE6rbilde|fjell|fjord|hytte|bilde|farger|lys|skog|strand|til|fra|uten|ikke|som|jeg|meg|skal|fjern|fjerne|bytt|endre|legg|sett|behold|hvit|hvitt|svart|gul|gult|brun|bil|bilen"
 );
 function detectPromptLanguage(input) {
   const hasNoChars = /[æøåÆØÅ]/.test(input);
@@ -1379,6 +1385,10 @@ var KEEP_CLOTHES_RE = /\b(?:behold|ikke\s+(?:bytt|skift|endre)|samme)\s+(?:klær
 var GARMENT_RE = /\b(?:blazer|dressjakke|dress|skjorte|genser|pologenser|merinogenser|hettegenser|t-skjorte|kjole|bluse|frakk|jakke|cardigan|bunad)\b/iu;
 var withoutTieNegation = (text) => text.replace(/\b(?:uten|ikke(?:\s+ha)?|dropp|fjern|ta\s+(?:av|bort|vekk))\s+slips(?:et)?\b/giu, "");
 var CHANGE_CLOTHES_RE = /\b(?:bytt(?:e)?|skift(?:e)?|endre|ta\s+på|nye?|nytt|andre|annet)\s+(?:(?:på\s+)?meg\s+)?(?:til\s+)?(?:(?:en|et|ei)\s+)?(?:klær(?:ne)?|antrekk(?:et)?|dress(?:en)?|blazer(?:en)?|skjort(?:e|a|en)|genser(?:en)?|jakk(?:e|a|en)|kjole(?:n)?)(?![\p{L}])/iu;
+var REPLACE_PERSON_RE = new RegExp("(?<!\\p{L})(?:bytt(?:e)?(?:\\s+ut)?|skift(?:e)?\\s+ut|erstatt(?:e)?|replace|swap(?:\\s+out)?)\\s+(?:the\\s+)?(?:henne|ham|han|hun|meg|oss|dem|personen|mannen|kvinnen|kvinna|dama|damen|jenta|jenten|gutten|barnet|her|him|me|them|person|man|woman|girl|boy|child)\\s+(?:med|til|mot|with|for|by)(?!\\p{L})", "iu");
+function replacesPerson(text) {
+  return REPLACE_PERSON_RE.test(text);
+}
 function stripConversationalWrappers(text) {
   return text.trim().replace(CONVERSATIONAL_PREFIX_RE, "").replace(/\bkan\s+du\s+(fjerne|dempe|glatte|redusere|legge\s+til|bytte|endre|gjøre|lage|ta\s+bort|fikse|lysne)\b/giu, "$1").replace(/\?+$/g, "").trim();
 }
@@ -1555,7 +1565,7 @@ function parseSemanticStudioIntent(rawPrompt, userPriorityNote = "", preTranslat
   if (exactTextToRender) {
     actionsNo.push(`Eksakt tekst: "${exactTextToRender}"`);
   }
-  const cleanedForTranslation = stripConversationalWrappers(combinedNo).replace(/\b(?:uten|ikke(?:\s+ha)?|dropp)\s+slips(?:et)?\b/giu, "med \xE5pen skjortekrage").replace(/\b(?:uten|ikke(?:\s+ha)?|dropp|fjern|ta\s+av)\s+briller|brillene\b/giu, "med klart ansikt").replace(/\b(?:uten|ingen)\s+(?:tekst|skrift|logo)\b/giu, "med ren flate");
+  const cleanedForTranslation = stripConversationalWrappers(combinedNo).replace(/\b(?:uten|ikke(?:\s+ha)?|dropp)\s+slips(?:et)?\b/giu, "med \xE5pen skjortekrage").replace(/\b(?:uten|ikke(?:\s+ha)?|dropp|fjern|ta\s+av)\s+(?:briller|brillene)\b/giu, "med klart ansikt").replace(/\b(?:uten|ingen)\s+(?:tekst|skrift|logo)\b/giu, "med ren flate");
   const baseTranslated = preTranslatedEnglish && preTranslatedEnglish.trim().length > 0 ? stripConversationalWrappers(preTranslatedEnglish).replace(/^can\s+you\s+(?:please\s+)?/i, "").replace(/^please\s+/i, "") : enrichNorwegianLandmarks(
     translateNorwegianConceptToStudioEnglish(cleanedForTranslation),
     combinedNo
@@ -1575,6 +1585,13 @@ function parseSemanticStudioIntent(rawPrompt, userPriorityNote = "", preTranslat
     actionsNo.push(
       `Motiv & stil: \xAB${stripConversationalWrappers(userPriorityNote || rawPrompt).slice(0, 58)}\xBB`
     );
+  }
+  if (replacesPerson(combinedNo)) {
+    actionsNo.unshift("Bytter ut personen");
+    retouch.wrinkleSmoothPct = 0;
+    retouch.underEyeBrightenPct = 0;
+    retouch.skinGlowWarmth = 0;
+    retouch.eyeClarityPct = 0;
   }
   const understoodSummaryNo = actionsNo.length > 0 ? `Forst\xE5tt: ${actionsNo.slice(0, 4).join(" \xB7 ")}` : "Klar til \xE5 tolke instruksen din";
   return {
@@ -1684,6 +1701,7 @@ var STUDIO_RUNTIME_BLUEPRINT = {
     }
   ]
 };
+var NON_PHOTO_RE = new RegExp("(?<!\\p{L})(?:tegn|tegne|\\p{L}*tegning(?:en)?|tegnet|tegneserie\\p{L}*|tegnefilm\\p{L}*|\\p{L}*skisse(?:n)?|akvarell\\p{L}*|\\p{L}*maleri(?:et)?|illustrasjon(?:en)?|illustrert|animasjon\\p{L}*|anime|karikatur\\p{L}*|pikselkunst|logo(?:en)?|drawing|sketch|watercolou?r|painting|illustration|cartoon|comic|pixel\\s+art)(?!\\p{L})", "iu");
 function executeStudioGraph(request, preTranslatedSubject, preParsedIntent) {
   const hasExplicitModel = Boolean(request.imageModel && request.imageModel !== "auto");
   const req = {
@@ -1754,12 +1772,17 @@ function executeStudioGraph(request, preTranslatedSubject, preParsedIntent) {
     cleanPrompt
   );
   const isInterior = req.genre === "architecture" && /(?:interiør|interior|stue|living room|kjøkken|kitchen|soverom|bedroom|baderom|bathroom|hjemmekontor|home office|(?<![\p{L}])bad(?![\p{L}]))/iu.test(`${priorityNote} ${cleanPrompt}`);
+  const wantsNonPhoto = !isInterior && NON_PHOTO_RE.test(`${priorityNote} ${cleanPrompt}`);
+  const addPhotoCues = genreSpec.isPhotographic && !wantsNonPhoto;
   const positiveParts = [directedCore];
   if (isImageEditMode) {
     const wantsSkinRetouch = /rynke|glatt|hud|linjer|wrinkle|smooth\s+skin|forehead\s+lines/i.test(
       `${cleanPrompt} ${directedCore}`
     );
-    if (mentionsPerson || mentionsLinkedIn || /ansikt|behold|samme\s+person|linkedin|blazer|dress|bakgrunn/i.test(cleanPrompt)) {
+    const isReplacingPerson = replacesPerson(`${priorityNote} ${cleanPrompt}`);
+    if (isReplacingPerson) {
+      positiveParts.push("fully replace the original person, including the face");
+    } else if (mentionsPerson || mentionsLinkedIn || /ansikt|samme\s+person|linkedin|blazer|dress/i.test(cleanPrompt)) {
       positiveParts.push(
         wantsSkinRetouch ? "keep the exact same person, facial identity, bone structure, and eye color while visibly smoothing facial wrinkles and skin creases naturally" : "keep the exact same person, facial structure, and eyes"
       );
@@ -1767,21 +1790,23 @@ function executeStudioGraph(request, preTranslatedSubject, preParsedIntent) {
     if (lightingSpec.id !== "auto") {
       positiveParts.push(lightingSpec.promptFragment);
     }
-    positiveParts.push(isInterior ? "photorealistic interior edit, natural lighting match" : "seamless photorealistic studio portrait edit, natural lighting match");
+    positiveParts.push(
+      wantsNonPhoto ? "keep the same subject and composition" : isInterior ? "photorealistic interior edit, natural lighting match" : "change only what is described and keep everything else in the image the same"
+    );
   } else if (req.magicPrompt) {
-    positiveParts.push(...isInterior ? ["interior editorial photography", "plausible room geometry, straight verticals, coherent lighting and realistic material texture, furniture at believable scale"] : genreSpec.positiveTokens.slice(0, 2));
+    positiveParts.push(...isInterior ? ["interior editorial photography", "plausible room geometry, straight verticals, coherent lighting and realistic material texture, furniture at believable scale"] : genreSpec.isPhotographic && !addPhotoCues ? [] : genreSpec.positiveTokens.slice(0, 2));
     if (mentionsLinkedIn) {
       positiveParts.push(
         "authentic professional executive headshot, natural skin pores, approachable confident expression, flattering soft key light"
       );
     }
-    if (genreSpec.isPhotographic && lensSpec.id !== "auto") {
+    if (addPhotoCues && lensSpec.id !== "auto") {
       positiveParts.push(lensSpec.promptFragment);
     }
     if (lightingSpec.id !== "auto") {
       positiveParts.push(lightingSpec.promptFragment);
     }
-    if (mentionsPerson && genreSpec.isPhotographic) {
+    if (mentionsPerson && addPhotoCues) {
       positiveParts.push("natural skin texture, detailed eyes");
     }
   } else if (lensSpec.id !== "auto" || lightingSpec.id !== "auto") {
@@ -1791,11 +1816,11 @@ function executeStudioGraph(request, preTranslatedSubject, preParsedIntent) {
   if (quotedText && !positiveParts.join(" ").includes(quotedText)) {
     positiveParts.push(`crisp legible text reading "${quotedText}"`);
   }
-  const masterPrompt = positiveParts.join(", ");
+  let masterPrompt = positiveParts.join(", ");
   const negativeList = [
     ...req.negativePrompt ? [req.negativePrompt.trim()] : [],
     ...resolvedIntent.extractedNegativesEn,
-    ...isInterior ? ["warped perspective", "crooked walls", "fisheye distortion"] : genreSpec.negativeTokens,
+    ...isInterior ? ["warped perspective", "crooked walls", "fisheye distortion"] : wantsNonPhoto && genreSpec.isPhotographic ? [] : genreSpec.negativeTokens,
     "blurry, low quality, jpeg artifacts, watermark, signature, cropped"
   ];
   const compiledNegativePrompt = Array.from(new Set(negativeList.filter(Boolean))).join(", ");
@@ -1845,6 +1870,10 @@ function executeStudioGraph(request, preTranslatedSubject, preParsedIntent) {
   if (catalogId) {
     const variant = getImageModelVariant(catalogId, req.imageModelVariant);
     catalogModel = { id: catalogId, variantId: variant.id };
+    const excluded = [req.negativePrompt?.trim(), ...resolvedIntent.extractedNegativesEn].filter(Boolean);
+    if (excluded.length > 0 && (catalogId === "nano_banana" || catalogId === "gpt_image")) {
+      masterPrompt = `${masterPrompt}. Do not include: ${excluded.join(", ")}`;
+    }
     resolvedModelId = catalogId;
     resolvedModelLabel = IMAGE_MODELS[catalogId].name;
     unitCostOre = getImageModelCostOre(catalogId, variant.id);

@@ -1,7 +1,7 @@
-import { parseSemanticStudioIntent, stripConversationalWrappers } from '../agents/studio-graph/intentParser';
+import { parseSemanticStudioIntent, replacesPerson, stripConversationalWrappers } from '../agents/studio-graph/intentParser';
 import { ParsedStudioIntent } from '../agents/types';
 import { isRequestPinAuthorized } from './auth';
-import { translateNorwegianSubjectServer } from './translate';
+import { translateNorwegianSubjectWithStatus } from './translate';
 
 export interface InterpretIntentInput {
   rawPrompt: string;
@@ -76,7 +76,8 @@ function extractFirstJsonObject(raw: string): Record<string, unknown> | null {
 function mergeLlmWithBaseline(
   llmObj: Record<string, unknown>,
   baseline: ParsedStudioIntent,
-  engineLabel: string
+  engineLabel: string,
+  isReplacingPerson: boolean
 ): ParsedStudioIntent {
   const eng =
     typeof llmObj.englishVisualDirective === 'string' &&
@@ -108,6 +109,7 @@ function mergeLlmWithBaseline(
     : [];
 
   const clamp = (v: unknown, min: number, max: number, fallback: number) => {
+    if (isReplacingPerson) return 0;
     const n = Number(v);
     if (!Number.isFinite(n)) return fallback;
     return Math.max(min, Math.min(max, Math.round(n)));
@@ -157,6 +159,8 @@ export async function interpretStudioInstructionServer(
   const priorityNote = (input.userPriorityInstruction || '').trim();
   const baseline = parseSemanticStudioIntent(rawPrompt, priorityNote);
 
+  const isReplacingPerson = replacesPerson(`${priorityNote} ${rawPrompt}`);
+
   const pinOk = isRequestPinAuthorized(input.accessPin);
   const geminiKey =
     input.apiKeys?.geminiKey?.trim() ||
@@ -205,7 +209,7 @@ export async function interpretStudioInstructionServer(
       const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
       const parsed = extractFirstJsonObject(txt);
       if (parsed) {
-        return mergeLlmWithBaseline(parsed, baseline, 'Gemini 2.0 Flash NLU');
+        return mergeLlmWithBaseline(parsed, baseline, 'Gemini 2.0 Flash NLU', isReplacingPerson);
       }
     } catch {
       // Gå videre til neste tolk
@@ -232,7 +236,7 @@ export async function interpretStudioInstructionServer(
       const txt = data?.choices?.[0]?.message?.content || '';
       const parsed = extractFirstJsonObject(txt);
       if (parsed) {
-        return mergeLlmWithBaseline(parsed, baseline, 'OpenAI GPT-4o-mini NLU');
+        return mergeLlmWithBaseline(parsed, baseline, 'OpenAI GPT-4o-mini NLU', isReplacingPerson);
       }
     } catch {
       // Gå videre
@@ -258,7 +262,7 @@ export async function interpretStudioInstructionServer(
       const txt = data?.choices?.[0]?.message?.content || '';
       const parsed = extractFirstJsonObject(txt);
       if (parsed) {
-        return mergeLlmWithBaseline(parsed, baseline, 'Llama 3.3 70B NLU');
+        return mergeLlmWithBaseline(parsed, baseline, 'Llama 3.3 70B NLU', isReplacingPerson);
       }
     } catch {
       // Gå videre
@@ -285,7 +289,7 @@ export async function interpretStudioInstructionServer(
       const txt = data?.choices?.[0]?.message?.content || '';
       const parsed = extractFirstJsonObject(txt);
       if (parsed) {
-        return mergeLlmWithBaseline(parsed, baseline, 'Qwen 2.5 72B NLU (HF)');
+        return mergeLlmWithBaseline(parsed, baseline, 'Qwen 2.5 72B NLU (HF)', isReplacingPerson);
       }
     } catch {
       // Gå videre
@@ -311,7 +315,7 @@ export async function interpretStudioInstructionServer(
     const txt = data?.choices?.[0]?.message?.content || '';
     const parsed = extractFirstJsonObject(txt);
     if (parsed) {
-      return mergeLlmWithBaseline(parsed, baseline, 'Innebygd AI Språktolk (Gratis)');
+      return mergeLlmWithBaseline(parsed, baseline, 'Innebygd AI Språktolk (Gratis)', isReplacingPerson);
     }
   } catch {
     // Gå videre til full oversetter + semantisk motor
@@ -321,10 +325,11 @@ export async function interpretStudioInstructionServer(
   const cleanedNo = stripConversationalWrappers(
     [priorityNote, rawPrompt].filter(Boolean).join(', ')
   );
-  const translatedEn = await translateNorwegianSubjectServer(cleanedNo);
+  const { text: translatedEn, translated } = await translateNorwegianSubjectWithStatus(cleanedNo);
   const enriched = parseSemanticStudioIntent(rawPrompt, priorityNote, translatedEn);
   return {
     ...enriched,
     interpreterEngine: 'Norsk Semantisk Språkmotor + Oversetter',
+    needsTranslation: !translated,
   };
 }

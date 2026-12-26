@@ -20,6 +20,14 @@ const withoutTieNegation = (text: string): string =>
 const CHANGE_CLOTHES_RE =
   /\b(?:bytt(?:e)?|skift(?:e)?|endre|ta\s+på|nye?|nytt|andre|annet)\s+(?:(?:på\s+)?meg\s+)?(?:til\s+)?(?:(?:en|et|ei)\s+)?(?:klær(?:ne)?|antrekk(?:et)?|dress(?:en)?|blazer(?:en)?|skjort(?:e|a|en)|genser(?:en)?|jakk(?:e|a|en)|kjole(?:n)?)(?![\p{L}])/iu;
 
+const REPLACE_PERSON_RE =
+  /(?<!\p{L})(?:bytt(?:e)?(?:\s+ut)?|skift(?:e)?\s+ut|erstatt(?:e)?|replace|swap(?:\s+out)?)\s+(?:the\s+)?(?:henne|ham|han|hun|meg|oss|dem|personen|mannen|kvinnen|kvinna|dama|damen|jenta|jenten|gutten|barnet|her|him|me|them|person|man|woman|girl|boy|child)\s+(?:med|til|mot|with|for|by)(?!\p{L})/iu;
+
+/** Personen i bildet skal byttes ut. Da må vi verken låse ansiktet eller retusjere huden. */
+export function replacesPerson(text: string): boolean {
+  return REPLACE_PERSON_RE.test(text);
+}
+
 /**
  * Fjerner høflighetsfraser og spørsmålsform ("kan du fjerne...", "jeg vil gjerne ha...")
  * slik at bilde-modeller får rene, direkte visuelle instrukser uten spørsmålstegn.
@@ -273,7 +281,7 @@ export function parseSemanticStudioIntent(
   // 10. Rens bort negasjonsfeller fra råteksten før engelsk oversettelse
   const cleanedForTranslation = stripConversationalWrappers(combinedNo)
     .replace(/\b(?:uten|ikke(?:\s+ha)?|dropp)\s+slips(?:et)?\b/giu, 'med åpen skjortekrage')
-    .replace(/\b(?:uten|ikke(?:\s+ha)?|dropp|fjern|ta\s+av)\s+briller|brillene\b/giu, 'med klart ansikt')
+    .replace(/\b(?:uten|ikke(?:\s+ha)?|dropp|fjern|ta\s+av)\s+(?:briller|brillene)\b/giu, 'med klart ansikt')
     .replace(/\b(?:uten|ingen)\s+(?:tekst|skrift|logo)\b/giu, 'med ren flate');
 
   const baseTranslated =
@@ -305,6 +313,14 @@ export function parseSemanticStudioIntent(
     actionsNo.push(
       `Motiv & stil: «${stripConversationalWrappers(userPriorityNote || rawPrompt).slice(0, 58)}»`
     );
+  }
+
+  if (replacesPerson(combinedNo)) {
+    actionsNo.unshift('Bytter ut personen');
+    retouch.wrinkleSmoothPct = 0;
+    retouch.underEyeBrightenPct = 0;
+    retouch.skinGlowWarmth = 0;
+    retouch.eyeClarityPct = 0;
   }
 
   const understoodSummaryNo =

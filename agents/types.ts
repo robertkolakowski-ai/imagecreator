@@ -103,6 +103,8 @@ export interface ParsedStudioIntent {
   exactTextToRender?: string | null;
   retouchDirectives: PortraitRetouchDirectives;
   interpreterEngine: string;
+  /** Oversettelsen sviktet, og teksten er bare byttet ord for ord. */
+  needsTranslation?: boolean;
 }
 
 export interface StudioGenerationRequest {
