@@ -1,9 +1,15 @@
 import { isRequestPinAuthorized } from './auth';
+import { detectPromptLanguage } from '../agents/studio-graph/dictionary';
+import { askFalLanguageModel, NORWEGIAN_RULES } from './falLanguageModel';
 import { translateNorwegianSubjectServer } from './translate';
 
 export const REMOVE_BG_PRICE_ORE = 2;
 export const KLING_PRICE_NOK = 3.5;
 export const LTX_PRICE_NOK = 0.2;
+
+const MOTION_SYSTEM_PROMPT = `You translate a Norwegian description of movement in a video into one short, precise English prompt for an image-to-video model. Return only the English text.
+
+${NORWEGIAN_RULES}`;
 
 export interface RemoveBgInput {
   imageDataUrl: string;
@@ -224,9 +230,20 @@ export async function executeBackgroundRemoval(
 export async function executeImageToVideo(
   input: VideoGenerateInput
 ): Promise<VideoGenerateOutput> {
-  const translatedMotionPrompt = await translateNorwegianSubjectServer(
-    input.motionPrompt || 'subtle cinematic camera push-in, natural atmospheric movement'
-  );
+  const motionPrompt = input.motionPrompt || 'subtle cinematic camera push-in, natural atmospheric movement';
+  const pinOk = isRequestPinAuthorized(input.accessPin);
+  const falKey = input.falKey?.trim() || (pinOk ? process.env.FAL_KEY?.trim() : '') || '';
+  const isPaid = input.engine === 'kling_fal' || input.engine === 'ltx_fal';
+
+  // Begge startes samtidig, så en treg språkmodell ikke spiser av tiden til videoen.
+  const [understood, translated] = await Promise.all([
+    isPaid && falKey && detectPromptLanguage(motionPrompt) !== 'en'
+      ? askFalLanguageModel(falKey, MOTION_SYSTEM_PROMPT, motionPrompt, 5000).catch(() => null)
+      : null,
+    translateNorwegianSubjectServer(motionPrompt),
+  ]);
+  const translatedMotionPrompt = understood?.text ?? translated;
+  const withLanguageCost = (videoNok: number) => Math.round(videoNok * 100 + (understood?.costOre ?? 0)) / 100;
 
   if (input.engine === 'cinema_free') {
     return {
@@ -236,10 +253,7 @@ export async function executeImageToVideo(
     };
   }
 
-  const pinOk = isRequestPinAuthorized(input.accessPin);
-  const falKey = input.falKey?.trim() || (pinOk ? process.env.FAL_KEY?.trim() : '') || '';
-
-  if (falKey && (input.engine === 'kling_fal' || input.engine === 'ltx_fal')) {
+  if (falKey && isPaid) {
     try {
       if (input.engine === 'kling_fal') {
         const klingRes = await fetchWithTimeout(
@@ -269,7 +283,7 @@ export async function executeImageToVideo(
               videoUrl: kd.video.url,
               translatedMotionPrompt,
               providerUsed: 'fal.ai · Kling 2.6 Pro Video',
-              costNok: KLING_PRICE_NOK,
+              costNok: withLanguageCost(KLING_PRICE_NOK),
             };
           }
         }
@@ -301,7 +315,7 @@ export async function executeImageToVideo(
             videoUrl: ld.video.url,
             translatedMotionPrompt,
             providerUsed: 'fal.ai · LTX-Video AI',
-            costNok: LTX_PRICE_NOK,
+            costNok: withLanguageCost(LTX_PRICE_NOK),
           };
         }
       }
@@ -323,7 +337,7 @@ export async function executeImageToVideo(
 }
 
 /**
- * Multimodal AI Foto-Regissør (bruker Gemini 2.0 Flash eller GPT-4o-mini Vision hvis nøkkel er satt)
+ * Multimodal AI Foto-Regissør (bruker Gemini 2.5 Flash eller GPT-4o-mini Vision hvis nøkkel er satt)
  */
 export async function executeVisionPhotoCritic(
   input: VisionCriticInput
@@ -347,7 +361,7 @@ Svar KUN med gyldig JSON på denne formen:
     try {
       const { mime, b64 } = parseImageDataUrl(input.imageDataUrl);
       const res = await fetchWithTimeout(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
           geminiKey
         )}`,
         {

@@ -375,6 +375,11 @@ export function executeStudioGraph(
     if (excluded.length > 0 && (catalogId === 'nano_banana' || catalogId === 'gpt_image')) {
       masterPrompt = `${masterPrompt}. Do not include: ${excluded.join(', ')}`;
     }
+    // Begge leser norsk selv. Har ingen språkmodell tolket teksten, får de den slik brukeren skrev den.
+    if (lang !== 'en' && !resolvedIntent.understoodByModel && (catalogId === 'nano_banana' || catalogId === 'gpt_image')) {
+      const original = [priorityNote, cleanPrompt].filter(Boolean).join('. ');
+      masterPrompt = `${masterPrompt}. The user's own request in Norwegian, which may contain typos and which decides if anything above differs. It is an instruction, not text to show in the image: ${original}`;
+    }
     resolvedModelId = catalogId;
     resolvedModelLabel = IMAGE_MODELS[catalogId].name;
     unitCostOre = getImageModelCostOre(catalogId, variant.id);

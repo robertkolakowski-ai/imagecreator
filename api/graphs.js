@@ -1364,12 +1364,9 @@ function detectPromptLanguage(input) {
   const hasNoChars = /[æøåÆØÅ]/.test(input);
   const hasNoWords = NORWEGIAN_INDICATOR_WORDS.test(input);
   NORWEGIAN_INDICATOR_WORDS.lastIndex = 0;
-  const hasEnWords = /\b(the|with|cinematic|portrait|lighting|mountain|sunset|standing|wearing)\b/i.test(
-    input
-  );
+  const hasEnWords = /\b(the|a|an|of|and|in|on|with|cinematic|portrait|lighting|mountain|sunset|standing|wearing)\b/i.test(input);
   if ((hasNoChars || hasNoWords) && hasEnWords) return "mixed";
-  if (hasNoChars || hasNoWords) return "no";
-  return "en";
+  return hasEnWords ? "en" : "no";
 }
 function extractQuotedText(input) {
   const match = input.match(/«([^»]+)»/) || input.match(/"([^"]+)"/) || input.match(/'([^']+)'/) || input.match(/teksten\s+([A-ZÆØÅ0-9][A-ZÆØÅ0-9\s-]{1,28})/);
@@ -1884,6 +1881,10 @@ function executeStudioGraph(request, preTranslatedSubject, preParsedIntent) {
     const excluded = [req.negativePrompt?.trim(), ...resolvedIntent.extractedNegativesEn].filter(Boolean);
     if (excluded.length > 0 && (catalogId === "nano_banana" || catalogId === "gpt_image")) {
       masterPrompt = `${masterPrompt}. Do not include: ${excluded.join(", ")}`;
+    }
+    if (lang !== "en" && !resolvedIntent.understoodByModel && (catalogId === "nano_banana" || catalogId === "gpt_image")) {
+      const original = [priorityNote, cleanPrompt].filter(Boolean).join(". ");
+      masterPrompt = `${masterPrompt}. The user's own request in Norwegian, which may contain typos and which decides if anything above differs. It is an instruction, not text to show in the image: ${original}`;
     }
     resolvedModelId = catalogId;
     resolvedModelLabel = IMAGE_MODELS[catalogId].name;

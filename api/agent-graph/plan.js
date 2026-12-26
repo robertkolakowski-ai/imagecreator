@@ -1,86 +1,5 @@
 // Auto-bundled ESM Serverless Function for Vercel (zero relative .ts imports)
 
-// server/accountKeys.ts
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from "crypto";
-
-// agents/accountKeys.ts
-var ACCOUNT_KEY_FIELDS = ["falKey", "togetherKey", "openaiKey", "geminiKey"];
-var MARK = "konto:";
-var isSavedKey = (value) => typeof value === "string" && value.startsWith(MARK);
-var SHARED_KEY = `${MARK}*delt`;
-
-// server/accountKeys.ts
-var KeyError = class extends Error {
-};
-var FETCH_FAILED = "Fikk ikke hentet n\xF8kkelen fra kontoen din. Last siden p\xE5 nytt, og pr\xF8v igjen.";
-function getConfig() {
-  const secret = process.env.API_KEY_ENCRYPTION_SECRET?.trim();
-  const url = process.env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, "");
-  const publicKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
-  if (!secret || secret.length < 32 || !url || !publicKey) return null;
-  return { cipherKey: createHash("sha256").update(secret).digest(), url, publicKey };
-}
-var aad = (userId, field) => Buffer.from(`${userId}:${field}`);
-function decryptKey(cipherKey, userId, field, stored) {
-  if (!stored.startsWith("v1.")) throw new Error("Ukjent format");
-  const raw = Buffer.from(stored.slice(3), "base64");
-  const decipher = createDecipheriv("aes-256-gcm", cipherKey, raw.subarray(0, 12), { authTagLength: 16 }).setAAD(aad(userId, field)).setAuthTag(raw.subarray(12, 28));
-  return Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString("utf8");
-}
-var table = (config, authorization, query, init) => rest(config, authorization, `user_api_keys?${query}`, init);
-async function rest(config, authorization, path, init = {}) {
-  const res = await fetch(`${config.url}/rest/v1/${path}`, {
-    method: init.method ?? "GET",
-    headers: {
-      apikey: config.publicKey,
-      Authorization: authorization,
-      "Content-Type": "application/json",
-      ...init.prefer ? { Prefer: init.prefer } : {}
-    },
-    body: init.body,
-    signal: AbortSignal.timeout(8e3)
-  });
-  if (!res.ok) throw new Error(`N\xF8kkellageret svarte ${res.status}`);
-  return res;
-}
-var bearer = (headers) => headers.authorization?.startsWith("Bearer ") ? headers.authorization : null;
-async function withAccountKeys(headers, body) {
-  const top = body;
-  const nested = top.apiKeys && typeof top.apiKeys === "object" ? top.apiKeys : {};
-  const wanted = ACCOUNT_KEY_FIELDS.filter((field) => isSavedKey(top[field]) || isSavedKey(nested[field]));
-  if (!wanted.length) return body;
-  const config = getConfig();
-  const authorization = bearer(headers);
-  if (!config || !authorization) throw new KeyError(FETCH_FAILED);
-  const real = {};
-  const own = wanted.filter((field) => top[field] !== SHARED_KEY && nested[field] !== SHARED_KEY);
-  try {
-    if (own.length) {
-      const res = await table(config, authorization, `select=user_id,provider,ciphertext&provider=in.(${own.join(",")})`);
-      for (const row of await res.json()) {
-        real[row.provider] = decryptKey(config.cipherKey, row.user_id, row.provider, row.ciphertext);
-      }
-    }
-  } catch (error) {
-    console.error("N\xF8kkellager:", error instanceof Error ? error.message : error);
-    throw new KeyError(FETCH_FAILED);
-  }
-  return replaceMarks(body, (field) => real[field] ?? "");
-}
-function replaceMarks(body, valueFor) {
-  const swap = (source) => {
-    const out = { ...source };
-    for (const field of ACCOUNT_KEY_FIELDS) if (isSavedKey(out[field])) out[field] = valueFor(field, out[field]);
-    return out;
-  };
-  const top = body;
-  const nested = top.apiKeys;
-  return {
-    ...swap(top),
-    ...nested && typeof nested === "object" ? { apiKeys: swap(nested) } : {}
-  };
-}
-
 // agents/studio-graph/catalog.ts
 var GENRES = {
   photorealism: {
@@ -1096,12 +1015,9 @@ function detectPromptLanguage(input) {
   const hasNoChars = /[æøåÆØÅ]/.test(input);
   const hasNoWords = NORWEGIAN_INDICATOR_WORDS.test(input);
   NORWEGIAN_INDICATOR_WORDS.lastIndex = 0;
-  const hasEnWords = /\b(the|with|cinematic|portrait|lighting|mountain|sunset|standing|wearing)\b/i.test(
-    input
-  );
+  const hasEnWords = /\b(the|a|an|of|and|in|on|with|cinematic|portrait|lighting|mountain|sunset|standing|wearing)\b/i.test(input);
   if ((hasNoChars || hasNoWords) && hasEnWords) return "mixed";
-  if (hasNoChars || hasNoWords) return "no";
-  return "en";
+  return hasEnWords ? "en" : "no";
 }
 function extractQuotedText(input) {
   const match = input.match(/«([^»]+)»/) || input.match(/"([^"]+)"/) || input.match(/'([^']+)'/) || input.match(/teksten\s+([A-ZÆØÅ0-9][A-ZÆØÅ0-9\s-]{1,28})/);
@@ -1522,6 +1438,10 @@ function executeStudioGraph(request, preTranslatedSubject, preParsedIntent) {
     if (excluded.length > 0 && (catalogId === "nano_banana" || catalogId === "gpt_image")) {
       masterPrompt = `${masterPrompt}. Do not include: ${excluded.join(", ")}`;
     }
+    if (lang !== "en" && !resolvedIntent.understoodByModel && (catalogId === "nano_banana" || catalogId === "gpt_image")) {
+      const original = [priorityNote, cleanPrompt].filter(Boolean).join(". ");
+      masterPrompt = `${masterPrompt}. The user's own request in Norwegian, which may contain typos and which decides if anything above differs. It is an instruction, not text to show in the image: ${original}`;
+    }
     resolvedModelId = catalogId;
     resolvedModelLabel = IMAGE_MODELS[catalogId].name;
     unitCostOre = getImageModelCostOre(catalogId, variant.id);
@@ -1618,12 +1538,181 @@ function executeStudioGraph(request, preTranslatedSubject, preParsedIntent) {
   };
 }
 
+// server/accountKeys.ts
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from "crypto";
+
+// agents/accountKeys.ts
+var ACCOUNT_KEY_FIELDS = ["falKey", "togetherKey", "openaiKey", "geminiKey"];
+var MARK = "konto:";
+var isSavedKey = (value) => typeof value === "string" && value.startsWith(MARK);
+var SHARED_KEY = `${MARK}*delt`;
+
+// server/accountKeys.ts
+var KeyError = class extends Error {
+};
+var FETCH_FAILED = "Fikk ikke hentet n\xF8kkelen fra kontoen din. Last siden p\xE5 nytt, og pr\xF8v igjen.";
+function getConfig() {
+  const secret = process.env.API_KEY_ENCRYPTION_SECRET?.trim();
+  const url = process.env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, "");
+  const publicKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
+  if (!secret || secret.length < 32 || !url || !publicKey) return null;
+  return { cipherKey: createHash("sha256").update(secret).digest(), url, publicKey };
+}
+var aad = (userId, field) => Buffer.from(`${userId}:${field}`);
+function decryptKey(cipherKey, userId, field, stored) {
+  if (!stored.startsWith("v1.")) throw new Error("Ukjent format");
+  const raw = Buffer.from(stored.slice(3), "base64");
+  const decipher = createDecipheriv("aes-256-gcm", cipherKey, raw.subarray(0, 12), { authTagLength: 16 }).setAAD(aad(userId, field)).setAuthTag(raw.subarray(12, 28));
+  return Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString("utf8");
+}
+var table = (config, authorization, query, init) => rest(config, authorization, `user_api_keys?${query}`, init);
+var rpc = (config, authorization, name, args) => rest(config, authorization, `rpc/${name}`, { method: "POST", body: JSON.stringify(args) });
+async function rest(config, authorization, path, init = {}) {
+  const res = await fetch(`${config.url}/rest/v1/${path}`, {
+    method: init.method ?? "GET",
+    headers: {
+      apikey: config.publicKey,
+      Authorization: authorization,
+      "Content-Type": "application/json",
+      ...init.prefer ? { Prefer: init.prefer } : {}
+    },
+    body: init.body,
+    signal: AbortSignal.timeout(8e3)
+  });
+  if (!res.ok) throw new Error(`N\xF8kkellageret svarte ${res.status}`);
+  return res;
+}
+var bearer = (headers) => headers.authorization?.startsWith("Bearer ") ? headers.authorization : null;
+async function withAccountKeys(headers, body) {
+  const top = body;
+  const nested = top.apiKeys && typeof top.apiKeys === "object" ? top.apiKeys : {};
+  const wanted = ACCOUNT_KEY_FIELDS.filter((field) => isSavedKey(top[field]) || isSavedKey(nested[field]));
+  if (!wanted.length) return body;
+  const config = getConfig();
+  const authorization = bearer(headers);
+  if (!config || !authorization) throw new KeyError(FETCH_FAILED);
+  const real = {};
+  const own = wanted.filter((field) => top[field] !== SHARED_KEY && nested[field] !== SHARED_KEY);
+  try {
+    if (own.length) {
+      const res = await table(config, authorization, `select=user_id,provider,ciphertext&provider=in.(${own.join(",")})`);
+      for (const row of await res.json()) {
+        real[row.provider] = decryptKey(config.cipherKey, row.user_id, row.provider, row.ciphertext);
+      }
+    }
+  } catch (error) {
+    console.error("N\xF8kkellager:", error instanceof Error ? error.message : error);
+    throw new KeyError(FETCH_FAILED);
+  }
+  return replaceMarks(body, (field) => real[field] ?? "");
+}
+function replaceMarks(body, valueFor) {
+  const swap = (source) => {
+    const out = { ...source };
+    for (const field of ACCOUNT_KEY_FIELDS) if (isSavedKey(out[field])) out[field] = valueFor(field, out[field]);
+    return out;
+  };
+  const top = body;
+  const nested = top.apiKeys;
+  return {
+    ...swap(top),
+    ...nested && typeof nested === "object" ? { apiKeys: swap(nested) } : {}
+  };
+}
+var MAYBE_CHARGED = /abort|tidsavbrudd|ha tatt betalt/i;
+function chargedOre(output, priceOre) {
+  const errors = [output.errorMessage, ...(output.attempts ?? []).map((a) => a.error)];
+  if (errors.some((text) => text && MAYBE_CHARGED.test(text))) return Math.max(priceOre, paidOre(output));
+  return output.ok ? paidOre(output) : 0;
+}
+var paidOre = (output) => Math.ceil(output.actualCostOre ?? output.costOre ?? (output.costNok ?? 0) * 100);
+var kroner = (ore) => `${(ore / 100).toLocaleString("nb-NO", { maximumFractionDigits: 2 })} kr`;
+async function runWithAccountKeys(headers, body, priceOre, run) {
+  if (priceOre <= 0) return run(replaceMarks(body, () => ""));
+  let borrowed = false;
+  replaceMarks(body, (_field, mark) => {
+    borrowed ||= mark === SHARED_KEY;
+    return mark;
+  });
+  const withOwn = await withAccountKeys(headers, borrowed ? replaceMarks(body, (_f, mark) => mark === SHARED_KEY ? "" : mark) : body);
+  if (!borrowed) return run(withOwn);
+  const config = getConfig();
+  const authorization = bearer(headers);
+  if (!config || !authorization) throw new KeyError(FETCH_FAILED);
+  const code = randomBytes(32).toString("hex");
+  let loan;
+  let falKey;
+  try {
+    const res = await rpc(config, authorization, "reserve_shared_key", {
+      price_ore: Math.ceil(priceOre),
+      new_settle_hash: createHash("sha256").update(code).digest("hex")
+    });
+    loan = await res.json();
+    falKey = loan.problem ? "" : decryptKey(config.cipherKey, loan.userId, "falKey", loan.ciphertext);
+  } catch (error) {
+    console.error("Delt n\xF8kkel:", error instanceof Error ? error.message : error);
+    throw new KeyError(FETCH_FAILED);
+  }
+  if (loan.problem === "limit") {
+    throw new KeyError(
+      `Dette koster ca. ${kroner(priceOre)}, og du har brukt ${kroner(loan.usedOre)} av ${kroner(loan.limitOre)} denne m\xE5neden. Velg en billigere modell eller gratis, eller be eieren om \xE5 \xF8ke grensen.`
+    );
+  }
+  if (loan.problem) throw new KeyError("fal.ai-n\xF8kkelen deles ikke lenger. Velg gratis, eller legg inn din egen n\xF8kkel.");
+  const source = body;
+  const ready = source.apiKeys?.falKey === SHARED_KEY ? { ...withOwn, apiKeys: { ...withOwn.apiKeys, falKey } } : { ...withOwn, falKey };
+  const settle = async (output) => {
+    const actual = chargedOre(output, Math.ceil(priceOre));
+    if (actual === Math.ceil(priceOre)) return;
+    await rpc(config, authorization, "settle_shared_key", { usage_id: loan.id, settle_code: code, actual_ore: actual }).catch((error) => console.error("Delt n\xF8kkel:", error instanceof Error ? error.message : error));
+  };
+  try {
+    const output = await run(ready);
+    await settle(output);
+    return output;
+  } catch (error) {
+    await settle({ ok: false, errorMessage: error instanceof Error ? error.message : "" });
+    throw error;
+  }
+}
+
 // server/auth.ts
 function isRequestPinAuthorized(providedPin) {
   const required = process.env.STUDIO_ACCESS_CODE?.trim();
   if (!required) return true;
   if (!providedPin) return false;
   return providedPin.trim() === required;
+}
+
+// server/falLanguageModel.ts
+var MODEL = "google/gemini-2.5-flash";
+var LANGUAGE_MODEL_RESERVE_ORE = 2;
+var NORWEGIAN_RULES = `Language rules:
+- The text is everyday Norwegian: bokm\xE5l, nynorsk or dialect, often typed on a phone with typos, swapped or missing letters, missing \xE6\xF8\xE5, split compounds and no punctuation. Work out the intended word from the context, e.g. "Ik\xE6rne" or "klrne" = "kl\xE6rne" (the clothes), "blondeine" = "blondine" (a blonde woman), "gronn" = "gr\xF8nn" (green).
+- Translate the meaning, not word by word. Watch for words that look English: "barn" = child, "tre" = tree or three, "gift" = married, "glass" on a face = glasses, "dress" = suit.
+- Keep every detail the user gave: who, how many, colours, positions, and what must stay unchanged. Do not add objects, people or styles the user did not ask for.
+- Never leave Norwegian words in the English text, except names of people and places and text in quotes.`;
+async function askFalLanguageModel(falKey, systemPrompt, prompt, timeoutMs = 6e3) {
+  const res = await fetch("https://fal.run/openrouter/router", {
+    method: "POST",
+    headers: { Authorization: `Key ${falKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: MODEL,
+      system_prompt: systemPrompt,
+      prompt,
+      temperature: 0.1,
+      max_tokens: 900
+    }),
+    signal: AbortSignal.timeout(timeoutMs)
+  }).catch((error) => {
+    throw new Error(error instanceof Error && error.name === "TimeoutError" ? "Tidsavbrudd hos fal.ai" : "Fikk ikke kontakt med fal.ai");
+  });
+  if (!res.ok) throw new Error(`fal.ai svarte ${res.status}`);
+  const data = await res.json();
+  const text = data.output?.trim();
+  if (!text || data.error) throw new Error(data.error || "Tomt svar fra fal.ai");
+  const cost = data.usage?.cost;
+  return { ok: true, text, costOre: typeof cost === "number" && cost > 0 ? usdToOre(cost) : 1 };
 }
 
 // server/translate.ts
@@ -1700,7 +1789,7 @@ Your job is to TRULY UNDERSTAND every detail, nuance, degree, and negation in th
 {
   "understoodSummaryNo": "Kort norsk bekreftelse (1 setning) som viser n\xF8yaktig hva som ble forst\xE5tt",
   "detectedActionsNo": ["Kort norsk punkt 1", "Kort norsk punkt 2", "Kort norsk punkt 3"],
-  "englishVisualDirective": "Precise, imperative English visual prompt/edit instruction. Put the user's explicit priority request FIRST. NEVER phrase as a question ('Can you...'). NEVER put negated objects ('no tie', 'without glasses') here \u2014 describe the positive visual state instead ('open shirt collar with bare neck', 'clear bare face with unobstructed eyes'). Preserve quoted text verbatim.",
+  "englishVisualDirective": "Precise, imperative English visual prompt/edit instruction. Put the user's explicit priority request FIRST. NEVER phrase as a question ('Can you...'). In IMAGE_EDIT mode write direct edit commands ('Change the clothes to...', 'Remove the car behind the house') and say what must stay unchanged if the user said so. In NEW_IMAGE mode describe the scene, and never put negated objects ('no tie', 'without glasses') here: describe the positive visual state instead ('open shirt collar with bare neck'). Preserve quoted text verbatim.",
   "extractedNegativesEn": ["items explicitly excluded by the user, e.g. necktie, eyeglasses, text"],
   "wrinkleSmoothPct": 0,
   "underEyeBrightenPct": 0,
@@ -1709,6 +1798,8 @@ Your job is to TRULY UNDERSTAND every detail, nuance, degree, and negation in th
   "keepOriginalClothes": false,
   "keepOriginalBackground": false
 }
+
+${NORWEGIAN_RULES}
 
 Calibration rules for portrait retouch numbers:
 - wrinkleSmoothPct (0..100): 0 unless user asks to reduce wrinkles/lines/look younger. Subtle ("litt mindre rynker") = 50. Normal ("fjern/demp rynker") = 74. Strong ("fjerne en st\xF8rre del av rynkene", "mye mindre rynker", "10 \xE5r yngre") = 86.
@@ -1779,7 +1870,8 @@ function mergeLlmWithBaseline(llmObj, baseline, engineLabel, isReplacingPerson) 
       keepOriginalBackground: baseline.retouchDirectives.keepOriginalBackground || Boolean(llmObj.keepOriginalBackground),
       customBackgroundNo: baseline.retouchDirectives.customBackgroundNo
     },
-    interpreterEngine: engineLabel
+    interpreterEngine: engineLabel,
+    understoodByModel: true
   };
 }
 async function interpretStudioInstructionServer(input) {
@@ -1797,9 +1889,20 @@ async function interpretStudioInstructionServer(input) {
     priorityNote ? `USER PRIORITY INSTRUCTION (MUST BE OBEYED #1): "${priorityNote}"` : "",
     `FULL STUDIO PROMPT: "${rawPrompt}"`
   ].filter(Boolean).join("\n");
+  if (input.askLanguageModel) {
+    try {
+      const { text, costOre } = await input.askLanguageModel(SYSTEM_PROMPT, userPayloadText);
+      const parsed = extractFirstJsonObject(text);
+      if (parsed) {
+        return { ...mergeLlmWithBaseline(parsed, baseline, "Spr\xE5kmodell via fal.ai", isReplacingPerson), costOre };
+      }
+    } catch (error) {
+      console.error("Spr\xE5ktolk:", error instanceof Error ? error.message : error);
+    }
+  }
   if (geminiKey) {
     try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
         geminiKey
       )}`;
       const data = await fetchJsonPost(
@@ -1810,7 +1913,8 @@ async function interpretStudioInstructionServer(input) {
           contents: [{ role: "user", parts: [{ text: userPayloadText }] }],
           generationConfig: {
             temperature: 0.15,
-            responseMimeType: "application/json"
+            responseMimeType: "application/json",
+            thinkingConfig: { thinkingBudget: 0 }
           }
         },
         4e3
@@ -1818,7 +1922,7 @@ async function interpretStudioInstructionServer(input) {
       const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
       const parsed = extractFirstJsonObject(txt);
       if (parsed) {
-        return mergeLlmWithBaseline(parsed, baseline, "Gemini 2.0 Flash NLU", isReplacingPerson);
+        return mergeLlmWithBaseline(parsed, baseline, "Gemini 2.5 Flash NLU", isReplacingPerson);
       }
     } catch {
     }
@@ -1900,14 +2004,12 @@ async function interpretStudioInstructionServer(input) {
       {},
       {
         model: "openai",
-        temperature: 0.15,
-        response_format: { type: "json_object" },
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
           { role: "user", content: userPayloadText }
         ]
       },
-      3800
+      8e3
     );
     const txt = data?.choices?.[0]?.message?.content || "";
     const parsed = extractFirstJsonObject(txt);
@@ -1926,6 +2028,81 @@ async function interpretStudioInstructionServer(input) {
     interpreterEngine: "Norsk Semantisk Spr\xE5kmotor + Oversetter",
     needsTranslation: !translated
   };
+}
+
+// src/services/photoRestore/prompts.ts
+var RESTORE_MODEL = { id: "nano_banana", variantId: "2k" };
+var KEEP = "Keep every person's identity, face, expression, age, hair, body, pose and clothing exactly as in the photo. Do not add, remove or beautify anyone. Keep all text, the framing and the composition unchanged.";
+var RESTORE_PROMPTS = {
+  repair: `Restore this old photograph. Remove scratches, stains, creases, dust and paper texture, repair fading, and fill damaged areas to match their surroundings. This is a restoration, not a new picture. ${KEEP} Where a face is unclear, leave it soft instead of inventing features. If the photo is black and white, keep it black and white.`,
+  colorize: `Colorize this old photograph with natural, muted colors that fit the period. Change only the color. ${KEEP}`
+};
+
+// server/photoRestore.ts
+var RESTORE_MODEL_PRICE_ORE = getImageModelCostOre(RESTORE_MODEL.id, RESTORE_MODEL.variantId);
+
+// server/studioTools.ts
+var MOTION_SYSTEM_PROMPT = `You translate a Norwegian description of movement in a video into one short, precise English prompt for an image-to-video model. Return only the English text.
+
+${NORWEGIAN_RULES}`;
+
+// server/jobPrices.ts
+function generatePriceOre(input) {
+  const { imageModel, catalogModel, qualityTier = "free" } = input;
+  if (isPaidImageModel(imageModel)) return getImageModelCostOre(imageModel, catalogModel?.variantId);
+  if (imageModel === "flux_free" || qualityTier === "free") return 0;
+  const tierOre = QUALITY_TIERS[qualityTier]?.costOre ?? 0;
+  const autoModel = input.referenceImageDataUrl ? void 0 : catalogModel?.id;
+  return isPaidImageModel(autoModel) ? Math.max(tierOre, getImageModelCostOre(autoModel, catalogModel?.variantId)) : tierOre;
+}
+
+// server/planStudio.ts
+async function planStudioRequest(headers, body) {
+  const { falKey: sentFalKey, ...otherKeys } = body.apiKeys ?? {};
+  const payload = await withAccountKeys(headers, { ...body, apiKeys: otherKeys });
+  const falKey = sentFalKey?.trim() || (isRequestPinAuthorized(body.accessPin) ? process.env.FAL_KEY?.trim() : "") || "";
+  const isPaidImage = generatePriceOre({ imageModel: body.imageModel, qualityTier: body.qualityTier }) > 0;
+  const askLanguageModel = falKey && isPaidImage ? (systemPrompt, prompt) => runWithAccountKeys(headers, { falKey }, LANGUAGE_MODEL_RESERVE_ORE, (ready) => {
+    if (!ready.falKey) throw new Error("Mangler n\xF8kkel");
+    return askFalLanguageModel(ready.falKey, systemPrompt, prompt);
+  }) : void 0;
+  const rawPrompt = String(payload.prompt || "");
+  const priorityNote = payload.userPriorityInstruction ? String(payload.userPriorityInstruction) : "";
+  const isImageEdit = Boolean(
+    payload.hasReferenceImage || payload.referenceImageDataUrl || payload.specialistModel === "flux_kontext_edit"
+  );
+  const parsedIntent = await interpretStudioInstructionServer({
+    rawPrompt,
+    userPriorityInstruction: priorityNote,
+    isImageEdit,
+    genre: payload.genre || "photorealism",
+    accessPin: payload.accessPin,
+    apiKeys: payload.apiKeys,
+    askLanguageModel
+  });
+  return executeStudioGraph(
+    {
+      prompt: rawPrompt,
+      userPriorityInstruction: priorityNote,
+      negativePrompt: payload.negativePrompt ? String(payload.negativePrompt) : "",
+      genre: payload.genre || "photorealism",
+      qualityTier: payload.qualityTier || "free",
+      aspectRatio: payload.aspectRatio || "16:9",
+      lens: payload.lens || "auto",
+      lighting: payload.lighting || "auto",
+      magicPrompt: payload.magicPrompt ?? true,
+      seed: payload.seed ?? null,
+      creativity: Number(payload.creativity || 4.5),
+      batchCount: Number(payload.batchCount || 1),
+      preferredProvider: payload.preferredProvider || "builtin_free",
+      specialistModel: payload.specialistModel || "auto",
+      imageModel: isImageModelId(payload.imageModel) ? payload.imageModel : "auto",
+      imageModelVariant: payload.imageModelVariant,
+      hasReferenceImage: isImageEdit
+    },
+    parsedIntent.englishVisualDirective,
+    parsedIntent
+  );
 }
 
 // server/vercel/httpUtil.ts
@@ -1969,44 +2146,7 @@ async function handler(req, res) {
     return;
   }
   try {
-    const payload = await withAccountKeys(req.headers, await readJsonBody(req));
-    const rawPrompt = String(payload.prompt || "");
-    const priorityNote = payload.userPriorityInstruction ? String(payload.userPriorityInstruction) : "";
-    const isImageEdit = Boolean(
-      payload.hasReferenceImage || payload.referenceImageDataUrl || payload.specialistModel === "flux_kontext_edit"
-    );
-    const parsedIntent = await interpretStudioInstructionServer({
-      rawPrompt,
-      userPriorityInstruction: priorityNote,
-      isImageEdit,
-      genre: payload.genre || "photorealism",
-      accessPin: payload.accessPin,
-      apiKeys: payload.apiKeys
-    });
-    const result = executeStudioGraph(
-      {
-        prompt: rawPrompt,
-        userPriorityInstruction: priorityNote,
-        negativePrompt: payload.negativePrompt ? String(payload.negativePrompt) : "",
-        genre: payload.genre || "photorealism",
-        qualityTier: payload.qualityTier || "free",
-        aspectRatio: payload.aspectRatio || "16:9",
-        lens: payload.lens || "auto",
-        lighting: payload.lighting || "auto",
-        magicPrompt: payload.magicPrompt ?? true,
-        seed: payload.seed ?? null,
-        creativity: Number(payload.creativity || 4.5),
-        batchCount: Number(payload.batchCount || 1),
-        preferredProvider: payload.preferredProvider || "builtin_free",
-        specialistModel: payload.specialistModel || "auto",
-        imageModel: isImageModelId(payload.imageModel) ? payload.imageModel : "auto",
-        imageModelVariant: payload.imageModelVariant,
-        hasReferenceImage: isImageEdit
-      },
-      parsedIntent.englishVisualDirective,
-      parsedIntent
-    );
-    sendJson(res, 200, result);
+    sendJson(res, 200, await planStudioRequest(req.headers, await readJsonBody(req)));
   } catch (error) {
     sendJson(res, 400, {
       error: error instanceof Error ? error.message : "Kunne ikke kj\xF8re Agent Graph"

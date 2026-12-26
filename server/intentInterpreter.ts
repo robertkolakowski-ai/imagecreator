@@ -1,7 +1,10 @@
 import { parseSemanticStudioIntent, replacesPerson, stripConversationalWrappers } from '../agents/studio-graph/intentParser';
 import { ParsedStudioIntent } from '../agents/types';
 import { isRequestPinAuthorized } from './auth';
+import { type LanguageModelReply, NORWEGIAN_RULES } from './falLanguageModel';
 import { translateNorwegianSubjectWithStatus } from './translate';
+
+export type AskLanguageModel = (systemPrompt: string, prompt: string) => Promise<LanguageModelReply>;
 
 export interface InterpretIntentInput {
   rawPrompt: string;
@@ -15,6 +18,8 @@ export interface InterpretIntentInput {
     togetherKey?: string;
     hfToken?: string;
   };
+  /** Språkmodell hos fal.ai. Settes bare når brukeren betaler for bildet der. */
+  askLanguageModel?: AskLanguageModel;
 }
 
 const SYSTEM_PROMPT = `You are the Lead Norwegian-to-English Visual Instruction Interpreter for a professional AI Photography & Image Editing Studio (FLUX.1 Kontext, Qwen-Image-Edit, FLUX.1 Pro).
@@ -23,7 +28,7 @@ Your job is to TRULY UNDERSTAND every detail, nuance, degree, and negation in th
 {
   "understoodSummaryNo": "Kort norsk bekreftelse (1 setning) som viser nøyaktig hva som ble forstått",
   "detectedActionsNo": ["Kort norsk punkt 1", "Kort norsk punkt 2", "Kort norsk punkt 3"],
-  "englishVisualDirective": "Precise, imperative English visual prompt/edit instruction. Put the user's explicit priority request FIRST. NEVER phrase as a question ('Can you...'). NEVER put negated objects ('no tie', 'without glasses') here — describe the positive visual state instead ('open shirt collar with bare neck', 'clear bare face with unobstructed eyes'). Preserve quoted text verbatim.",
+  "englishVisualDirective": "Precise, imperative English visual prompt/edit instruction. Put the user's explicit priority request FIRST. NEVER phrase as a question ('Can you...'). In IMAGE_EDIT mode write direct edit commands ('Change the clothes to...', 'Remove the car behind the house') and say what must stay unchanged if the user said so. In NEW_IMAGE mode describe the scene, and never put negated objects ('no tie', 'without glasses') here: describe the positive visual state instead ('open shirt collar with bare neck'). Preserve quoted text verbatim.",
   "extractedNegativesEn": ["items explicitly excluded by the user, e.g. necktie, eyeglasses, text"],
   "wrinkleSmoothPct": 0,
   "underEyeBrightenPct": 0,
@@ -32,6 +37,8 @@ Your job is to TRULY UNDERSTAND every detail, nuance, degree, and negation in th
   "keepOriginalClothes": false,
   "keepOriginalBackground": false
 }
+
+${NORWEGIAN_RULES}
 
 Calibration rules for portrait retouch numbers:
 - wrinkleSmoothPct (0..100): 0 unless user asks to reduce wrinkles/lines/look younger. Subtle ("litt mindre rynker") = 50. Normal ("fjern/demp rynker") = 74. Strong ("fjerne en større del av rynkene", "mye mindre rynker", "10 år yngre") = 86.
@@ -149,6 +156,7 @@ function mergeLlmWithBaseline(
       customBackgroundNo: baseline.retouchDirectives.customBackgroundNo,
     },
     interpreterEngine: engineLabel,
+    understoodByModel: true,
   };
 }
 
@@ -185,10 +193,23 @@ export async function interpretStudioInstructionServer(
     .filter(Boolean)
     .join('\n');
 
+  // 0. Samme fal.ai-nøkkel som betaler for bildet
+  if (input.askLanguageModel) {
+    try {
+      const { text, costOre } = await input.askLanguageModel(SYSTEM_PROMPT, userPayloadText);
+      const parsed = extractFirstJsonObject(text);
+      if (parsed) {
+        return { ...mergeLlmWithBaseline(parsed, baseline, 'Språkmodell via fal.ai', isReplacingPerson), costOre };
+      }
+    } catch (error) {
+      console.error('Språktolk:', error instanceof Error ? error.message : error);
+    }
+  }
+
   // 1. Google Gemini Flash (hvis nøkkel er satt)
   if (geminiKey) {
     try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
         geminiKey
       )}`;
       const data = (await fetchJsonPost(
@@ -200,6 +221,7 @@ export async function interpretStudioInstructionServer(
           generationConfig: {
             temperature: 0.15,
             responseMimeType: 'application/json',
+            thinkingConfig: { thinkingBudget: 0 },
           },
         },
         4000
@@ -209,7 +231,7 @@ export async function interpretStudioInstructionServer(
       const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
       const parsed = extractFirstJsonObject(txt);
       if (parsed) {
-        return mergeLlmWithBaseline(parsed, baseline, 'Gemini 2.0 Flash NLU', isReplacingPerson);
+        return mergeLlmWithBaseline(parsed, baseline, 'Gemini 2.5 Flash NLU', isReplacingPerson);
       }
     } catch {
       // Gå videre til neste tolk
@@ -303,14 +325,12 @@ export async function interpretStudioInstructionServer(
       {},
       {
         model: 'openai',
-        temperature: 0.15,
-        response_format: { type: 'json_object' },
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },
           { role: 'user', content: userPayloadText },
         ],
       },
-      3800
+      8000
     )) as { choices?: Array<{ message?: { content?: string } }> };
     const txt = data?.choices?.[0]?.message?.content || '';
     const parsed = extractFirstJsonObject(txt);

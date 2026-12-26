@@ -105,6 +105,10 @@ export interface ParsedStudioIntent {
   interpreterEngine: string;
   /** Oversettelsen sviktet, og teksten er bare byttet ord for ord. */
   needsTranslation?: boolean;
+  /** En språkmodell har lest teksten, ikke bare en ordrett oversetter. */
+  understoodByModel?: boolean;
+  /** Det språkmodellen kostet hos fal.ai. */
+  costOre?: number;
 }
 
 export interface StudioGenerationRequest {

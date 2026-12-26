@@ -30,7 +30,8 @@ export const FalModelList: React.FC = () => (
     <div className="space-y-1">
       <h3 className="text-sm font-semibold text-white">Én nøkkel fra fal.ai åpner alle disse modellene</h3>
       <p className="text-xs leading-relaxed text-zinc-400">
-        Du trenger ikke egne nøkler fra Google eller OpenAI for å bruke dem. Prisen er per bilde eller video.
+        Du trenger ikke egne nøkler fra Google eller OpenAI for å bruke dem. Prisen er per bilde eller video. I tillegg går det rundt
+        1 øre til å tolke det du skriver på norsk.
       </p>
     </div>
     <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">

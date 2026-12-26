@@ -34,7 +34,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 
 /**
  * Analyserer ekte pikseldata (eksponering, skyggegroing, høylys, fargestikk og skarphet)
- * kombinert med valgfri Multimodal Vision AI (Gemini 2.0 Flash / GPT-4o-mini).
+ * kombinert med valgfri Multimodal Vision AI (Gemini 2.5 Flash / GPT-4o-mini).
  */
 export async function analyzeImageWithDirector(
   item: StudioImageItem,

@@ -1170,7 +1170,7 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
                 </li>
                 <li className="flex items-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span>Vision AI: Gemini 2.0 Flash / GPT-4o-mini bildekritikk</span>
+                  <span>Vision AI: Gemini 2.5 Flash / GPT-4o-mini bildekritikk</span>
                 </li>
               </ul>
             </div>

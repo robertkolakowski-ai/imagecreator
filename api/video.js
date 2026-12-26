@@ -738,12 +738,9 @@ function detectPromptLanguage(input) {
   const hasNoChars = /[æøåÆØÅ]/.test(input);
   const hasNoWords = NORWEGIAN_INDICATOR_WORDS.test(input);
   NORWEGIAN_INDICATOR_WORDS.lastIndex = 0;
-  const hasEnWords = /\b(the|with|cinematic|portrait|lighting|mountain|sunset|standing|wearing)\b/i.test(
-    input
-  );
+  const hasEnWords = /\b(the|a|an|of|and|in|on|with|cinematic|portrait|lighting|mountain|sunset|standing|wearing)\b/i.test(input);
   if ((hasNoChars || hasNoWords) && hasEnWords) return "mixed";
-  if (hasNoChars || hasNoWords) return "no";
-  return "en";
+  return hasEnWords ? "en" : "no";
 }
 function translateNorwegianConceptToStudioEnglish(rawPrompt) {
   const placeholders = [];
@@ -758,6 +755,36 @@ function translateNorwegianConceptToStudioEnglish(rawPrompt) {
   working = enrichNorwegianLandmarks(working, rawPrompt);
   working = working.replace(/__QUOTE_(\d+)__/g, (_, idx) => placeholders[Number(idx)] ?? "");
   return working.replace(/\s+/g, " ").trim();
+}
+
+// server/falLanguageModel.ts
+var MODEL = "google/gemini-2.5-flash";
+var NORWEGIAN_RULES = `Language rules:
+- The text is everyday Norwegian: bokm\xE5l, nynorsk or dialect, often typed on a phone with typos, swapped or missing letters, missing \xE6\xF8\xE5, split compounds and no punctuation. Work out the intended word from the context, e.g. "Ik\xE6rne" or "klrne" = "kl\xE6rne" (the clothes), "blondeine" = "blondine" (a blonde woman), "gronn" = "gr\xF8nn" (green).
+- Translate the meaning, not word by word. Watch for words that look English: "barn" = child, "tre" = tree or three, "gift" = married, "glass" on a face = glasses, "dress" = suit.
+- Keep every detail the user gave: who, how many, colours, positions, and what must stay unchanged. Do not add objects, people or styles the user did not ask for.
+- Never leave Norwegian words in the English text, except names of people and places and text in quotes.`;
+async function askFalLanguageModel(falKey, systemPrompt, prompt, timeoutMs = 6e3) {
+  const res = await fetch("https://fal.run/openrouter/router", {
+    method: "POST",
+    headers: { Authorization: `Key ${falKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: MODEL,
+      system_prompt: systemPrompt,
+      prompt,
+      temperature: 0.1,
+      max_tokens: 900
+    }),
+    signal: AbortSignal.timeout(timeoutMs)
+  }).catch((error) => {
+    throw new Error(error instanceof Error && error.name === "TimeoutError" ? "Tidsavbrudd hos fal.ai" : "Fikk ikke kontakt med fal.ai");
+  });
+  if (!res.ok) throw new Error(`fal.ai svarte ${res.status}`);
+  const data = await res.json();
+  const text = data.output?.trim();
+  if (!text || data.error) throw new Error(data.error || "Tomt svar fra fal.ai");
+  const cost = data.usage?.cost;
+  return { ok: true, text, costOre: typeof cost === "number" && cost > 0 ? usdToOre(cost) : 1 };
 }
 
 // server/translate.ts
@@ -833,6 +860,9 @@ async function translateNorwegianSubjectWithStatus(rawPrompt) {
 // server/studioTools.ts
 var KLING_PRICE_NOK = 3.5;
 var LTX_PRICE_NOK = 0.2;
+var MOTION_SYSTEM_PROMPT = `You translate a Norwegian description of movement in a video into one short, precise English prompt for an image-to-video model. Return only the English text.
+
+${NORWEGIAN_RULES}`;
 async function fetchWithTimeout(url, init = {}, timeoutMs = 35e3) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -843,9 +873,16 @@ async function fetchWithTimeout(url, init = {}, timeoutMs = 35e3) {
   }
 }
 async function executeImageToVideo(input) {
-  const translatedMotionPrompt = await translateNorwegianSubjectServer(
-    input.motionPrompt || "subtle cinematic camera push-in, natural atmospheric movement"
-  );
+  const motionPrompt = input.motionPrompt || "subtle cinematic camera push-in, natural atmospheric movement";
+  const pinOk = isRequestPinAuthorized(input.accessPin);
+  const falKey = input.falKey?.trim() || (pinOk ? process.env.FAL_KEY?.trim() : "") || "";
+  const isPaid = input.engine === "kling_fal" || input.engine === "ltx_fal";
+  const [understood, translated] = await Promise.all([
+    isPaid && falKey && detectPromptLanguage(motionPrompt) !== "en" ? askFalLanguageModel(falKey, MOTION_SYSTEM_PROMPT, motionPrompt, 5e3).catch(() => null) : null,
+    translateNorwegianSubjectServer(motionPrompt)
+  ]);
+  const translatedMotionPrompt = understood?.text ?? translated;
+  const withLanguageCost = (videoNok) => Math.round(videoNok * 100 + (understood?.costOre ?? 0)) / 100;
   if (input.engine === "cinema_free") {
     return {
       ok: false,
@@ -853,9 +890,7 @@ async function executeImageToVideo(input) {
       translatedMotionPrompt
     };
   }
-  const pinOk = isRequestPinAuthorized(input.accessPin);
-  const falKey = input.falKey?.trim() || (pinOk ? process.env.FAL_KEY?.trim() : "") || "";
-  if (falKey && (input.engine === "kling_fal" || input.engine === "ltx_fal")) {
+  if (falKey && isPaid) {
     try {
       if (input.engine === "kling_fal") {
         const klingRes = await fetchWithTimeout(
@@ -885,7 +920,7 @@ async function executeImageToVideo(input) {
               videoUrl: kd.video.url,
               translatedMotionPrompt,
               providerUsed: "fal.ai \xB7 Kling 2.6 Pro Video",
-              costNok: KLING_PRICE_NOK
+              costNok: withLanguageCost(KLING_PRICE_NOK)
             };
           }
         }
@@ -915,7 +950,7 @@ async function executeImageToVideo(input) {
             videoUrl: ld.video.url,
             translatedMotionPrompt,
             providerUsed: "fal.ai \xB7 LTX-Video AI",
-            costNok: LTX_PRICE_NOK
+            costNok: withLanguageCost(LTX_PRICE_NOK)
           };
         }
       }
