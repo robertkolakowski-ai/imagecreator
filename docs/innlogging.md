@@ -15,7 +15,11 @@ Med oppsettet får hver bruker sine egne bilder, oppskrifter og interiørprosjek
    - `VITE_SUPABASE_URL`: prosjektets URL
    - `VITE_SUPABASE_PUBLISHABLE_KEY`: nøkkelen som begynner med `sb_publishable_`
 
-   Begge er offentlige. Nøkkelen `sb_secret_…` / `service_role` skal **aldri** legges i en `VITE_`-variabel.
+   De to over er offentlige. Nøkkelen `sb_secret_…` / `service_role` skal **aldri** legges i en `VITE_`-variabel.
+
+6. **API-nøkler på kontoen:** Kjør `supabase/migrations/20261226130000_api_nokler.sql`, og legg inn
+   `API_KEY_ENCRYPTION_SECRET` i Vercel med verdien fra `openssl rand -base64 48`. Den er hemmelig og skal ikke ha `VITE_`
+   foran. Uten den lagres nøklene i nettleseren som før. Byttes eller mistes den, må alle legge inn API-nøklene sine på nytt.
 
 Med Docker legges verdiene i `.env` før `docker compose up -d --build`, fordi de bygges inn i nettsiden.
 
@@ -44,6 +48,8 @@ Lenken må åpnes i samme nettleser som den ble bestilt fra.
 - Endres det samme på to enheter samtidig, vinner den som lagrer sist.
 - Når innlogging er satt opp, åpner appen med en velkomstside. Man kan fortsette uten konto. Valget gjelder til fanen lukkes.
 - Logger du ut, slettes kopien fra nettleseren hvis alt er lagret i skyen. Ellers blir den liggende til neste innlogging.
-- API-nøkler lagres fortsatt bare i nettleseren, men hver konto har sine egne der.
+- API-nøkler (fal.ai, Together, OpenAI og Google) lagres kryptert på kontoen. Nettleseren får bare vite de siste tegnene.
+  Appens server låser opp nøkkelen når et bilde skal lages. Hugging Face-token og PIN-kode ligger fortsatt i nettleseren,
+  fordi tokenet brukes direkte derfra.
 - Databasen håndhever at ingen kan lese andres rader eller filer (RLS). Den som eier Supabase-prosjektet, har teknisk tilgang til alt.
 - «Slett kontoen min» fjerner bildefiler, rader og konto.

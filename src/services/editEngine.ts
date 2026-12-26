@@ -1,3 +1,4 @@
+import { requestHeaders } from './accountKeys';
 import { Client } from '@gradio/client';
 import { GenreId, StudioGenerationRequest } from '@agents/types';
 import { ProviderApiKeys } from '../types/studio';
@@ -80,7 +81,7 @@ export async function removeBackgroundSmart(
   try {
     const res = await fetch('/api/remove-bg', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: await requestHeaders(apiKeys),
       body: JSON.stringify({
         imageDataUrl: dataUrl,
         falKey: apiKeys.falKey,

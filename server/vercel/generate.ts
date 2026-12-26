@@ -1,3 +1,4 @@
+import { withAccountKeys } from '../accountKeys';
 import {
   executeServerImageSynthesis,
   ServerGenerateInput,
@@ -11,7 +12,7 @@ export default async function handler(req: NodeReq, res: NodeRes) {
   }
 
   try {
-    const body = await readJsonBody<ServerGenerateInput>(req);
+    const body = await withAccountKeys(req.headers, await readJsonBody<ServerGenerateInput>(req));
 
     const output = await executeServerImageSynthesis({
       masterPrompt: String(body.masterPrompt || ''),

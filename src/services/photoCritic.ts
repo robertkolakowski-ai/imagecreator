@@ -1,3 +1,4 @@
+import { requestHeaders } from './accountKeys';
 import {
   DarkroomAdjustments,
   DEFAULT_DARKROOM,
@@ -190,7 +191,7 @@ export async function analyzeImageWithDirector(
   try {
     const res = await fetch('/api/critic', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: await requestHeaders(apiKeys),
       body: JSON.stringify({
         imageDataUrl: smallDataUrl,
         originalPrompt: item.promptNo,

@@ -1,3 +1,4 @@
+import { withAccountKeys } from '../accountKeys';
 import { executeImageToVideo, VideoGenerateInput } from '../studioTools';
 import { NodeReq, NodeRes, readJsonBody, sendJson } from './httpUtil';
 
@@ -7,7 +8,7 @@ export default async function handler(req: NodeReq, res: NodeRes) {
     return;
   }
   try {
-    const body = await readJsonBody<VideoGenerateInput>(req);
+    const body = await withAccountKeys(req.headers, await readJsonBody<VideoGenerateInput>(req));
     const out = await executeImageToVideo({
       imageDataUrl: String(body.imageDataUrl || ''),
       motionPrompt: String(body.motionPrompt || ''),

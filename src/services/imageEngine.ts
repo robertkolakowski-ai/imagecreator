@@ -1,3 +1,4 @@
+import { requestHeaders } from './accountKeys';
 import { Client } from '@gradio/client';
 import {
   detectPromptLanguage,
@@ -95,7 +96,7 @@ export async function planWithAgentGraph(
   try {
     const res = await fetch('/api/agent-graph/plan', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: await requestHeaders(apiKeys),
       body: JSON.stringify({
         ...lightReq,
         accessPin: apiKeys?.accessPin,
@@ -693,7 +694,7 @@ export async function runStudioImageSynthesis(
   try {
     const serverRes = await fetch('/api/generate', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: await requestHeaders(apiKeys),
       body: JSON.stringify({
         masterPrompt: trace.masterPrompt,
         negativePrompt: trace.compiledNegativePrompt,
