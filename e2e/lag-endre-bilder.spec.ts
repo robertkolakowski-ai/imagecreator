@@ -1,0 +1,97 @@
+import { createImage, expect, expectNoSidewaysScroll, menu, PHOTO, test } from './app';
+
+test.describe('Lag', () => {
+  test('et nytt bilde havner i Bilder og er der etter ny innlasting', async ({ page, imageService }) => {
+    await createImage(page, 'rød hytte ved fjorden');
+    expect(imageService.requests).toHaveLength(1);
+    expect(imageService.requests[0].masterPrompt).not.toBe('');
+    expect(imageService.requests[0].referenceImageDataUrl).toBeNull();
+    await expectNoSidewaysScroll(page);
+
+    const card = page.getByRole('article').filter({ hasText: 'rød hytte ved fjorden' });
+    await menu(page, 'Bilder').click();
+    await expect(card).toBeVisible();
+
+    await page.reload();
+    await menu(page, 'Bilder').click();
+    await expect(card).toBeVisible();
+  });
+
+  test('en feil vises, og teksten blir stående', async ({ page, imageService }) => {
+    imageService.error = 'Bildetjenesten er opptatt.';
+    await page.getByRole('button', { name: /^Lag et nytt bilde/ }).click();
+    const prompt = page.getByRole('textbox', { name: 'Hva vil du lage?' });
+    await prompt.fill('rød hytte ved fjorden');
+    const create = page.getByRole('button', { name: 'Lag bilde', exact: true });
+    await create.click();
+
+    await expect(page.getByText('Bildetjenesten er opptatt.')).toBeVisible();
+    await expect(prompt).toHaveValue('rød hytte ved fjorden');
+    await expect(create).toBeEnabled();
+  });
+});
+
+test.describe('Endre', () => {
+  test('et eget bilde endres med ord, og originalen beholdes', async ({ page, imageService }) => {
+    await page.getByRole('button', { name: /^Endre et bilde/ }).click();
+    await expect(page.getByRole('heading', { name: 'Hvilket bilde vil du endre?' })).toBeVisible();
+    await page.locator('input[type=file]').first().setInputFiles(PHOTO);
+
+    await page.getByRole('textbox', { name: 'Hva vil du endre?' }).fill('gjør himmelen rosa');
+    await expectNoSidewaysScroll(page);
+    await page.getByRole('button', { name: 'Endre bildet', exact: true }).click();
+    await expect(page.getByText('Endringen er lagret som et nytt bilde.')).toBeVisible();
+
+    expect(imageService.requests).toHaveLength(1);
+    expect(imageService.requests[0].referenceImageDataUrl).toMatch(/^data:image\//);
+
+    await menu(page, 'Bilder').click();
+    const own = page.getByRole('article').filter({ hasNotText: 'Eksempel' });
+    await expect(own).toHaveCount(2);
+    await expect(own.filter({ hasText: 'gjør himmelen rosa' })).toHaveCount(1);
+  });
+});
+
+test.describe('Bilder', () => {
+  test.beforeEach(async ({ page }) => {
+    await createImage(page, 'rød hytte ved fjorden');
+    await menu(page, 'Bilder').click();
+  });
+
+  test('søk og favoritter finner bildet', async ({ page }) => {
+    const cards = page.getByRole('article');
+    const own = cards.filter({ hasText: 'rød hytte ved fjorden' });
+    await expectNoSidewaysScroll(page);
+
+    await own.getByRole('button', { name: 'Legg i favoritter' }).click();
+    await expect(own.getByRole('button', { name: 'Fjern fra favoritter' })).toBeVisible();
+    await page.getByRole('button', { name: 'Favoritter', exact: true }).click();
+    await expect(own).toBeVisible();
+
+    await page.getByRole('button', { name: /^Alle/ }).click();
+    await page.getByPlaceholder('Søk i bildene').fill('hytte ved fjorden');
+    await expect(cards).toHaveCount(1);
+    await expect(own).toBeVisible();
+  });
+
+  test('et slettet bilde kan hentes tilbake', async ({ page }) => {
+    const own = page.getByRole('article').filter({ hasText: 'rød hytte ved fjorden' });
+    await own.getByRole('button', { name: 'Mer' }).click();
+    await own.getByRole('button', { name: 'Slett' }).click();
+    await expect(own).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Angre' }).click();
+    await expect(own).toHaveCount(1);
+    await page.reload();
+    await menu(page, 'Bilder').click();
+    await expect(own).toHaveCount(1);
+  });
+
+  test('«Endre» åpner det samme bildet', async ({ page }) => {
+    const own = page.getByRole('article').filter({ hasText: 'rød hytte ved fjorden' });
+    const title = await own.getByRole('heading').innerText();
+    await own.getByRole('button', { name: 'Endre' }).click();
+    await expect(page.getByRole('textbox', { name: 'Hva vil du endre?' })).toBeVisible();
+    await expect(page.getByRole('img', { name: title, exact: true }).first()).toBeVisible();
+  });
+});

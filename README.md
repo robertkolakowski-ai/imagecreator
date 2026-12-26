@@ -57,3 +57,4 @@ Med Supabase får hver bruker sitt eget bibliotek på alle enheter. Se [docs/inn
   - `npm test` (node:test for intent/ruting/plan-kontrakt)
   - `npm run agents:verify` (builder-graph sanity check)
   - `npm run build` (bundler `server/vercel/*` til `api/*` + bygger Vite-frontend)
+  - `npm run test:e2e` (Playwright i mobilstørrelse mot den ferdigbygde appen, med etterlignet bildetjeneste; kjør `npm run build` først)
