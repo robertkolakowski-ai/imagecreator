@@ -54,7 +54,12 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    onSaveApiKeys(draftKeys);
+    // Et mellomrom fra innliming skal ikke gjøre nøkkelen ugyldig.
+    onSaveApiKeys(
+      Object.fromEntries(
+        Object.entries(draftKeys).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v])
+      ) as unknown as ProviderApiKeys
+    );
     setSavedBanner(true);
     setTimeout(() => setSavedBanner(false), 2400);
   };
@@ -239,7 +244,7 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
 
       {section === 'keys' && (<>
       {/* Komplett Steg-for-Steg Nøkkel-Guide med hurtiginnlegging */}
-      <ApiKeySetupGuide apiKeys={apiKeys} onSaveApiKeys={onSaveApiKeys} />
+      <ApiKeySetupGuide apiKeys={apiKeys} onSaveApiKeys={onSaveApiKeys} draft={draftKeys} onDraftChange={setDraftKeys} />
 
       {/* API-Nøkkelhvelv (Samlet oversikt over alle felt) */}
       <form onSubmit={handleSave} className="studio-surface rounded-2xl p-6 space-y-5">
@@ -257,7 +262,7 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
           </div>
           <span className="flex items-center gap-1.5 text-[11px] text-zinc-400 font-mono">
             <Lock className="w-3.5 h-3.5 text-emerald-400" />
-            Lagres kun lokalt i nettleseren din
+            Lagres bare på denne enheten
           </span>
         </div>
 
