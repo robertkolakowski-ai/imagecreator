@@ -7,7 +7,8 @@ export interface ModelOption<Id extends string> {
   /** Kort råd om når modellen passer. */
   text: string;
   price: string;
-  needsKey: boolean;
+  /** Om modellen brukes med nøkkelen fra fal.ai. */
+  viaFal: boolean;
 }
 
 interface ModelDropdownProps<Id extends string> {
@@ -15,6 +16,7 @@ interface ModelDropdownProps<Id extends string> {
   options: ModelOption<Id>[];
   /** Prisen for det som er valgt nå. */
   priceText: string;
+  hasFalKey: boolean;
   onSelect: (id: Id) => void;
   footer?: (close: () => void) => React.ReactNode;
 }
@@ -36,13 +38,16 @@ export function ModelDropdown<Id extends string>({
   value,
   options,
   priceText,
+  hasFalKey,
   onSelect,
   footer,
 }: ModelDropdownProps<Id>) {
   const [open, setOpen] = useState(false);
   const listId = useId();
+  const falId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const falOptions = options.filter((o) => o.viaFal);
   const selected = options.find((o) => o.id === value);
 
   // På PC ligger steget langt nede, så listen rulles fram når den åpnes.
@@ -62,6 +67,34 @@ export function ModelDropdown<Id extends string>({
       if (trigger.getBoundingClientRect().top < 80) trigger.scrollIntoView({ block: 'center' });
     });
   };
+
+  const renderOption = (o: ModelOption<Id>) => (
+    <li key={o.id}>
+      <button
+        type="button"
+        aria-pressed={o.id === value}
+        onClick={() => {
+          onSelect(o.id);
+          close();
+        }}
+        className={`flex w-full items-start gap-3 px-3.5 py-3 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-400 ${
+          o.id === value ? 'bg-indigo-500/15' : 'hover:bg-white/[0.04]'
+        }`}
+      >
+        <Check
+          aria-hidden
+          className={`mt-0.5 h-4 w-4 shrink-0 text-indigo-300 ${o.id === value ? '' : 'invisible'}`}
+        />
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline justify-between gap-3">
+            <span className="text-sm font-medium text-white">{o.name}</span>
+            <span className="shrink-0 text-xs text-zinc-300">{o.price}</span>
+          </span>
+          <span className="mt-0.5 block text-xs leading-relaxed text-zinc-400">{o.text}</span>
+        </span>
+      </button>
+    </li>
+  );
 
   return (
     <div
@@ -99,41 +132,25 @@ export function ModelDropdown<Id extends string>({
 
       {open && (
         <div ref={listRef} id={listId} className="motion-safe:animate-dropdown border-t border-white/[0.08]">
-          <ul className="lg:max-h-80 lg:overflow-y-auto">
-            {options.map((o) => (
-              <li key={o.id}>
-                <button
-                  type="button"
-                  aria-pressed={o.id === value}
-                  onClick={() => {
-                    onSelect(o.id);
-                    close();
-                  }}
-                  className={`flex w-full items-start gap-3 px-3.5 py-3 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-400 ${
-                    o.id === value ? 'bg-indigo-500/15' : 'hover:bg-white/[0.04]'
-                  }`}
-                >
-                  <Check
-                    aria-hidden
-                    className={`mt-0.5 h-4 w-4 shrink-0 text-indigo-300 ${o.id === value ? '' : 'invisible'}`}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-baseline justify-between gap-3">
-                      <span className="text-sm font-medium text-white">{o.name}</span>
-                      <span className="shrink-0 text-xs text-zinc-300">{o.price}</span>
-                    </span>
-                    <span className="mt-0.5 block text-xs leading-relaxed text-zinc-400">{o.text}</span>
-                    {o.needsKey && (
-                      <span className="mt-1 flex items-center gap-1 text-xs text-amber-200">
-                        <KeyRound aria-hidden className="h-3 w-3" />
-                        Krever nøkkel
-                      </span>
-                    )}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <div className="lg:max-h-80 lg:overflow-y-auto">
+            <ul>{options.filter((o) => !o.viaFal).map(renderOption)}</ul>
+            {falOptions.length > 0 && (
+              <>
+                <div className="flex items-start gap-3 border-t border-white/[0.08] bg-white/[0.03] px-3.5 py-2.5">
+                  <KeyRound aria-hidden className={`mt-0.5 h-4 w-4 shrink-0 ${hasFalKey ? 'text-emerald-300' : 'text-amber-200'}`} />
+                  <div>
+                    <h4 id={falId} className="text-xs font-semibold text-white">
+                      Modeller via fal.ai
+                    </h4>
+                    <p className={`text-xs ${hasFalKey ? 'text-zinc-400' : 'text-amber-200'}`}>
+                      {hasFalKey ? 'Nøkkelen din gjelder for alle disse.' : 'Krever nøkkel. Samme nøkkel gjelder for alle.'}
+                    </p>
+                  </div>
+                </div>
+                <ul aria-labelledby={falId}>{falOptions.map(renderOption)}</ul>
+              </>
+            )}
+          </div>
           {footer && <div className="border-t border-white/[0.08] px-3.5 py-2.5">{footer(close)}</div>}
         </div>
       )}

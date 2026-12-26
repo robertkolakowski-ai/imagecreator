@@ -103,7 +103,7 @@ export const ImageModelStep: React.FC<ImageModelStepProps> = ({
     name: nameOf(id),
     text: imageModelAdvice(id, hasOwnPhoto),
     price: imageModelPriceLabel(IMAGE_MODELS[id]),
-    needsKey: getImageModelBlock(id, { hasFalKey, hasOwnPhoto }) === 'needs_key',
+    viaFal: isPaidImageModel(id),
   }));
   if (!hideAuto) {
     options.unshift({
@@ -111,7 +111,7 @@ export const ImageModelStep: React.FC<ImageModelStepProps> = ({
       name: 'Automatisk',
       text: imageModelAdvice('auto', hasOwnPhoto),
       price: hasPaidKey ? '' : 'Gratis',
-      needsKey: false,
+      viaFal: false,
     });
   }
 
@@ -121,6 +121,7 @@ export const ImageModelStep: React.FC<ImageModelStepProps> = ({
         value={value}
         options={options}
         priceText={priceText}
+        hasFalKey={hasFalKey}
         onSelect={(id) => {
           if (id !== value) onChange(id, isPaidImageModel(id) ? getImageModelVariant(id).id : undefined);
         }}
