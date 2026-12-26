@@ -106,7 +106,9 @@ var NORWEGIAN_VISUAL_LEXICON = [
   [nw("mann(en)?|menn"), "man"],
   [nw("jente(r|n)?"), "girl"],
   [nw("gutt(er|en)?"), "boy"],
-  [nw("barn(a|et)?"), "child"],
+  [nw("et\\s+barn"), "a child"],
+  [nw("barnet"), "the child"],
+  [nw("barn(a)?"), "children"],
   [nw("ung(t|e)?"), "young"],
   [nw("baby"), "baby"],
   [nw("familie(n)?"), "family"],
@@ -238,7 +240,10 @@ var NORWEGIAN_VISUAL_LEXICON = [
   [nw("strand(en|a)?"), "sandy beach shoreline"],
   [nw("\xF8y(a|er)?"), "coastal island"],
   [nw("skog(en)?"), "lush pine forest"],
-  [nw("tre|tr\xE6r(ne)?"), "trees"],
+  [nw("(et|hvert)\\s+tre"), "a tree"],
+  [nw("(av|i)\\s+tre"), "made of wood"],
+  [nw("tr\xE6r(ne)?"), "trees"],
+  [nw("tre"), "three"],
   [nw("blomst(er|ene)?"), "wildflowers"],
   [nw("eng(a|en)?"), "sunlit meadow"],
   [nw("\xF8rken"), "sand dunes desert"],
@@ -308,6 +313,7 @@ var NORWEGIAN_VISUAL_LEXICON = [
   [nw("dramatisk(e)?"), "dramatic"],
   [nw("koselig(e)?"), "cozy warm"],
   [nw("moderne"), "contemporary minimalist"],
+  [nw("\xE5r\\s+gam(mel|melt|le)"), "year old"],
   [nw("gammel(t|le)?|antikk"), "weathered vintage"],
   [nw("stor(t|e)?|mektig"), "grand"],
   [nw("liten|lite|sm\xE5"), "small delicate"],
@@ -356,7 +362,7 @@ var NORWEGIAN_VISUAL_LEXICON = [
   [nw("en|ei|et"), "a"]
 ];
 var NORWEGIAN_INDICATOR_WORDS = nw(
-  "en|ei|et|p\xE5|med|og|av|foran|bak|utenfor|ung|dame|kvinne|mann|jente|gutt|hund|katt|operaen|oslo|solnedgang|regnv\xE6r|nordlys|portrett|n\xE6rbilde|fjell|fjord|hytte|bilde|farger|lys|skog|strand"
+  "en|ei|et|p\xE5|med|og|av|foran|bak|utenfor|ung|dame|kvinne|mann|jente|gutt|hund|katt|operaen|oslo|solnedgang|regnv\xE6r|nordlys|portrett|n\xE6rbilde|fjell|fjord|hytte|bilde|farger|lys|skog|strand|til|fra|uten|ikke|som|jeg|meg|skal|fjern|fjerne|bytt|endre|legg|sett|behold|hvit|hvitt|svart|gul|gult|brun|bil|bilen"
 );
 
 // server/studioTools.ts

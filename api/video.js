@@ -123,7 +123,9 @@ var NORWEGIAN_VISUAL_LEXICON = [
   [nw("mann(en)?|menn"), "man"],
   [nw("jente(r|n)?"), "girl"],
   [nw("gutt(er|en)?"), "boy"],
-  [nw("barn(a|et)?"), "child"],
+  [nw("et\\s+barn"), "a child"],
+  [nw("barnet"), "the child"],
+  [nw("barn(a)?"), "children"],
   [nw("ung(t|e)?"), "young"],
   [nw("baby"), "baby"],
   [nw("familie(n)?"), "family"],
@@ -255,7 +257,10 @@ var NORWEGIAN_VISUAL_LEXICON = [
   [nw("strand(en|a)?"), "sandy beach shoreline"],
   [nw("\xF8y(a|er)?"), "coastal island"],
   [nw("skog(en)?"), "lush pine forest"],
-  [nw("tre|tr\xE6r(ne)?"), "trees"],
+  [nw("(et|hvert)\\s+tre"), "a tree"],
+  [nw("(av|i)\\s+tre"), "made of wood"],
+  [nw("tr\xE6r(ne)?"), "trees"],
+  [nw("tre"), "three"],
   [nw("blomst(er|ene)?"), "wildflowers"],
   [nw("eng(a|en)?"), "sunlit meadow"],
   [nw("\xF8rken"), "sand dunes desert"],
@@ -325,6 +330,7 @@ var NORWEGIAN_VISUAL_LEXICON = [
   [nw("dramatisk(e)?"), "dramatic"],
   [nw("koselig(e)?"), "cozy warm"],
   [nw("moderne"), "contemporary minimalist"],
+  [nw("\xE5r\\s+gam(mel|melt|le)"), "year old"],
   [nw("gammel(t|le)?|antikk"), "weathered vintage"],
   [nw("stor(t|e)?|mektig"), "grand"],
   [nw("liten|lite|sm\xE5"), "small delicate"],
@@ -373,7 +379,7 @@ var NORWEGIAN_VISUAL_LEXICON = [
   [nw("en|ei|et"), "a"]
 ];
 var NORWEGIAN_INDICATOR_WORDS = nw(
-  "en|ei|et|p\xE5|med|og|av|foran|bak|utenfor|ung|dame|kvinne|mann|jente|gutt|hund|katt|operaen|oslo|solnedgang|regnv\xE6r|nordlys|portrett|n\xE6rbilde|fjell|fjord|hytte|bilde|farger|lys|skog|strand"
+  "en|ei|et|p\xE5|med|og|av|foran|bak|utenfor|ung|dame|kvinne|mann|jente|gutt|hund|katt|operaen|oslo|solnedgang|regnv\xE6r|nordlys|portrett|n\xE6rbilde|fjell|fjord|hytte|bilde|farger|lys|skog|strand|til|fra|uten|ikke|som|jeg|meg|skal|fjern|fjerne|bytt|endre|legg|sett|behold|hvit|hvitt|svart|gul|gult|brun|bil|bilen"
 );
 function detectPromptLanguage(input) {
   const hasNoChars = /[æøåÆØÅ]/.test(input);
@@ -426,11 +432,14 @@ async function fetchJsonWithTimeout(url, timeoutMs = 3500) {
   }
 }
 async function translateNorwegianSubjectServer(rawPrompt) {
+  return (await translateNorwegianSubjectWithStatus(rawPrompt)).text;
+}
+async function translateNorwegianSubjectWithStatus(rawPrompt) {
   const stripped = stripNorwegianCommandPrefix(rawPrompt);
-  if (!stripped) return "scenic Norwegian landscape";
+  if (!stripped) return { text: "scenic Norwegian landscape", translated: true };
   const lang = detectPromptLanguage(rawPrompt);
   if (lang === "en") {
-    return enrichNorwegianLandmarks(stripped, rawPrompt);
+    return { text: enrichNorwegianLandmarks(stripped, rawPrompt), translated: true };
   }
   const quotes = [];
   const masked = stripped.replace(/(«[^»]+»|"[^"]+"|'[^']+')/g, (m) => {
@@ -449,7 +458,7 @@ async function translateNorwegianSubjectServer(rawPrompt) {
     if (Array.isArray(data) && Array.isArray(data[0])) {
       const joined = data[0].map((seg) => Array.isArray(seg) && typeof seg[0] === "string" ? seg[0] : "").join("").trim();
       if (joined.length > 1) {
-        return finalize(joined);
+        return { text: finalize(joined), translated: true };
       }
     }
   } catch {
@@ -461,11 +470,11 @@ async function translateNorwegianSubjectServer(rawPrompt) {
     const mmData = await fetchJsonWithTimeout(mmUrl, 3500);
     const txt = mmData?.responseData?.translatedText?.trim();
     if (txt && txt.length > 1 && !txt.includes("MYMEMORY WARNING")) {
-      return finalize(txt);
+      return { text: finalize(txt), translated: true };
     }
   } catch {
   }
-  return finalize(translateNorwegianConceptToStudioEnglish(masked));
+  return { text: finalize(translateNorwegianConceptToStudioEnglish(masked)), translated: false };
 }
 
 // server/studioTools.ts

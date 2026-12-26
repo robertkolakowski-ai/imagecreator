@@ -143,7 +143,9 @@ export const NORWEGIAN_VISUAL_LEXICON: Array<[RegExp, string]> = [
   [nw('mann(en)?|menn'), 'man'],
   [nw('jente(r|n)?'), 'girl'],
   [nw('gutt(er|en)?'), 'boy'],
-  [nw('barn(a|et)?'), 'child'],
+  [nw('et\\s+barn'), 'a child'],
+  [nw('barnet'), 'the child'],
+  [nw('barn(a)?'), 'children'],
   [nw('ung(t|e)?'), 'young'],
   [nw('baby'), 'baby'],
   [nw('familie(n)?'), 'family'],
@@ -278,7 +280,10 @@ export const NORWEGIAN_VISUAL_LEXICON: Array<[RegExp, string]> = [
   [nw('strand(en|a)?'), 'sandy beach shoreline'],
   [nw('øy(a|er)?'), 'coastal island'],
   [nw('skog(en)?'), 'lush pine forest'],
-  [nw('tre|trær(ne)?'), 'trees'],
+  [nw('(et|hvert)\\s+tre'), 'a tree'],
+  [nw('(av|i)\\s+tre'), 'made of wood'],
+  [nw('trær(ne)?'), 'trees'],
+  [nw('tre'), 'three'],
   [nw('blomst(er|ene)?'), 'wildflowers'],
   [nw('eng(a|en)?'), 'sunlit meadow'],
   [nw('ørken'), 'sand dunes desert'],
@@ -351,6 +356,7 @@ export const NORWEGIAN_VISUAL_LEXICON: Array<[RegExp, string]> = [
   [nw('dramatisk(e)?'), 'dramatic'],
   [nw('koselig(e)?'), 'cozy warm'],
   [nw('moderne'), 'contemporary minimalist'],
+  [nw('år\\s+gam(mel|melt|le)'), 'year old'],
   [nw('gammel(t|le)?|antikk'), 'weathered vintage'],
   [nw('stor(t|e)?|mektig'), 'grand'],
   [nw('liten|lite|små'), 'small delicate'],
@@ -401,7 +407,8 @@ export const NORWEGIAN_VISUAL_LEXICON: Array<[RegExp, string]> = [
 ];
 
 const NORWEGIAN_INDICATOR_WORDS = nw(
-  'en|ei|et|på|med|og|av|foran|bak|utenfor|ung|dame|kvinne|mann|jente|gutt|hund|katt|operaen|oslo|solnedgang|regnvær|nordlys|portrett|nærbilde|fjell|fjord|hytte|bilde|farger|lys|skog|strand'
+  'en|ei|et|på|med|og|av|foran|bak|utenfor|ung|dame|kvinne|mann|jente|gutt|hund|katt|operaen|oslo|solnedgang|regnvær|nordlys|portrett|nærbilde|fjell|fjord|hytte|bilde|farger|lys|skog|strand|' +
+    'til|fra|uten|ikke|som|jeg|meg|skal|fjern|fjerne|bytt|endre|legg|sett|behold|hvit|hvitt|svart|gul|gult|brun|bil|bilen'
 );
 
 export function detectPromptLanguage(input: string): 'no' | 'en' | 'mixed' {

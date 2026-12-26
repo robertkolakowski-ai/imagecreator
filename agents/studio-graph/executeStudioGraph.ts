@@ -26,7 +26,7 @@ import {
   detectPromptLanguage,
   extractQuotedText,
 } from './dictionary';
-import { parseSemanticStudioIntent } from './intentParser';
+import { parseSemanticStudioIntent, replacesPerson } from './intentParser';
 
 export const STUDIO_RUNTIME_BLUEPRINT: AgentGraphBlueprint = {
   id: 'studio-runtime-graph',
@@ -136,6 +136,10 @@ export const STUDIO_RUNTIME_BLUEPRINT: AgentGraphBlueprint = {
   ],
 };
 
+/** Brukeren ber om en tegning, et maleri eller lignende. Da skal vi ikke legge til fotoord. */
+const NON_PHOTO_RE =
+  /(?<!\p{L})(?:tegn|tegne|\p{L}*tegning(?:en)?|tegnet|tegneserie\p{L}*|tegnefilm\p{L}*|\p{L}*skisse(?:n)?|akvarell\p{L}*|\p{L}*maleri(?:et)?|illustrasjon(?:en)?|illustrert|animasjon\p{L}*|anime|karikatur\p{L}*|pikselkunst|logo(?:en)?|drawing|sketch|watercolou?r|painting|illustration|cartoon|comic|pixel\s+art)(?!\p{L})/iu;
+
 export function executeStudioGraph(
   request: StudioGenerationRequest,
   preTranslatedSubject?: string,
@@ -235,6 +239,8 @@ export function executeStudioGraph(
 
   // Interior cues are neutral and never prescribe a style, room contents or time of day.
   const isInterior = req.genre === 'architecture' && /(?:interiør|interior|stue|living room|kjøkken|kitchen|soverom|bedroom|baderom|bathroom|hjemmekontor|home office|(?<![\p{L}])bad(?![\p{L}]))/iu.test(`${priorityNote} ${cleanPrompt}`);
+  const wantsNonPhoto = !isInterior && NON_PHOTO_RE.test(`${priorityNote} ${cleanPrompt}`);
+  const addPhotoCues = genreSpec.isPhotographic && !wantsNonPhoto;
   const positiveParts: string[] = [directedCore];
 
   if (isImageEditMode) {
@@ -243,10 +249,13 @@ export function executeStudioGraph(
       /rynke|glatt|hud|linjer|wrinkle|smooth\s+skin|forehead\s+lines/i.test(
         `${cleanPrompt} ${directedCore}`
       );
-    if (
+    const isReplacingPerson = replacesPerson(`${priorityNote} ${cleanPrompt}`);
+    if (isReplacingPerson) {
+      positiveParts.push('fully replace the original person, including the face');
+    } else if (
       mentionsPerson ||
       mentionsLinkedIn ||
-      /ansikt|behold|samme\s+person|linkedin|blazer|dress|bakgrunn/i.test(cleanPrompt)
+      /ansikt|samme\s+person|linkedin|blazer|dress/i.test(cleanPrompt)
     ) {
       positiveParts.push(
         wantsSkinRetouch
@@ -257,23 +266,31 @@ export function executeStudioGraph(
     if (lightingSpec.id !== 'auto') {
       positiveParts.push(lightingSpec.promptFragment);
     }
-    positiveParts.push(isInterior ? 'photorealistic interior edit, natural lighting match' : 'seamless photorealistic studio portrait edit, natural lighting match');
+    positiveParts.push(
+      wantsNonPhoto
+        ? 'keep the same subject and composition'
+        : isInterior
+          ? 'photorealistic interior edit, natural lighting match'
+          : 'change only what is described and keep everything else in the image the same'
+    );
   } else if (req.magicPrompt) {
     positiveParts.push(...(isInterior
       ? ['interior editorial photography', 'plausible room geometry, straight verticals, coherent lighting and realistic material texture, furniture at believable scale']
-      : genreSpec.positiveTokens.slice(0, 2)));
+      : genreSpec.isPhotographic && !addPhotoCues
+        ? []
+        : genreSpec.positiveTokens.slice(0, 2)));
     if (mentionsLinkedIn) {
       positiveParts.push(
         'authentic professional executive headshot, natural skin pores, approachable confident expression, flattering soft key light'
       );
     }
-    if (genreSpec.isPhotographic && lensSpec.id !== 'auto') {
+    if (addPhotoCues && lensSpec.id !== 'auto') {
       positiveParts.push(lensSpec.promptFragment);
     }
     if (lightingSpec.id !== 'auto') {
       positiveParts.push(lightingSpec.promptFragment);
     }
-    if (mentionsPerson && genreSpec.isPhotographic) {
+    if (mentionsPerson && addPhotoCues) {
       positiveParts.push('natural skin texture, detailed eyes');
     }
   } else if (lensSpec.id !== 'auto' || lightingSpec.id !== 'auto') {
@@ -285,12 +302,12 @@ export function executeStudioGraph(
     positiveParts.push(`crisp legible text reading "${quotedText}"`);
   }
 
-  const masterPrompt = positiveParts.join(', ');
+  let masterPrompt = positiveParts.join(', ');
 
   const negativeList = [
     ...(req.negativePrompt ? [req.negativePrompt.trim()] : []),
     ...resolvedIntent.extractedNegativesEn,
-    ...(isInterior ? ['warped perspective', 'crooked walls', 'fisheye distortion'] : genreSpec.negativeTokens),
+    ...(isInterior ? ['warped perspective', 'crooked walls', 'fisheye distortion'] : wantsNonPhoto && genreSpec.isPhotographic ? [] : genreSpec.negativeTokens),
     'blurry, low quality, jpeg artifacts, watermark, signature, cropped',
   ];
   const compiledNegativePrompt = Array.from(new Set(negativeList.filter(Boolean))).join(', ');
@@ -353,6 +370,11 @@ export function executeStudioGraph(
   if (catalogId) {
     const variant = getImageModelVariant(catalogId, req.imageModelVariant);
     catalogModel = { id: catalogId, variantId: variant.id };
+    // Disse to forstår vanlige forbud i teksten. FLUX har ikke støtte for det.
+    const excluded = [req.negativePrompt?.trim(), ...resolvedIntent.extractedNegativesEn].filter(Boolean);
+    if (excluded.length > 0 && (catalogId === 'nano_banana' || catalogId === 'gpt_image')) {
+      masterPrompt = `${masterPrompt}. Do not include: ${excluded.join(', ')}`;
+    }
     resolvedModelId = catalogId;
     resolvedModelLabel = IMAGE_MODELS[catalogId].name;
     unitCostOre = getImageModelCostOre(catalogId, variant.id);

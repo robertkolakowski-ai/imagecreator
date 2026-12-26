@@ -779,6 +779,7 @@ async function generateViaGradioKontextEdit(input, hfToken, maxWaitMs = 36e3) {
   if (!input.referenceImageDataUrl) {
     throw new Error("Mangler opplastet bilde for FLUX Kontext");
   }
+  const startedAt = Date.now();
   const { Client } = await import("@gradio/client");
   const validToken = hfToken && hfToken.trim().startsWith("hf_") ? hfToken.trim() : void 0;
   const connectTimeout = Math.min(12e3, Math.max(5e3, Math.floor(maxWaitMs * 0.35)));
@@ -797,7 +798,7 @@ async function generateViaGradioKontextEdit(input, hfToken, maxWaitMs = 36e3) {
   try {
     const safeSeed = Math.abs(Math.floor(input.seed)) % 2147483647;
     const imageBlob = dataUrlToImageBlob(input.referenceImageDataUrl);
-    const predictTimeout = Math.max(12e3, maxWaitMs - connectTimeout);
+    const predictTimeout = Math.max(12e3, maxWaitMs - (Date.now() - startedAt));
     const result = await Promise.race([
       client.predict("/infer", {
         input_image: imageBlob,
@@ -1188,6 +1189,7 @@ async function executeServerImageSynthesis(input) {
   }
   if (input.referenceImageDataUrl) {
     const isVercel2 = Boolean(process.env.VERCEL);
+    const editStartedAt = Date.now();
     const hitQwenFast = await runStep(
       "Qwen-Image-Edit Lightning \xB7 Ansikts- & Bilderedigering (Gratis)",
       false,
@@ -1205,7 +1207,8 @@ async function executeServerImageSynthesis(input) {
         () => generateViaGradioKontextEdit(
           input,
           keys.hfToken,
-          isVercel2 ? 2e4 : 4e4
+          // Vercel stopper etter 60 s. Bruk det som er igjen, med rom for å hente bildet.
+          isVercel2 ? Math.max(2e4, 5e4 - (Date.now() - editStartedAt)) : 4e4
         )
       );
       if (hitKontextFree) return hitKontextFree;

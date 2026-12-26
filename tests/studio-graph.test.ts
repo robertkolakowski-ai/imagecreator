@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { QUALITY_TIERS } from '../agents/studio-graph/catalog';
+import { detectPromptLanguage } from '../agents/studio-graph/dictionary';
 import { executeStudioGraph } from '../agents/studio-graph/executeStudioGraph';
 import { parseSemanticStudioIntent } from '../agents/studio-graph/intentParser';
 import type { StudioGenerationRequest } from '../agents/types';
@@ -154,4 +155,61 @@ test('interiørregi holder dagslys og brukerens stil uten skjult nordisk standar
   assert.equal(result.estimatedCostNok, 0);
   const exterior = executeStudioGraph(baseRequest({ genre: 'architecture', prompt: 'A modern building exterior', lighting: 'auto' }));
   assert.doesNotMatch(exterior.masterPrompt, /plausible room geometry/);
+});
+
+const edit = (prompt: string, english: string, overrides: Partial<StudioGenerationRequest> = {}) =>
+  executeStudioGraph(
+    baseRequest({ prompt, hasReferenceImage: true, ...overrides }),
+    english,
+    parseSemanticStudioIntent(prompt, '', english),
+  ).masterPrompt;
+
+test('redigering legger ikke til studio eller portrett brukeren ikke ba om', () => {
+  for (const [no, en] of [
+    ['Gjør hunden brun', 'Make the dog brown'],
+    ['Fjern bilen i bakgrunnen', 'Remove the car in the background'],
+    ['Bytt bakgrunnen til en strand', 'Change the background to a beach'],
+  ]) {
+    const prompt = edit(no, en);
+    assert.ok(prompt.startsWith(en));
+    assert.doesNotMatch(prompt, /studio|portrait|same person/i);
+  }
+});
+
+test('når personen skal byttes ut, låses ikke det gamle ansiktet', () => {
+  const no = 'Bytt ut henne med en 25 år gammel kvinne i de samme klærne, der man ser ansiktet og glatt hud';
+  const prompt = edit(no, 'Replace her with a 25 year old woman in the same clothes, face visible');
+  assert.match(prompt, /fully replace the original person/);
+  assert.doesNotMatch(prompt, /exact same person/);
+  assert.equal(parseSemanticStudioIntent(no).retouchDirectives.wrinkleSmoothPct, 0);
+  assert.doesNotMatch(parseSemanticStudioIntent(no).englishVisualDirective, /weathered|vintage/);
+  // Bytte av klær på en person skal fortsatt bevare ansiktet.
+  assert.match(edit('Bytt jakken på mannen til en grønn frakk', "Change the man's jacket to a green coat", { genre: 'portrait' }), /exact same person/);
+});
+
+test('ønske om tegning får ikke fotoord, men vanlig motiv får det', () => {
+  const drawing = executeStudioGraph(baseRequest({ prompt: 'En blyantskisse av en katt' }));
+  assert.doesNotMatch(drawing.masterPrompt, /photo|optical/i);
+  assert.doesNotMatch(drawing.compiledNegativePrompt, /cartoon|painting/);
+  assert.match(executeStudioGraph(baseRequest()).masterPrompt, /photorealistic/);
+});
+
+test('reserveoversettelsen holder på tall, barn og briller', () => {
+  assert.match(parseSemanticStudioIntent('Tre barn i en hage').englishVisualDirective, /^three children/);
+  assert.match(parseSemanticStudioIntent('Et tre ved en hytte').englishVisualDirective, /^a tree/);
+  const glasses = parseSemanticStudioIntent('Behold brillene, men bytt jakke').englishVisualDirective;
+  assert.doesNotMatch(glasses, /klart|clear bare face/);
+});
+
+test('korte norske beskjeder blir kjent igjen som norsk', () => {
+  for (const text of ['Fjern bilen', 'Bytt jakken til hvit', 'Sett meg foran huset']) {
+    assert.notEqual(detectPromptLanguage(text), 'en', text);
+  }
+  assert.equal(detectPromptLanguage('A red barn on a hill at sunset'), 'en');
+});
+
+test('unntak følger med i teksten bare til modeller som forstår dem', () => {
+  const request = { prompt: 'Portrett av en mann uten slips', qualityTier: 'studio_hd' as const };
+  assert.match(executeStudioGraph(baseRequest({ ...request, imageModel: 'nano_banana' })).masterPrompt, /Do not include: necktie/);
+  assert.doesNotMatch(executeStudioGraph(baseRequest({ ...request, imageModel: 'flux3' })).masterPrompt, /Do not include/);
 });

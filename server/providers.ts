@@ -667,6 +667,7 @@ async function generateViaGradioKontextEdit(
     throw new Error('Mangler opplastet bilde for FLUX Kontext');
   }
 
+  const startedAt = Date.now();
   const { Client } = await import('@gradio/client');
   const validToken =
     hfToken && hfToken.trim().startsWith('hf_')
@@ -690,7 +691,7 @@ async function generateViaGradioKontextEdit(
   try {
     const safeSeed = Math.abs(Math.floor(input.seed)) % 2147483647;
     const imageBlob = dataUrlToImageBlob(input.referenceImageDataUrl);
-    const predictTimeout = Math.max(12000, maxWaitMs - connectTimeout);
+    const predictTimeout = Math.max(12000, maxWaitMs - (Date.now() - startedAt));
 
     const result = await Promise.race([
       client.predict('/infer', {
@@ -1219,6 +1220,7 @@ export async function executeServerImageSynthesis(
   // deretter la nettleseren ta over fra brukerens egen IP/kvote.
   if (input.referenceImageDataUrl) {
     const isVercel = Boolean(process.env.VERCEL);
+    const editStartedAt = Date.now();
 
     const hitQwenFast = await runStep(
       'Qwen-Image-Edit Lightning · Ansikts- & Bilderedigering (Gratis)',
@@ -1240,13 +1242,14 @@ export async function executeServerImageSynthesis(
           generateViaGradioKontextEdit(
             input,
             keys.hfToken,
-            isVercel ? 20000 : 40000
+            // Vercel stopper etter 60 s. Bruk det som er igjen, med rom for å hente bildet.
+            isVercel ? Math.max(20000, 50000 - (Date.now() - editStartedAt)) : 40000
           )
       );
       if (hitKontextFree) return hitKontextFree;
     }
 
-    // Serveren har prøvd gratis edit-motorer. La nettleseren fortsette (egen IP + BiRefNet-fallback).
+    // Serveren har prøvd gratis edit-motorer. La nettleseren fortsette (egen IP).
     return {
       ok: false,
       allowBrowserFallback: true,
