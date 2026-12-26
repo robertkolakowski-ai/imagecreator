@@ -21,6 +21,9 @@ interface ApiKeySetupGuideProps {
   onSaveApiKeys: (next: ProviderApiKeys) => void;
   /** Hvis gitt, vises guiden som en lukkbar modal-popup */
   onCloseModal?: () => void;
+  /** Felles utkast når et annet skjema på siden viser de samme feltene. */
+  draft?: ProviderApiKeys;
+  onDraftChange?: React.Dispatch<React.SetStateAction<ProviderApiKeys>>;
 }
 
 function checkKeyFormat(
@@ -60,9 +63,13 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
   apiKeys,
   onSaveApiKeys,
   onCloseModal,
+  draft: sharedDraft,
+  onDraftChange,
 }) => {
   const [activeTab, setActiveTab] = useState<GuideTabId>('fal');
-  const [draft, setDraft] = useState<ProviderApiKeys>(apiKeys);
+  const [ownDraft, setOwnDraft] = useState<ProviderApiKeys>(apiKeys);
+  const draft = sharedDraft ?? ownDraft;
+  const setDraft = onDraftChange ?? setOwnDraft;
   const [showSecret, setShowSecret] = useState(false);
   const [savedToast, setSavedToast] = useState(false);
 
@@ -591,7 +598,7 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
         <div className="rounded-xl bg-emerald-500/20 border border-emerald-400/40 px-4 py-2.5 text-xs text-emerald-200 flex items-center justify-between">
           <span className="flex items-center gap-1.5 font-semibold">
             <Check className="w-4 h-4 text-emerald-300" />
-            Lagret! Nøkkelen din er nå aktiv umiddelbart – du trenger ikke laste siden på nytt.
+            Lagret på denne enheten. Bruker du appen på telefon og PC, må nøkkelen legges inn begge steder.
           </span>
           {onCloseModal && (
             <button

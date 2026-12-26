@@ -4,6 +4,15 @@ import { loadAllRecipes, loadAllStoredUserItems, saveAllRecipes, saveAllStoredUs
 export const STORAGE_KEYS_KEY = 'imagecreator_api_keys_v1';
 export const STORAGE_SPENT_KEY = 'imagecreator_spent_nok_v1';
 
+const HAS_KEY_RE = /"(\w+Key|hfToken|accessPin)":"[^"]/;
+
+/** Om det ligger nøkler her fra før innlogging, og kontoen ikke har egne i denne nettleseren. */
+export function hasGuestKeysToMove(userId: string): boolean {
+  const guest = localStorage.getItem(STORAGE_KEYS_KEY) ?? '';
+  const own = localStorage.getItem(scopedName(STORAGE_KEYS_KEY, userId)) ?? '';
+  return HAS_KEY_RE.test(guest) && !HAS_KEY_RE.test(own);
+}
+
 /** Innhold laget i denne nettleseren uten å være innlogget. */
 export async function countGuestLibrary(): Promise<{ images: number; recipes: number; projects: number }> {
   const [images, recipes, projects] = await Promise.all([
@@ -45,7 +54,7 @@ export async function moveGuestLibrary(userId: string): Promise<void> {
   for (const key of [STORAGE_KEYS_KEY, STORAGE_SPENT_KEY]) {
     const guest = localStorage.getItem(key);
     const own = localStorage.getItem(scopedName(key, userId));
-    const ownIsEmpty = !own || own === '0' || !/"(\w+Key|hfToken|accessPin)":"[^"]/.test(own) && key === STORAGE_KEYS_KEY;
+    const ownIsEmpty = !own || own === '0' || !HAS_KEY_RE.test(own) && key === STORAGE_KEYS_KEY;
     if (guest && ownIsEmpty) {
       localStorage.setItem(scopedName(key, userId), guest);
       localStorage.removeItem(key);
