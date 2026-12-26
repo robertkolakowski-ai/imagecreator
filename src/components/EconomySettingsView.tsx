@@ -11,7 +11,9 @@ import {
 import { ProviderApiKeys } from '../types/studio';
 import type { KeySaveResult } from '../services/accountKeys';
 import { ApiKeySetupGuide, SAVE_MESSAGES } from './ApiKeySetupGuide';
+import { isOwnSavedKey, SHARED_KEY } from '@agents/accountKeys';
 import { KeyInput } from './KeyInput';
+import { KeySharing } from './KeySharing';
 
 interface EconomySettingsViewProps {
   section: 'usage' | 'keys';
@@ -253,6 +255,10 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
       {section === 'keys' && (<>
       {/* Komplett Steg-for-Steg Nøkkel-Guide med hurtiginnlegging */}
       <ApiKeySetupGuide savesToAccount={savesToAccount} apiKeys={apiKeys} onSaveApiKeys={onSaveApiKeys} draft={draftKeys} onDraftChange={setDraftKeys} />
+
+      {savesToAccount && (
+        <KeySharing usesSharedKey={apiKeys.falKey === SHARED_KEY} ownsKey={isOwnSavedKey(apiKeys.falKey)} />
+      )}
 
       {/* API-Nøkkelhvelv (Samlet oversikt over alle felt) */}
       <form onSubmit={(e) => void handleSave(e)} className="studio-surface rounded-2xl p-6 space-y-5">

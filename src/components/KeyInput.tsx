@@ -1,5 +1,5 @@
 import React from 'react';
-import { isSavedKey, savedKeyHint } from '@agents/accountKeys';
+import { isOwnSavedKey, isSavedKey, savedKeyHint, SHARED_KEY } from '@agents/accountKeys';
 
 interface KeyInputProps {
   value: string;
@@ -14,7 +14,7 @@ interface KeyInputProps {
 
 /** Felt for en API-nøkkel. En nøkkel på kontoen vises bare med de siste tegnene. */
 export const KeyInput: React.FC<KeyInputProps> = ({ value, saved, onChange, label, placeholder, className, type = 'password' }) => {
-  const onAccount = isSavedKey(saved);
+  const onAccount = isOwnSavedKey(saved);
   const hint = onAccount ? savedKeyHint(saved) : '';
   return (
     <>
@@ -23,8 +23,8 @@ export const KeyInput: React.FC<KeyInputProps> = ({ value, saved, onChange, labe
         aria-label={label}
         autoComplete="off"
         value={isSavedKey(value) ? '' : value}
-        placeholder={isSavedKey(value) ? `Lagret på kontoen din${hint && ` (slutter på ${hint})`}` : placeholder}
-        onChange={(e) => onChange(e.target.value || (onAccount ? saved : ''))}
+        placeholder={value === SHARED_KEY ? 'Du bruker en delt nøkkel. Lim inn din egen for å bytte.' : isSavedKey(value) ? `Lagret på kontoen din${hint && ` (slutter på ${hint})`}` : placeholder}
+        onChange={(e) => onChange(e.target.value || (isSavedKey(saved) ? saved : ''))}
         className={className}
       />
       {onAccount && (

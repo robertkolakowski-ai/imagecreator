@@ -1,6 +1,10 @@
 import { isRequestPinAuthorized } from './auth';
 import { translateNorwegianSubjectServer } from './translate';
 
+export const REMOVE_BG_PRICE_ORE = 2;
+export const KLING_PRICE_NOK = 3.5;
+export const LTX_PRICE_NOK = 0.2;
+
 export interface RemoveBgInput {
   imageDataUrl: string;
   falKey?: string;
@@ -129,7 +133,7 @@ export async function executeBackgroundRemoval(
             ok: true,
             transparentPngDataUrl: pngDataUrl,
             providerUsed: 'fal.ai · BiRefNet v2 Portrait',
-            costOre: 2,
+            costOre: REMOVE_BG_PRICE_ORE,
           };
         }
       }
@@ -265,7 +269,7 @@ export async function executeImageToVideo(
               videoUrl: kd.video.url,
               translatedMotionPrompt,
               providerUsed: 'fal.ai · Kling 2.6 Pro Video',
-              costNok: 3.5,
+              costNok: KLING_PRICE_NOK,
             };
           }
         }
@@ -297,7 +301,7 @@ export async function executeImageToVideo(
             videoUrl: ld.video.url,
             translatedMotionPrompt,
             providerUsed: 'fal.ai · LTX-Video AI',
-            costNok: 0.2,
+            costNok: LTX_PRICE_NOK,
           };
         }
       }

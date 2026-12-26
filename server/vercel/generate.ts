@@ -1,4 +1,5 @@
-import { withAccountKeys } from '../accountKeys';
+import { KeyError, runWithAccountKeys } from '../accountKeys';
+import { generatePriceOre } from '../jobPrices';
 import {
   executeServerImageSynthesis,
   ServerGenerateInput,
@@ -12,9 +13,9 @@ export default async function handler(req: NodeReq, res: NodeRes) {
   }
 
   try {
-    const body = await withAccountKeys(req.headers, await readJsonBody<ServerGenerateInput>(req));
+    const body = await readJsonBody<ServerGenerateInput>(req);
 
-    const output = await executeServerImageSynthesis({
+    const output = await runWithAccountKeys(req.headers, {
       masterPrompt: String(body.masterPrompt || ''),
       negativePrompt: String(body.negativePrompt || ''),
       width: Number(body.width || 1024),
@@ -29,7 +30,7 @@ export default async function handler(req: NodeReq, res: NodeRes) {
       activeProvider: body.activeProvider,
       accessPin: body.accessPin,
       apiKeys: body.apiKeys || {},
-    });
+    }, generatePriceOre(body), executeServerImageSynthesis);
 
     sendJson(res, 200, output);
   } catch (error) {
@@ -39,6 +40,7 @@ export default async function handler(req: NodeReq, res: NodeRes) {
       attempts: [],
       actualCostNok: 0,
       actualCostOre: 0,
+      keyProblem: error instanceof KeyError,
       errorMessage:
         error instanceof Error ? error.message : 'Serverfeil under bildegenerering',
     });

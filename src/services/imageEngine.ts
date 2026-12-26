@@ -39,6 +39,8 @@ export interface SynthesisOutput {
 interface ServerGenerateResponse {
   ok: boolean;
   sandboxRestricted?: boolean;
+  /** Nøkkelen kunne ikke brukes. Da får brukeren vite hvorfor, i stedet for et gratisbilde. */
+  keyProblem?: boolean;
   allowBrowserFallback?: boolean;
   imageUrl?: string;
   providerUsed?: string;
@@ -748,7 +750,7 @@ export async function runStudioImageSynthesis(
     imageUrl = await inlineRemoteImage(serverData.imageUrl);
     providerUsed = serverData.providerUsed || 'FLUX Studio AI';
     paidUsed = Boolean(serverData.paidUsed);
-  } else if (isPaidImageModel(request.imageModel)) {
+  } else if (serverData.keyProblem || isPaidImageModel(request.imageModel)) {
     // Brukeren valgte modellen selv. Da bytter vi ikke til en annen uten å spørre.
     throw new Error(
       serverHttpOk && serverData.errorMessage

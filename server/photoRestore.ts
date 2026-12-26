@@ -1,5 +1,5 @@
 import { RESTORE_PROMPTS, RESTORE_MODEL, type RestoreTask } from '../src/services/photoRestore/prompts';
-import { getImageModelBlock, IMAGE_MODELS, isImageModelId, isPaidImageModel } from '../agents/studio-graph/imageModels';
+import { getImageModelCostOre, getImageModelBlock, IMAGE_MODELS, isImageModelId, isPaidImageModel } from '../agents/studio-graph/imageModels';
 import { isRequestPinAuthorized } from './auth';
 import { generateViaCatalogModel } from './providers';
 
@@ -22,6 +22,8 @@ export interface PhotoRestoreOutput {
   costOre?: number;
   errorMessage?: string;
 }
+
+export const RESTORE_MODEL_PRICE_ORE = getImageModelCostOre(RESTORE_MODEL.id, RESTORE_MODEL.variantId);
 
 /** Reparerer eller fargelegger et gammelt bilde med den betalte modellen. */
 export async function executePhotoRestore(input: PhotoRestoreInput): Promise<PhotoRestoreOutput> {

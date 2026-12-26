@@ -1,4 +1,5 @@
-import { withAccountKeys } from '../accountKeys';
+import { runWithAccountKeys } from '../accountKeys';
+import { restorePriceOre } from '../jobPrices';
 import { executePhotoRestore, type PhotoRestoreInput } from '../photoRestore';
 import { type NodeReq, type NodeRes, readJsonBody, sendJson } from './httpUtil';
 
@@ -8,8 +9,8 @@ export default async function handler(req: NodeReq, res: NodeRes) {
     return;
   }
   try {
-    const body = await withAccountKeys(req.headers, await readJsonBody<PhotoRestoreInput>(req));
-    sendJson(res, 200, await executePhotoRestore(body as PhotoRestoreInput));
+    const body = await readJsonBody<PhotoRestoreInput>(req);
+    sendJson(res, 200, await runWithAccountKeys(req.headers, body as PhotoRestoreInput, restorePriceOre(body), executePhotoRestore));
   } catch (error) {
     sendJson(res, 200, {
       ok: false,

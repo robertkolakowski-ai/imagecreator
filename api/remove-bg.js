@@ -7,8 +7,11 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from "crypt
 var ACCOUNT_KEY_FIELDS = ["falKey", "togetherKey", "openaiKey", "geminiKey"];
 var MARK = "konto:";
 var isSavedKey = (value) => typeof value === "string" && value.startsWith(MARK);
+var SHARED_KEY = `${MARK}*delt`;
 
 // server/accountKeys.ts
+var KeyError = class extends Error {
+};
 var FETCH_FAILED = "Fikk ikke hentet n\xF8kkelen fra kontoen din. Last siden p\xE5 nytt, og pr\xF8v igjen.";
 function getConfig() {
   const secret = process.env.API_KEY_ENCRYPTION_SECRET?.trim();
@@ -24,8 +27,10 @@ function decryptKey(cipherKey, userId, field, stored) {
   const decipher = createDecipheriv("aes-256-gcm", cipherKey, raw.subarray(0, 12), { authTagLength: 16 }).setAAD(aad(userId, field)).setAuthTag(raw.subarray(12, 28));
   return Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString("utf8");
 }
-async function table(config, authorization, query, init = {}) {
-  const res = await fetch(`${config.url}/rest/v1/user_api_keys?${query}`, {
+var table = (config, authorization, query, init) => rest(config, authorization, `user_api_keys?${query}`, init);
+var rpc = (config, authorization, name, args) => rest(config, authorization, `rpc/${name}`, { method: "POST", body: JSON.stringify(args) });
+async function rest(config, authorization, path, init = {}) {
+  const res = await fetch(`${config.url}/rest/v1/${path}`, {
     method: init.method ?? "GET",
     headers: {
       apikey: config.publicKey,
@@ -47,24 +52,303 @@ async function withAccountKeys(headers, body) {
   if (!wanted.length) return body;
   const config = getConfig();
   const authorization = bearer(headers);
-  if (!config || !authorization) throw new Error(FETCH_FAILED);
+  if (!config || !authorization) throw new KeyError(FETCH_FAILED);
   const real = {};
+  const own = wanted.filter((field) => top[field] !== SHARED_KEY && nested[field] !== SHARED_KEY);
   try {
-    const res = await table(config, authorization, `select=user_id,provider,ciphertext&provider=in.(${wanted.join(",")})`);
-    for (const row of await res.json()) {
-      real[row.provider] = decryptKey(config.cipherKey, row.user_id, row.provider, row.ciphertext);
+    if (own.length) {
+      const res = await table(config, authorization, `select=user_id,provider,ciphertext&provider=in.(${own.join(",")})`);
+      for (const row of await res.json()) {
+        real[row.provider] = decryptKey(config.cipherKey, row.user_id, row.provider, row.ciphertext);
+      }
     }
   } catch (error) {
     console.error("N\xF8kkellager:", error instanceof Error ? error.message : error);
-    throw new Error(FETCH_FAILED);
+    throw new KeyError(FETCH_FAILED);
   }
+  return replaceMarks(body, (field) => real[field] ?? "");
+}
+function replaceMarks(body, valueFor) {
   const swap = (source) => {
     const out = { ...source };
-    for (const field of wanted) if (isSavedKey(out[field])) out[field] = real[field] ?? "";
+    for (const field of ACCOUNT_KEY_FIELDS) if (isSavedKey(out[field])) out[field] = valueFor(field, out[field]);
     return out;
   };
-  return { ...swap(top), ...top.apiKeys ? { apiKeys: swap(nested) } : {} };
+  const top = body;
+  const nested = top.apiKeys;
+  return {
+    ...swap(top),
+    ...nested && typeof nested === "object" ? { apiKeys: swap(nested) } : {}
+  };
 }
+var MAYBE_CHARGED = /abort|tidsavbrudd|ha tatt betalt/i;
+function chargedOre(output, priceOre) {
+  const errors = [output.errorMessage, ...(output.attempts ?? []).map((a) => a.error)];
+  if (errors.some((text) => text && MAYBE_CHARGED.test(text))) return Math.max(priceOre, paidOre(output));
+  return output.ok ? paidOre(output) : 0;
+}
+var paidOre = (output) => Math.ceil(output.actualCostOre ?? output.costOre ?? (output.costNok ?? 0) * 100);
+var kroner = (ore) => `${(ore / 100).toLocaleString("nb-NO", { maximumFractionDigits: 2 })} kr`;
+async function runWithAccountKeys(headers, body, priceOre, run) {
+  if (priceOre <= 0) return run(replaceMarks(body, () => ""));
+  let borrowed = false;
+  replaceMarks(body, (_field, mark) => {
+    borrowed ||= mark === SHARED_KEY;
+    return mark;
+  });
+  const withOwn = await withAccountKeys(headers, borrowed ? replaceMarks(body, (_f, mark) => mark === SHARED_KEY ? "" : mark) : body);
+  if (!borrowed) return run(withOwn);
+  const config = getConfig();
+  const authorization = bearer(headers);
+  if (!config || !authorization) throw new KeyError(FETCH_FAILED);
+  const code = randomBytes(32).toString("hex");
+  let loan;
+  let falKey;
+  try {
+    const res = await rpc(config, authorization, "reserve_shared_key", {
+      price_ore: Math.ceil(priceOre),
+      new_settle_hash: createHash("sha256").update(code).digest("hex")
+    });
+    loan = await res.json();
+    falKey = loan.problem ? "" : decryptKey(config.cipherKey, loan.userId, "falKey", loan.ciphertext);
+  } catch (error) {
+    console.error("Delt n\xF8kkel:", error instanceof Error ? error.message : error);
+    throw new KeyError(FETCH_FAILED);
+  }
+  if (loan.problem === "limit") {
+    throw new KeyError(
+      `Dette koster ca. ${kroner(priceOre)}, og du har brukt ${kroner(loan.usedOre)} av ${kroner(loan.limitOre)} denne m\xE5neden. Velg en billigere modell eller gratis, eller be eieren om \xE5 \xF8ke grensen.`
+    );
+  }
+  if (loan.problem) throw new KeyError("fal.ai-n\xF8kkelen deles ikke lenger. Velg gratis, eller legg inn din egen n\xF8kkel.");
+  const source = body;
+  const ready = source.apiKeys?.falKey === SHARED_KEY ? { ...withOwn, apiKeys: { ...withOwn.apiKeys, falKey } } : { ...withOwn, falKey };
+  const settle = async (output) => {
+    const actual = chargedOre(output, Math.ceil(priceOre));
+    if (actual === Math.ceil(priceOre)) return;
+    await rpc(config, authorization, "settle_shared_key", { usage_id: loan.id, settle_code: code, actual_ore: actual }).catch((error) => console.error("Delt n\xF8kkel:", error instanceof Error ? error.message : error));
+  };
+  try {
+    const output = await run(ready);
+    await settle(output);
+    return output;
+  } catch (error) {
+    await settle({ ok: false, errorMessage: error instanceof Error ? error.message : "" });
+    throw error;
+  }
+}
+
+// agents/studio-graph/imageModels.ts
+var USD_TO_NOK = 10;
+var FAL_RULES = {
+  label: "Regler hos fal.ai",
+  url: "https://fal.ai/legal/acceptable-use-policy"
+};
+var BFL_RULES = {
+  label: "Regler hos Black Forest Labs",
+  url: "https://bfl.ai/legal/usage-policy"
+};
+var IMAGE_MODELS = {
+  flux_free: {
+    id: "flux_free",
+    name: "FLUX.1 schnell",
+    maker: "Black Forest Labs",
+    tagline: "Gratis. Fin til \xE5 pr\xF8ve ut ideer.",
+    chooseWhen: "Pr\xF8v ut ideer uten \xE5 betale. Tekst, hender og mange personer blir ofte feil.",
+    chooseWhenEditing: "Endrer bildet uten \xE5 koste noe. Kan v\xE6re treg, eller opptatt n\xE5r mange bruker den.",
+    bestFor: ["Raske utkast", "Enkle motiver, landskap og stemning"],
+    weakerAt: [
+      "Tekst i bildet blir ofte feil",
+      "Hender, mange personer og lange beskrivelser",
+      "Delt gratisk\xF8: kan v\xE6re treg, og en annen gratismodell kan ta over n\xE5r k\xF8en er full"
+    ],
+    contentNote: "Gratistjenestene har egne filtre og regler, og de kan variere. De samme grensene gjelder for deg.",
+    text: "svak",
+    supportsOwnPhoto: true,
+    supportsSeed: true,
+    maxSizeLabel: "Ca. 1 megapiksel",
+    speedLabel: "Noen sekunder, lenger ved k\xF8",
+    variants: [],
+    sources: [BFL_RULES]
+  },
+  flux3: {
+    id: "flux3",
+    name: "FLUX 3",
+    maker: "Black Forest Labs",
+    tagline: "Naturtro bilder med god kontroll p\xE5 komposisjonen.",
+    chooseWhen: "N\xE5r bildet skal se ut som et ekte foto: portrett, natur eller en bestemt komposisjon.",
+    chooseWhenEditing: "N\xE5r det endrede bildet fortsatt skal se ut som et ekte foto.",
+    bestFor: ["Fotorealisme, portrett og natur", "Scener der plasseringen betyr noe", "Endre egne bilder"],
+    weakerAt: ["Kan ikke gjenta n\xF8yaktig samme bilde med seed"],
+    contentNote: "Black Forest Labs krever dokumentert samtykke f\xF8r ekte personer vises p\xE5 en intim, nedverdigende eller villedende m\xE5te.",
+    text: "god",
+    supportsOwnPhoto: true,
+    supportsSeed: false,
+    maxSizeLabel: "Ca. 1 megapiksel her",
+    speedLabel: "Ikke oppgitt",
+    variants: [{ id: "standard", label: "Standard", usd: 0.048 }],
+    sources: [
+      { label: "FLUX 3 hos fal.ai", url: "https://fal.ai/models/blackforestlabs/flux-3/text-to-image" },
+      BFL_RULES
+    ]
+  },
+  nano_banana: {
+    id: "nano_banana",
+    name: "Nano Banana 3",
+    maker: "Google",
+    tagline: "Allsidig, og sterk p\xE5 \xE5 endre egne bilder.",
+    chooseWhen: "Allsidig. Forst\xE5r lange beskrivelser og klarer litt tekst. Bruker rundt 20 sekunder.",
+    chooseWhenEditing: "N\xE5r du vil endre flere ting samtidig. Forst\xE5r vanlige ord og lange beskrivelser.",
+    bestFor: ["Endre egne bilder med vanlige ord", "Lange og sammensatte beskrivelser", "Bilder med litt tekst"],
+    weakerAt: ["Bruker rundt 20 sekunder", "Prisen varierer litt fra bilde til bilde"],
+    contentNote: "Google forbyr blant annet seksuelt innhold og \xE5 utgi seg for \xE5 v\xE6re andre. Kunst og undervisning kan ha unntak.",
+    text: "god",
+    supportsOwnPhoto: true,
+    supportsSeed: true,
+    maxSizeLabel: "2K her",
+    speedLabel: "Ca. 20 sekunder",
+    variants: [
+      { id: "1k", label: "Standard (1K)", usd: 0.04 },
+      { id: "2k", label: "H\xF8y oppl\xF8sning (2K)", usd: 0.059 }
+    ],
+    sources: [
+      { label: "Nano Banana 3 hos fal.ai", url: "https://fal.ai/models/google/nano-banana-3" },
+      { label: "Regler hos Google", url: "https://policies.google.com/terms/generative-ai/use-policy" }
+    ]
+  },
+  gpt_image: {
+    id: "gpt_image",
+    name: "GPT Image 2.6",
+    maker: "OpenAI",
+    tagline: "God p\xE5 \xE5 f\xF8lge detaljerte instrukser.",
+    chooseWhen: "N\xE5r mange bestemte ting skal v\xE6re med, eller til infografikk og tegneserier. Er treg.",
+    bestFor: ["Mange bestemte ting i samme bilde", "Infografikk, tegneserier og forklarende bilder"],
+    weakerAt: ["Treg, og h\xF8y kvalitet kan ta n\xE6r ett minutt", "Kan ikke gjenta n\xF8yaktig samme bilde med seed"],
+    contentNote: "OpenAI forbyr \xE5 bruke ekte personers utseende uten samtykke n\xE5r bildet kan oppfattes som ekte.",
+    text: "sv\xE6rt god",
+    supportsOwnPhoto: false,
+    supportsSeed: false,
+    maxSizeLabel: "Ca. 2 megapiksler her",
+    speedLabel: "Ca. 40 sekunder",
+    variants: [
+      { id: "low", label: "Enkel kvalitet", usd: 0.025 },
+      { id: "high", label: "H\xF8y kvalitet", usd: 0.055 }
+    ],
+    sources: [
+      { label: "GPT Image 2.6 hos fal.ai", url: "https://fal.ai/models/openai/gpt-image-2.6/flare/text-to-image" },
+      { label: "Regler hos OpenAI", url: "https://openai.com/policies/usage-policies/" }
+    ]
+  },
+  ideogram: {
+    id: "ideogram",
+    name: "Ideogram 4.6",
+    maker: "Ideogram",
+    tagline: "F\xF8rstevalget n\xE5r bildet skal ha tekst.",
+    chooseWhen: "N\xE5r bildet skal ha tekst: plakat, invitasjon, kort eller skilt. Se over \xE6, \xF8 og \xE5.",
+    bestFor: ["Plakater, invitasjoner, kort og skilt", "Overskrifter og lengre tekst i bildet"],
+    weakerAt: ["Kan ikke endre egne bilder her", "Se over norsk tekst og \xE6, \xF8 og \xE5 f\xF8r du skriver ut"],
+    contentNote: "F\xF8lger fal.ai sine regler og filter.",
+    text: "sv\xE6rt god",
+    supportsOwnPhoto: false,
+    supportsSeed: true,
+    maxSizeLabel: "Ca. 2 megapiksler her",
+    speedLabel: "Ikke oppgitt",
+    variants: [
+      { id: "medium", label: "Standard", usd: 0.06 },
+      { id: "low", label: "Enkel kvalitet", usd: 0.03 },
+      { id: "high", label: "H\xF8y kvalitet", usd: 0.1 }
+    ],
+    sources: [{ label: "Ideogram 4.6 hos fal.ai", url: "https://fal.ai/models/ideogram/v4.6" }, FAL_RULES]
+  },
+  recraft: {
+    id: "recraft",
+    name: "Recraft V4.1",
+    maker: "Recraft",
+    tagline: "Laget for logo, ikoner og ren grafikk.",
+    chooseWhen: "N\xE5r du trenger en logo, et ikon eller en enkel tegning med rene farger.",
+    bestFor: ["Logoer, ikoner og merker", "Flate illustrasjoner med rene farger"],
+    weakerAt: ["Kan ikke endre egne bilder her", "Leverer et vanlig bilde her, ikke en vektorfil"],
+    contentNote: "F\xF8lger fal.ai sine regler og filter. Ikke bruk andres varemerker i egen logo.",
+    text: "god",
+    supportsOwnPhoto: false,
+    supportsSeed: false,
+    maxSizeLabel: "Ca. 1 megapiksel",
+    speedLabel: "Ikke oppgitt",
+    variants: [{ id: "standard", label: "Standard", usd: 0.035 }],
+    sources: [
+      { label: "Recraft V4.1 hos fal.ai", url: "https://fal.ai/models/fal-ai/recraft/v4.1/text-to-image" },
+      FAL_RULES
+    ]
+  },
+  seedream: {
+    id: "seedream",
+    name: "Seedream 5.5",
+    maker: "ByteDance",
+    tagline: "Mange piksler for pengene.",
+    chooseWhen: "N\xE5r bildet skal v\xE6re stort nok til utskrift, uten \xE5 koste mye.",
+    bestFor: ["Store bilder til utskrift", "Foto og illustrasjon til lav pris"],
+    weakerAt: ["Kan ikke endre egne bilder her", "Kan ikke gjenta n\xF8yaktig samme bilde med seed"],
+    contentNote: "F\xF8lger fal.ai sine regler og filter.",
+    text: "god",
+    supportsOwnPhoto: false,
+    supportsSeed: false,
+    maxSizeLabel: "Ca. 4 megapiksler her",
+    speedLabel: "Ikke oppgitt",
+    variants: [
+      { id: "standard", label: "Standard (2 MP)", usd: 0.03 },
+      { id: "large", label: "Stor (4 MP)", usd: 0.0525 }
+    ],
+    sources: [
+      { label: "Seedream 5.5 hos fal.ai", url: "https://fal.ai/models/bytedance/seedream/v5.5/text-to-image" },
+      FAL_RULES
+    ]
+  },
+  kontext: {
+    id: "kontext",
+    name: "FLUX.1 Kontext pro",
+    maker: "Black Forest Labs",
+    tagline: "Endrer bildet ditt og lar resten v\xE6re i fred.",
+    chooseWhen: "N\xE5r \xE9n ting skal endres, som bakgrunn, kl\xE6r eller lys, og ansiktet skal v\xE6re likt.",
+    bestFor: ["Bytte bakgrunn, kl\xE6r eller lys", "Beholde ansiktet i et portrett"],
+    weakerAt: ["Virker bare med et opplastet bilde", "Eldre modell enn Nano Banana 3 og FLUX 3"],
+    contentNote: "Black Forest Labs krever dokumentert samtykke f\xF8r ekte personer vises p\xE5 en intim, nedverdigende eller villedende m\xE5te.",
+    text: "god",
+    supportsOwnPhoto: true,
+    requiresOwnPhoto: true,
+    supportsSeed: true,
+    maxSizeLabel: "Ca. 1 megapiksel",
+    speedLabel: "Ikke oppgitt",
+    variants: [{ id: "standard", label: "Standard", usd: 0.04 }],
+    sources: [
+      { label: "Kontext hos fal.ai", url: "https://fal.ai/models/fal-ai/flux-pro/kontext" },
+      BFL_RULES
+    ]
+  }
+};
+function isImageModelId(value) {
+  return value === "auto" || typeof value === "string" && Object.hasOwn(IMAGE_MODELS, value);
+}
+function isPaidImageModel(id) {
+  return isImageModelId(id) && id !== "auto" && id !== "flux_free";
+}
+function getImageModelVariant(id, variantId) {
+  const { variants } = IMAGE_MODELS[id];
+  return variants.find((v) => v.id === variantId) ?? variants[0];
+}
+function usdToOre(usd) {
+  return Math.round(usd * USD_TO_NOK * 100);
+}
+function getImageModelCostOre(id, variantId) {
+  return isPaidImageModel(id) ? usdToOre(getImageModelVariant(id, variantId).usd) : 0;
+}
+
+// src/services/photoRestore/prompts.ts
+var RESTORE_MODEL = { id: "nano_banana", variantId: "2k" };
+var KEEP = "Keep every person's identity, face, expression, age, hair, body, pose and clothing exactly as in the photo. Do not add, remove or beautify anyone. Keep all text, the framing and the composition unchanged.";
+var RESTORE_PROMPTS = {
+  repair: `Restore this old photograph. Remove scratches, stains, creases, dust and paper texture, repair fading, and fill damaged areas to match their surroundings. This is a restoration, not a new picture. ${KEEP} Where a face is unclear, leave it soft instead of inventing features. If the photo is black and white, keep it black and white.`,
+  colorize: `Colorize this old photograph with natural, muted colors that fit the period. Change only the color. ${KEEP}`
+};
 
 // server/auth.ts
 function isRequestPinAuthorized(providedPin) {
@@ -73,6 +357,9 @@ function isRequestPinAuthorized(providedPin) {
   if (!providedPin) return false;
   return providedPin.trim() === required;
 }
+
+// server/photoRestore.ts
+var RESTORE_MODEL_PRICE_ORE = getImageModelCostOre(RESTORE_MODEL.id, RESTORE_MODEL.variantId);
 
 // agents/studio-graph/dictionary.ts
 function nw(pattern) {
@@ -432,6 +719,7 @@ var NORWEGIAN_INDICATOR_WORDS = nw(
 );
 
 // server/studioTools.ts
+var REMOVE_BG_PRICE_ORE = 2;
 async function fetchWithTimeout(url, init = {}, timeoutMs = 35e3) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -491,7 +779,7 @@ async function executeBackgroundRemoval(input) {
             ok: true,
             transparentPngDataUrl: pngDataUrl,
             providerUsed: "fal.ai \xB7 BiRefNet v2 Portrait",
-            costOre: 2
+            costOre: REMOVE_BG_PRICE_ORE
           };
         }
       }
@@ -565,6 +853,9 @@ async function executeBackgroundRemoval(input) {
   };
 }
 
+// server/jobPrices.ts
+var removeBgPriceOre = () => REMOVE_BG_PRICE_ORE;
+
 // server/vercel/httpUtil.ts
 var MAX_BODY_BYTES = 8 * 1024 * 1024;
 async function readJsonBody(req) {
@@ -606,13 +897,13 @@ async function handler(req, res) {
     return;
   }
   try {
-    const body = await withAccountKeys(req.headers, await readJsonBody(req));
-    const out = await executeBackgroundRemoval({
+    const body = await readJsonBody(req);
+    const out = await runWithAccountKeys(req.headers, {
       imageDataUrl: String(body.imageDataUrl || ""),
       falKey: body.falKey,
       hfToken: body.hfToken,
       accessPin: body.accessPin
-    });
+    }, removeBgPriceOre(), executeBackgroundRemoval);
     sendJson(res, 200, out);
   } catch (error) {
     sendJson(res, 200, {
