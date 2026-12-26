@@ -55,7 +55,8 @@ import {
 } from 'lucide-react';
 import { saveMedia } from '../services/saveImage';
 import { MoreOptions } from './MoreOptions';
-import { ImageModelPicker, imageModelBlockText, orderPriceLabel } from './ImageModelPicker';
+import { editPriceLabel, hasOtherPaidKey, orderPriceLabel } from './ImageModelPicker';
+import { ImageModelStep, StepHeading } from './ImageModelStep';
 import { QUICK_PROMPT_IDEAS } from '../data/presets';
 import { SynthesisProgressEvent } from '../services/imageEngine';
 import { isInteriorPrompt } from '../services/interiorBrief';
@@ -317,6 +318,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
   };
 
   const hasFalKey = Boolean(apiKeys.falKey?.trim()) || serverHasFalKey;
+  const hasPaidKey = hasFalKey || hasOtherPaidKey(apiKeys);
   const hasOwnPhoto = Boolean(studioForm.referenceImageDataUrl);
   const hasExplicitModel = studioForm.imageModel !== 'auto';
   const modelBlock = getImageModelBlock(studioForm.imageModel, { hasFalKey, hasOwnPhoto });
@@ -336,7 +338,9 @@ export const StudioView: React.FC<StudioViewProps> = ({
     orderPrice ??
     (autoModel && hasFalKey
       ? `Ca. ${formatOre(getImageModelCostOre(autoModel))} per bilde`
-      : QUALITY_TIERS[studioForm.qualityTier].badge.replace(/^0 kr$/, 'Gratis'));
+      : hasOwnPhoto
+        ? editPriceLabel(studioForm.qualityTier)
+        : QUALITY_TIERS[studioForm.qualityTier].badge.replace(/^0 kr$/, 'Gratis'));
 
   const chooseModel = (imageModel: ImageModelId, imageModelVariant?: string) =>
     setStudioForm((prev) => ({
@@ -546,48 +550,6 @@ export const StudioView: React.FC<StudioViewProps> = ({
               </div>
             </button>
           )}
-        </section>
-
-        <section className="space-y-2">
-          <h3 className="text-sm font-semibold text-zinc-200">Kvalitet og modell</h3>
-          <div className="flex flex-wrap items-center gap-2">
-                <ImageModelPicker
-                  value={studioForm.imageModel}
-                  variantId={studioForm.imageModelVariant}
-                  hasFalKey={hasFalKey}
-                  hasOwnPhoto={hasOwnPhoto}
-                  onChange={chooseModel}
-                  onAddKey={() => onNavigateTab('economy')}
-                />
-            {!orderPrice && (
-                  <select
-                    value={studioForm.qualityTier}
-                    onChange={(e) =>
-                      setStudioForm((prev) => ({
-                        ...prev,
-                        qualityTier: e.target.value as QualityTierId,
-                      }))
-                    }
-                    aria-label="Velg bildekvalitet"
-                    className="min-w-0 flex-1 bg-[#10131D] border border-white/[0.09] rounded-xl px-2.5 py-2 text-xs text-zinc-200 focus:outline-none focus:border-indigo-400"
-                  >
-                    {(Object.keys(QUALITY_TIERS) as QualityTierId[]).map(
-                      (tierId) => {
-                        const t = QUALITY_TIERS[tierId];
-                        return (
-                          <option
-                            key={tierId}
-                            value={tierId}
-                            className="bg-[#10131D]"
-                          >
-                            {t.label} ({t.badge})
-                          </option>
-                        );
-                      }
-                    )}
-                  </select>
-            )}
-          </div>
         </section>
 
         {/* 2. Stil & Sjanger */}
@@ -1483,8 +1445,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
           )}
           {/* SELVE SKRIVEFELTET – Rent, luftig og oversiktlig */}
           <div className="studio-surface rounded-2xl p-3.5 focus-within:ring-1 focus-within:ring-indigo-400/50 transition space-y-2.5">
-            <label htmlFor="studio-prompt" className="lg:sr-only block text-xl font-semibold text-white">
-              {hasOwnPhoto ? 'Hva vil du endre?' : 'Hva vil du lage?'}
+            <label htmlFor="studio-prompt" className="block text-xl lg:text-sm font-semibold text-white">
+              <StepHeading step={1}>{hasOwnPhoto ? 'Hva vil du endre?' : 'Hva vil du lage?'}</StepHeading>
             </label>
             {studioForm.referenceImageDataUrl && (
               <div className="lg:hidden flex items-center gap-3">
@@ -1569,30 +1531,23 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 );
               })()}
 
-            {hasExplicitModel && modelBlock && (
-              <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-amber-200">
-                <span>
-                  {IMAGE_MODELS[studioForm.imageModel as Exclude<ImageModelId, 'auto'>].name}:{' '}
-                  {imageModelBlockText(modelBlock)}.
-                </span>
-                {modelBlock === 'needs_key' && (
-                  <button
-                    type="button"
-                    onClick={() => onNavigateTab('economy')}
-                    className="underline underline-offset-2 hover:text-white"
-                  >
-                    Legg inn nøkkel
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => chooseModel('flux_free')}
-                  className="underline underline-offset-2 hover:text-white"
-                >
-                  Bruk gratis
-                </button>
-              </div>
-            )}
+            <div className="space-y-2 border-t border-white/[0.06] pt-3">
+              <h3 className="text-sm font-semibold text-white">
+                <StepHeading step={2}>Velg modell</StepHeading>
+              </h3>
+              <ImageModelStep
+                value={studioForm.imageModel}
+                variantId={studioForm.imageModelVariant}
+                qualityTier={studioForm.qualityTier}
+                priceText={priceText}
+                hasFalKey={hasFalKey}
+                hasPaidKey={hasPaidKey}
+                hasOwnPhoto={hasOwnPhoto}
+                onChange={chooseModel}
+                onChangeTier={(qualityTier) => setStudioForm((prev) => ({ ...prev, qualityTier }))}
+                onAddKey={() => onNavigateTab('economy')}
+              />
+            </div>
             {suggestedModel && (
               <p className="text-xs text-zinc-400">
                 Oppsettet passer godt til {IMAGE_MODELS[suggestedModel].name}.{' '}
@@ -1632,12 +1587,11 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   className={`${toolClass} max-lg:col-span-2 max-lg:justify-between lg:hidden`}
                 >
                   Flere valg
-                  <span className="text-xs font-normal text-zinc-400">Stil, format, kvalitet</span>
+                  <span className="text-xs font-normal text-zinc-400">Stil, format, lys</span>
                 </button>
               </div>
 
               <div className="w-full lg:w-auto flex flex-wrap items-center gap-2">
-                <span className="text-sm text-zinc-300">{priceText}</span>
                 <button
                   type="button"
                   disabled={isGenerating || !studioForm.prompt.trim() || Boolean(modelBlock)}

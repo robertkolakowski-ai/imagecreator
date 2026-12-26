@@ -9,6 +9,7 @@ import {
   getImageModelCostOre,
   IMAGE_MODELS,
   IMAGE_MODEL_ORDER,
+  imageModelsFor,
   isPaidImageModel,
 } from '../agents/studio-graph/imageModels';
 import type { AspectRatioId, ImageModelId, StudioGenerationRequest } from '../agents/types';
@@ -233,4 +234,12 @@ test('automatisk faller tilbake til FLUX med riktig navn og pris', async () => {
   assert.equal(out.ok, true);
   assert.match(out.providerUsed ?? '', /FLUX 1\.1/);
   assert.equal(out.actualCostOre, 38);
+});
+
+test('modellsteget viser bare modeller som passer til oppgaven', () => {
+  const edit = imageModelsFor(true);
+  assert.deepEqual(edit, ['flux_free', 'flux3', 'nano_banana', 'kontext']);
+  const create = imageModelsFor(false);
+  assert.ok(!create.includes('kontext'));
+  assert.ok(create.includes('ideogram'));
 });

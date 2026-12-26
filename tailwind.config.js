@@ -20,6 +20,13 @@ export default {
           700: '#22283B',
         },
       },
+      keyframes: {
+        dropdown: {
+          from: { opacity: '0', transform: 'translateY(-6px)' },
+          to: { opacity: '1', transform: 'none' },
+        },
+      },
+      animation: { dropdown: 'dropdown 160ms ease-out' },
       boxShadow: {
         'studio-panel': '0 0 0 1px rgba(255,255,255,0.07), 0 18px 40px -12px rgba(0,0,0,0.65)',
         'studio-glow': '0 0 0 1px rgba(99,102,241,0.35), 0 0 28px -4px rgba(99,102,241,0.28)',

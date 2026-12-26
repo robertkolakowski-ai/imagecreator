@@ -244,6 +244,13 @@ export const IMAGE_MODEL_ORDER: Array<Exclude<ImageModelId, 'auto'>> = [
   'kontext',
 ];
 
+/** Modellene som passer til oppgaven: å endre et eget bilde, eller å lage et nytt. */
+export function imageModelsFor(hasOwnPhoto: boolean): Array<Exclude<ImageModelId, 'auto'>> {
+  return IMAGE_MODEL_ORDER.filter((id) =>
+    hasOwnPhoto ? IMAGE_MODELS[id].supportsOwnPhoto : !IMAGE_MODELS[id].requiresOwnPhoto
+  );
+}
+
 export function isImageModelId(value: unknown): value is ImageModelId {
   return value === 'auto' || (typeof value === 'string' && Object.hasOwn(IMAGE_MODELS, value));
 }

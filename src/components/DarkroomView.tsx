@@ -17,6 +17,7 @@ import {
   Wand2,
 } from 'lucide-react';
 import { ImageChooser } from './ImageChooser';
+import { StepHeading } from './ImageModelStep';
 import { MoreOptions } from './MoreOptions';
 import { saveMedia } from '../services/saveImage';
 import {
@@ -47,6 +48,9 @@ interface DarkroomViewProps {
   onSelectItem: (item: StudioImageItem) => void;
   onAddPhoto: (file: File) => Promise<void>;
   onEditWithWords: (item: StudioImageItem, prompt: string) => Promise<StudioImageItem | null>;
+  /** Steget «Velg modell» for endring med ord. */
+  modelStep: React.ReactNode;
+  modelBlocked: boolean;
   isGenerating: boolean;
   progressMessage?: string;
   generationError?: string | null;
@@ -89,6 +93,8 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
   onSelectItem,
   onAddPhoto,
   onEditWithWords,
+  modelStep,
+  modelBlocked,
   isGenerating,
   progressMessage,
   generationError,
@@ -378,7 +384,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
   };
 
   const handleEditWithWords = async () => {
-    if (!wordsPrompt.trim() || isGenerating) return;
+    if (!wordsPrompt.trim() || isGenerating || modelBlocked) return;
     const created = await onEditWithWords(item, wordsPrompt.trim());
     if (created) {
       setWordsPrompt('');
@@ -622,7 +628,9 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
         {toolTab === 'words' && (
           <div className="space-y-4">
             <label className="block space-y-2">
-              <span className="block text-base font-semibold text-white">Hva vil du endre?</span>
+              <span className="block text-base font-semibold text-white">
+                <StepHeading step={1}>Hva vil du endre?</StepHeading>
+              </span>
               <textarea
                 rows={3}
                 value={wordsPrompt}
@@ -643,10 +651,16 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
                 </button>
               ))}
             </div>
+            <div className="space-y-2">
+              <h3 className="text-base font-semibold text-white">
+                <StepHeading step={2}>Velg modell</StepHeading>
+              </h3>
+              {modelStep}
+            </div>
             <button
               type="button"
               onClick={() => void handleEditWithWords()}
-              disabled={isGenerating || !wordsPrompt.trim()}
+              disabled={isGenerating || !wordsPrompt.trim() || modelBlocked}
               className="w-full min-h-12 rounded-xl bg-indigo-600 px-4 py-3 text-base font-semibold text-white hover:bg-indigo-500 disabled:opacity-45"
             >
               {isGenerating ? 'Endrer bildet…' : 'Endre bildet'}
@@ -659,7 +673,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
               Lagre bildet
             </button>
             <button type="button" onClick={() => onOpenInStudio(item)} className="w-full text-sm text-zinc-300 underline underline-offset-4 hover:text-white">
-              Velg stil, format, modell og kvalitet selv
+              Velg stil og format selv
             </button>
           </div>
         )}

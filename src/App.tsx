@@ -1,10 +1,12 @@
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { IMAGE_MODELS } from '@agents/studio-graph/imageModels';
+import { getImageModelBlock, IMAGE_MODELS } from '@agents/studio-graph/imageModels';
 import { StudioGenerationRequest } from '@agents/types';
 import type { DarkroomToolTab } from './components/DarkroomView';
 import { AccountMenu, AccountStatusBar } from './components/AccountMenu';
 import { AuthProvider, useAuth } from './components/AuthProvider';
 import { GuestLibraryBanner } from './components/GuestLibraryBanner';
+import { editPriceLabel, hasOtherPaidKey, orderPriceLabel } from './components/ImageModelPicker';
+import { ImageModelStep } from './components/ImageModelStep';
 import { StudioFormState, StudioView } from './components/StudioView';
 import { HelpView } from './components/HelpView';
 import { MeView } from './components/MeView';
@@ -654,9 +656,14 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
     setSelectedId(item.id);
   };
 
+  // Modellen fra Lag følger med til Endre når den kan endre bilder.
+  const editModel =
+    studioForm.imageModel !== 'auto' && IMAGE_MODELS[studioForm.imageModel].supportsOwnPhoto
+      ? studioForm.imageModel
+      : 'auto';
+  const hasFalKey = Boolean(apiKeys.falKey?.trim()) || serverHasFalKey;
+
   const handleEditWithWords = async (item: StudioImageItem, prompt: string) => {
-    const model = studioForm.imageModel;
-    const canEdit = model !== 'auto' && IMAGE_MODELS[model].supportsOwnPhoto;
     return handleGenerate({
       prompt,
       genre: item.genre,
@@ -664,9 +671,9 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
       aspectRatio: item.aspectRatio,
       lens: 'auto',
       lighting: 'auto',
-      specialistModel: canEdit ? 'auto' : 'flux_kontext_edit',
-      imageModel: canEdit ? model : 'auto',
-      imageModelVariant: canEdit ? studioForm.imageModelVariant : undefined,
+      specialistModel: editModel === 'auto' ? 'flux_kontext_edit' : 'auto',
+      imageModel: editModel,
+      imageModelVariant: editModel === 'auto' ? undefined : studioForm.imageModelVariant,
       magicPrompt: true,
       creativity: studioForm.creativity,
       batchCount: 1,
@@ -863,6 +870,26 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
             onSelectItem={(it) => setSelectedId(it.id)}
             onAddPhoto={handleAddPhoto}
             onEditWithWords={handleEditWithWords}
+            modelBlocked={Boolean(getImageModelBlock(editModel, { hasFalKey, hasOwnPhoto: true }))}
+            modelStep={
+              <ImageModelStep
+                value={editModel}
+                variantId={studioForm.imageModelVariant}
+                qualityTier={studioForm.qualityTier}
+                priceText={
+                  orderPriceLabel(editModel, studioForm.imageModelVariant, 1) ??
+                  editPriceLabel(studioForm.qualityTier)
+                }
+                hasFalKey={hasFalKey}
+                hasPaidKey={hasFalKey || hasOtherPaidKey(apiKeys)}
+                hasOwnPhoto
+                onChange={(imageModel, imageModelVariant) =>
+                  setStudioForm((prev) => ({ ...prev, imageModel, imageModelVariant, specialistModel: 'auto' }))
+                }
+                onChangeTier={(qualityTier) => setStudioForm((prev) => ({ ...prev, qualityTier }))}
+                onAddKey={() => setActiveTab('economy')}
+              />
+            }
             isGenerating={isGenerating}
             progressMessage={progressEvent?.message}
             generationError={generationError}
@@ -889,7 +916,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
           <RestoreView
             items={allItems}
             apiKeys={apiKeys}
-            hasFalKey={Boolean(apiKeys.falKey?.trim()) || serverHasFalKey}
+            hasFalKey={hasFalKey}
             onSave={handleSaveDarkroomCopy}
             onRecordCostNok={(nok) =>
               setTotalSpentNok((prev) => Number((prev + nok).toFixed(2)))
