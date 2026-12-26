@@ -1,10 +1,12 @@
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { IMAGE_MODELS } from '@agents/studio-graph/imageModels';
+import { getImageModelBlock, imageModelsFor, tierForImageModel } from '@agents/studio-graph/imageModels';
 import { StudioGenerationRequest } from '@agents/types';
 import type { DarkroomToolTab } from './components/DarkroomView';
 import { AccountMenu, AccountStatusBar } from './components/AccountMenu';
 import { AuthProvider, useAuth } from './components/AuthProvider';
 import { GuestLibraryBanner } from './components/GuestLibraryBanner';
+import { createPriceLabel, editPriceLabel, hasOtherPaidKey, orderPriceLabel } from './components/ImageModelPicker';
+import { type ImageModelChoice, ImageModelStep } from './components/ImageModelStep';
 import { StudioFormState, StudioView } from './components/StudioView';
 import { HelpView } from './components/HelpView';
 import { MeView } from './components/MeView';
@@ -55,6 +57,9 @@ import {
 } from './types/studio';
 
 // Tunge visninger lastes for seg (code-splitting) slik at første last er rask.
+const ApiKeySetupGuide = lazyView(() =>
+  import('./components/ApiKeySetupGuide').then((m) => ({ default: m.ApiKeySetupGuide }))
+);
 const AgentGraphView = lazyView(() =>
   import('./components/AgentGraphView').then((m) => ({ default: m.AgentGraphView }))
 );
@@ -353,6 +358,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
     referenceImageDataUrl: null,
   });
 
+  const [keyGuideOpen, setKeyGuideOpen] = useState(false);
   const [uploadPromptBanner, setUploadPromptBanner] = useState(false);
 
   const [isGenerating, setIsGenerating] = useState(false);
@@ -654,19 +660,54 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
     setSelectedId(item.id);
   };
 
+  const hasFalKey = Boolean(apiKeys.falKey?.trim()) || serverHasFalKey;
+
+  /** Modellen velges én gang og følger med mellom oppgavene, så lenge den passer til dem. */
+  const modelChoiceFor = (hasOwnPhoto: boolean): ImageModelChoice => {
+    const chosen = studioForm.imageModel;
+    const imageModel = chosen !== 'auto' && imageModelsFor(hasOwnPhoto).includes(chosen) ? chosen : 'auto';
+    return {
+      imageModel,
+      imageModelVariant: imageModel === 'auto' ? undefined : studioForm.imageModelVariant,
+      qualityTier: tierForImageModel(imageModel, studioForm.qualityTier),
+      blocked: Boolean(getImageModelBlock(imageModel, { hasFalKey, hasOwnPhoto })),
+    };
+  };
+  const renderModelStep = (hasOwnPhoto: boolean) => {
+    const { imageModel, imageModelVariant } = modelChoiceFor(hasOwnPhoto);
+    return (
+      <ImageModelStep
+        value={imageModel}
+        variantId={imageModelVariant}
+        qualityTier={studioForm.qualityTier}
+        priceText={
+          orderPriceLabel(imageModel, imageModelVariant, 1) ??
+          (hasOwnPhoto ? editPriceLabel(studioForm.qualityTier) : createPriceLabel(studioForm.qualityTier))
+        }
+        hasFalKey={hasFalKey}
+        hasPaidKey={hasFalKey || hasOtherPaidKey(apiKeys)}
+        hasOwnPhoto={hasOwnPhoto}
+        onChange={(id, variant) =>
+          setStudioForm((prev) => ({ ...prev, imageModel: id, imageModelVariant: variant, specialistModel: 'auto' }))
+        }
+        onChangeTier={(qualityTier) => setStudioForm((prev) => ({ ...prev, qualityTier }))}
+        onAddKey={() => setKeyGuideOpen(true)}
+      />
+    );
+  };
+
   const handleEditWithWords = async (item: StudioImageItem, prompt: string) => {
-    const model = studioForm.imageModel;
-    const canEdit = model !== 'auto' && IMAGE_MODELS[model].supportsOwnPhoto;
+    const { imageModel, imageModelVariant, qualityTier } = modelChoiceFor(true);
     return handleGenerate({
       prompt,
       genre: item.genre,
-      qualityTier: studioForm.qualityTier,
+      qualityTier,
       aspectRatio: item.aspectRatio,
       lens: 'auto',
       lighting: 'auto',
-      specialistModel: canEdit ? 'auto' : 'flux_kontext_edit',
-      imageModel: canEdit ? model : 'auto',
-      imageModelVariant: canEdit ? studioForm.imageModelVariant : undefined,
+      specialistModel: imageModel === 'auto' ? 'flux_kontext_edit' : 'auto',
+      imageModel,
+      imageModelVariant,
       magicPrompt: true,
       creativity: studioForm.creativity,
       batchCount: 1,
@@ -760,7 +801,9 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
             items={allItems}
             selectedItem={selectedItem}
             apiKeys={apiKeys}
-            onSaveApiKeys={(next) => setApiKeys(next)}
+            modelChoiceFor={modelChoiceFor}
+            renderModelStep={renderModelStep}
+            onOpenKeyGuide={() => setKeyGuideOpen(true)}
             onGeneratePortrait={handleGenerate}
             isGenerating={isGenerating}
             progressMessage={progressEvent?.message}
@@ -776,6 +819,8 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
             selectedItem={selectedItem}
             onSelectItem={(item) => setSelectedId(item.id)}
             apiKeys={apiKeys}
+            hasFalKey={hasFalKey}
+            onAddKey={() => setKeyGuideOpen(true)}
             onRecordCostNok={(nok) =>
               setTotalSpentNok((prev) => Number((prev + nok).toFixed(2)))
             }
@@ -789,11 +834,13 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
             cloudSaved={cloudReady}
             pulledVersion={projectsPulled}
             onProjectsChanged={() => setProjectsChanged((n) => n + 1)}
+            renderModelStep={renderModelStep}
             onOpenStudio={(image, prompt) => {
+            const { imageModel, imageModelVariant } = modelChoiceFor(Boolean(image));
             setStudioForm((prev) => ({
               ...prev, prompt, referenceImageDataUrl: image, genre: 'architecture',
-              specialistModel: image ? 'flux_kontext_edit' : 'auto',
-              imageModel: 'auto',
+              specialistModel: image && imageModel === 'auto' ? 'flux_kontext_edit' : 'auto',
+              imageModel, imageModelVariant,
               lens: 'auto', lighting: 'auto',
             }));
             setActiveTab('studio');
@@ -863,6 +910,8 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
             onSelectItem={(it) => setSelectedId(it.id)}
             onAddPhoto={handleAddPhoto}
             onEditWithWords={handleEditWithWords}
+            modelChoice={modelChoiceFor(true)}
+            modelStep={renderModelStep(true)}
             isGenerating={isGenerating}
             progressMessage={progressEvent?.message}
             generationError={generationError}
@@ -889,7 +938,8 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
           <RestoreView
             items={allItems}
             apiKeys={apiKeys}
-            hasFalKey={Boolean(apiKeys.falKey?.trim()) || serverHasFalKey}
+            hasFalKey={hasFalKey}
+            onAddKey={() => setKeyGuideOpen(true)}
             onSave={handleSaveDarkroomCopy}
             onRecordCostNok={(nok) =>
               setTotalSpentNok((prev) => Number((prev + nok).toFixed(2)))
@@ -928,6 +978,11 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
         </ViewErrorBoundary>
       </div>
 
+      {keyGuideOpen && (
+        <Suspense fallback={null}>
+          <ApiKeySetupGuide apiKeys={apiKeys} onSaveApiKeys={setApiKeys} onCloseModal={() => setKeyGuideOpen(false)} />
+        </Suspense>
+      )}
       <MobileNav activeTab={activeTab} onSelectTab={setActiveTab} />
       <UndoDeleteToast
         count={deletedItems.length}

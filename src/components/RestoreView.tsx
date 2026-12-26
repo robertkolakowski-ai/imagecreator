@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { IMAGE_MODELS, getImageModelCostOre } from '@agents/studio-graph/imageModels';
+import { getImageModelBlock, IMAGE_MODELS, isPaidImageModel } from '@agents/studio-graph/imageModels';
+import type { ImageModelId } from '@agents/types';
 import { cleanOnDevice, removeSpot, restoreWithAi, type Rendered } from '../services/photoRestore';
 import type { CleanSettings } from '../services/photoRestore/clean';
 import { RESTORE_MODEL, type RestoreTask } from '../services/photoRestore/prompts';
@@ -14,12 +15,16 @@ import {
 } from '../types/studio';
 import { CornerPicker } from './CornerPicker';
 import { ImageChooser } from './ImageChooser';
+import { orderPriceLabel } from './ImageModelPicker';
+import { ImageModelStep } from './ImageModelStep';
+import { StepHeading } from './ModelDropdown';
 import { MoreOptions } from './MoreOptions';
 
 interface RestoreViewProps {
   items: StudioImageItem[];
   apiKeys: ProviderApiKeys;
   hasFalKey: boolean;
+  onAddKey: () => void;
   onSave: (
     base: StudioImageItem,
     dataUrl: string,
@@ -70,7 +75,7 @@ const PhotoTips: React.FC = () => (
   </ul>
 );
 
-export const RestoreView: React.FC<RestoreViewProps> = ({ items, apiKeys, hasFalKey, onSave, onRecordCostNok }) => {
+export const RestoreView: React.FC<RestoreViewProps> = ({ items, apiKeys, hasFalKey, onAddKey, onSave, onRecordCostNok }) => {
   const [photo, setPhoto] = useState<StudioImageItem | null>(null);
   const [corners, setCorners] = useState<Corners>(FULL_FRAME);
   const [settings, setSettings] = useState<CleanSettings | null>(null);
@@ -80,6 +85,7 @@ export const RestoreView: React.FC<RestoreViewProps> = ({ items, apiKeys, hasFal
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showBefore, setShowBefore] = useState(false);
+  const [pickedModel, setPickedModel] = useState<{ id: ImageModelId; variantId?: string } | null>(null);
   const [spotMode, setSpotMode] = useState(false);
   const [spotSize, setSpotSize] = useState(3);
   const topRef = useRef<HTMLDivElement>(null);
@@ -119,6 +125,9 @@ export const RestoreView: React.FC<RestoreViewProps> = ({ items, apiKeys, hasFal
       if (photoIdRef.current === id) setBusy(null);
     }
   };
+
+  const model = pickedModel ?? (hasFalKey ? RESTORE_MODEL : { id: 'flux_free' as const });
+  const modelBlocked = Boolean(getImageModelBlock(model.id, { hasFalKey, hasOwnPhoto: true }));
 
   if (!photo) {
     return (
@@ -186,7 +195,7 @@ export const RestoreView: React.FC<RestoreViewProps> = ({ items, apiKeys, hasFal
 
   const runAi = (task: RestoreTask) =>
     run(TASK_TEXT[task].busy, async () => {
-      const result = await restoreWithAi(draft.dataUrl, task, apiKeys);
+      const result = await restoreWithAi(draft.dataUrl, task, model, apiKeys);
       if (result.costOre > 0) onRecordCostNok(result.costOre / 100);
       const number = drafts.filter((d) => d.label.startsWith(TASK_TEXT[task].label)).length + 1;
       const label = `${TASK_TEXT[task].label} ${number}`;
@@ -218,9 +227,9 @@ export const RestoreView: React.FC<RestoreViewProps> = ({ items, apiKeys, hasFal
     if (last) updateDraft({ ...last, saved: false, undo: draft.undo.slice(0, -1) });
   };
 
-  const price = hasFalKey
-    ? `Koster ca. ${getImageModelCostOre(RESTORE_MODEL.id, RESTORE_MODEL.variantId)} øre per forslag. Bildet sendes til ${IMAGE_MODELS[RESTORE_MODEL.id].maker} via fal.ai.`
-    : 'Gratis. Bildet sendes til en åpen tjeneste hos Hugging Face, og det kan være kø.';
+  const provider = isPaidImageModel(model.id)
+    ? `Bildet sendes til ${IMAGE_MODELS[model.id].maker} via fal.ai.`
+    : 'Bildet sendes til en åpen tjeneste hos Hugging Face, og det kan være kø.';
 
   return (
     <main ref={topRef} className="mx-auto max-w-6xl scroll-mt-20 px-4 py-6">
@@ -317,14 +326,35 @@ export const RestoreView: React.FC<RestoreViewProps> = ({ items, apiKeys, hasFal
 
           <section className="space-y-3 rounded-2xl bg-[#141824] p-4">
             <h3 className="text-sm font-semibold text-white">Når noe er ødelagt</h3>
+            <div className="space-y-2">
+              <h4 className="text-sm font-medium text-white">
+                <StepHeading step={1}>Velg modell</StepHeading>
+              </h4>
+              <ImageModelStep
+                hideAuto
+                hasOwnPhoto
+                value={model.id}
+                variantId={model.variantId}
+                qualityTier="free"
+                priceText={orderPriceLabel(model.id, model.variantId, 1) ?? ''}
+                hasFalKey={hasFalKey}
+                hasPaidKey={hasFalKey}
+                onChange={(id, variantId) => setPickedModel({ id, variantId })}
+                onChangeTier={() => {}}
+                onAddKey={onAddKey}
+              />
+            </div>
+            <h4 className="text-sm font-medium text-white">
+              <StepHeading step={2}>Velg hva AI skal gjøre</StepHeading>
+            </h4>
             <div className="grid grid-cols-2 gap-2">
               {(['repair', 'colorize'] as const).map((task) => (
-                <button key={task} type="button" disabled={Boolean(busy)} onClick={() => void runAi(task)} className={secondaryClass}>
+                <button key={task} type="button" disabled={Boolean(busy) || modelBlocked} onClick={() => void runAi(task)} className={secondaryClass}>
                   {TASK_TEXT[task].button}
                 </button>
               ))}
             </div>
-            <p className="text-xs text-zinc-400">{price} Lag gjerne flere, og velg det beste. Fargene er gjetning.</p>
+            <p className="text-xs text-zinc-400">{provider} Lag gjerne flere, og velg det beste. Fargene er gjetning.</p>
           </section>
 
           <MoreOptions title="Juster rensingen">

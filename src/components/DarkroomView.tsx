@@ -17,6 +17,8 @@ import {
   Wand2,
 } from 'lucide-react';
 import { ImageChooser } from './ImageChooser';
+import type { ImageModelChoice } from './ImageModelStep';
+import { StepHeading } from './ModelDropdown';
 import { MoreOptions } from './MoreOptions';
 import { saveMedia } from '../services/saveImage';
 import {
@@ -47,6 +49,9 @@ interface DarkroomViewProps {
   onSelectItem: (item: StudioImageItem) => void;
   onAddPhoto: (file: File) => Promise<void>;
   onEditWithWords: (item: StudioImageItem, prompt: string) => Promise<StudioImageItem | null>;
+  /** Steget «Velg modell», felles for «Beskriv» og «Mal over». */
+  modelStep: React.ReactNode;
+  modelChoice: ImageModelChoice;
   isGenerating: boolean;
   progressMessage?: string;
   generationError?: string | null;
@@ -89,6 +94,8 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
   onSelectItem,
   onAddPhoto,
   onEditWithWords,
+  modelStep,
+  modelChoice,
   isGenerating,
   progressMessage,
   generationError,
@@ -202,7 +209,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
   };
 
   const handleRunBrushInpaint = async () => {
-    if (!maskCanvasRef.current || inpaintRunning) return;
+    if (!maskCanvasRef.current || inpaintRunning || modelChoice.blocked) return;
     if (!inpaintPromptNo.trim()) {
       setToolError('Skriv hva du vil endre i det malte området først.');
       return;
@@ -215,6 +222,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
         maskCanvasRef.current,
         inpaintPromptNo,
         item.genre,
+        modelChoice,
         apiKeys,
         (msg) => setInpaintStatus(msg)
       );
@@ -378,7 +386,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
   };
 
   const handleEditWithWords = async () => {
-    if (!wordsPrompt.trim() || isGenerating) return;
+    if (!wordsPrompt.trim() || isGenerating || modelChoice.blocked) return;
     const created = await onEditWithWords(item, wordsPrompt.trim());
     if (created) {
       setWordsPrompt('');
@@ -622,7 +630,9 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
         {toolTab === 'words' && (
           <div className="space-y-4">
             <label className="block space-y-2">
-              <span className="block text-base font-semibold text-white">Hva vil du endre?</span>
+              <span className="block text-base font-semibold text-white">
+                <StepHeading step={1}>Hva vil du endre?</StepHeading>
+              </span>
               <textarea
                 rows={3}
                 value={wordsPrompt}
@@ -643,10 +653,16 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
                 </button>
               ))}
             </div>
+            <div className="space-y-2">
+              <h3 className="text-base font-semibold text-white">
+                <StepHeading step={2}>Velg modell</StepHeading>
+              </h3>
+              {modelStep}
+            </div>
             <button
               type="button"
               onClick={() => void handleEditWithWords()}
-              disabled={isGenerating || !wordsPrompt.trim()}
+              disabled={isGenerating || !wordsPrompt.trim() || modelChoice.blocked}
               className="w-full min-h-12 rounded-xl bg-indigo-600 px-4 py-3 text-base font-semibold text-white hover:bg-indigo-500 disabled:opacity-45"
             >
               {isGenerating ? 'Endrer bildet…' : 'Endre bildet'}
@@ -659,7 +675,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
               Lagre bildet
             </button>
             <button type="button" onClick={() => onOpenInStudio(item)} className="w-full text-sm text-zinc-300 underline underline-offset-4 hover:text-white">
-              Velg stil, format, modell og kvalitet selv
+              Velg stil og format selv
             </button>
           </div>
         )}
@@ -667,16 +683,11 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
         {/* === MODUS 2: PENSEL-REDIGERING (INPAINTING) === */}
         {toolTab === 'inpaint' && (
           <div className="space-y-4">
-            <div className="p-3.5 rounded-2xl bg-indigo-500/10 border border-indigo-400/30 space-y-1.5">
-              <div className="text-xs font-semibold text-white flex items-center gap-1.5">
-                <Brush className="w-4 h-4 text-indigo-400" />
-                <span>Mal over det du vil endre</span>
-              </div>
-              <p className="text-[11px] text-zinc-300 leading-relaxed">
-                1. Mal over stedet i bildet.
-                <br />
-                2. Skriv hva som skal skje der. Resten av bildet blir som det er.
-              </p>
+            <div className="space-y-1">
+              <h3 className="text-base font-semibold text-white">
+                <StepHeading step={1}>Mal over det du vil endre</StepHeading>
+              </h3>
+              <p className="text-xs text-zinc-400">Resten av bildet blir som det er.</p>
             </div>
 
             {/* Penselstørrelse & Viskelær */}
@@ -718,10 +729,11 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
 
             {/* Hva skal endres */}
             <div className="space-y-2 pt-2 border-t border-white/[0.06]">
-              <label className="block text-xs font-semibold text-zinc-200">
-                Hva vil du endre i det malte feltet?
+              <label htmlFor="inpaint-prompt" className="block text-base font-semibold text-white">
+                <StepHeading step={2}>Hva skal skje der?</StepHeading>
               </label>
               <textarea
+                id="inpaint-prompt"
                 rows={3}
                 value={inpaintPromptNo}
                 onChange={(e) => setInpaintPromptNo(e.target.value)}
@@ -747,9 +759,16 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
               </div>
             </div>
 
+            <div className="space-y-2">
+              <h3 className="text-base font-semibold text-white">
+                <StepHeading step={3}>Velg modell</StepHeading>
+              </h3>
+              {modelStep}
+            </div>
+
             <button
               onClick={handleRunBrushInpaint}
-              disabled={inpaintRunning || !hasMaskStrokes}
+              disabled={inpaintRunning || !hasMaskStrokes || modelChoice.blocked}
               className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-400 hover:to-violet-500 disabled:opacity-45 text-white text-xs font-semibold flex items-center justify-center gap-2 shadow-lg"
             >
               {inpaintRunning ? (

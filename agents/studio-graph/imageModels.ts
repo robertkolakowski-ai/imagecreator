@@ -21,6 +21,10 @@ export interface ImageModelSpec {
   name: string;
   maker: string;
   tagline: string;
+  /** Når du bør velge modellen. Vises i steget «Velg modell». */
+  chooseWhen: string;
+  /** Egen tekst når oppgaven er å endre et bilde. */
+  chooseWhenEditing?: string;
   bestFor: string[];
   weakerAt: string[];
   /** Hva som skiller innholdsreglene fra fellesreglene i COMMON_CONTENT_RULES. */
@@ -67,6 +71,8 @@ export const IMAGE_MODELS: Record<Exclude<ImageModelId, 'auto'>, ImageModelSpec>
     name: 'FLUX.1 schnell',
     maker: 'Black Forest Labs',
     tagline: 'Gratis. Fin til å prøve ut ideer.',
+    chooseWhen: 'Prøv ut ideer uten å betale. Tekst, hender og mange personer blir ofte feil.',
+    chooseWhenEditing: 'Endrer bildet uten å koste noe. Kan være treg, eller opptatt når mange bruker den.',
     bestFor: ['Raske utkast', 'Enkle motiver, landskap og stemning'],
     weakerAt: [
       'Tekst i bildet blir ofte feil',
@@ -88,6 +94,8 @@ export const IMAGE_MODELS: Record<Exclude<ImageModelId, 'auto'>, ImageModelSpec>
     name: 'FLUX 3',
     maker: 'Black Forest Labs',
     tagline: 'Naturtro bilder med god kontroll på komposisjonen.',
+    chooseWhen: 'Når bildet skal se ut som et ekte foto: portrett, natur eller en bestemt komposisjon.',
+    chooseWhenEditing: 'Når det endrede bildet fortsatt skal se ut som et ekte foto.',
     bestFor: ['Fotorealisme, portrett og natur', 'Scener der plasseringen betyr noe', 'Endre egne bilder'],
     weakerAt: ['Kan ikke gjenta nøyaktig samme bilde med seed'],
     contentNote:
@@ -108,6 +116,8 @@ export const IMAGE_MODELS: Record<Exclude<ImageModelId, 'auto'>, ImageModelSpec>
     name: 'Nano Banana 3',
     maker: 'Google',
     tagline: 'Allsidig, og sterk på å endre egne bilder.',
+    chooseWhen: 'Allsidig. Forstår lange beskrivelser og klarer litt tekst. Bruker rundt 20 sekunder.',
+    chooseWhenEditing: 'Når du vil endre flere ting samtidig. Forstår vanlige ord og lange beskrivelser.',
     bestFor: ['Endre egne bilder med vanlige ord', 'Lange og sammensatte beskrivelser', 'Bilder med litt tekst'],
     weakerAt: ['Bruker rundt 20 sekunder', 'Prisen varierer litt fra bilde til bilde'],
     contentNote:
@@ -131,6 +141,7 @@ export const IMAGE_MODELS: Record<Exclude<ImageModelId, 'auto'>, ImageModelSpec>
     name: 'GPT Image 2.6',
     maker: 'OpenAI',
     tagline: 'God på å følge detaljerte instrukser.',
+    chooseWhen: 'Når mange bestemte ting skal være med, eller til infografikk og tegneserier. Er treg.',
     bestFor: ['Mange bestemte ting i samme bilde', 'Infografikk, tegneserier og forklarende bilder'],
     weakerAt: ['Treg, og høy kvalitet kan ta nær ett minutt', 'Kan ikke gjenta nøyaktig samme bilde med seed'],
     contentNote:
@@ -154,6 +165,7 @@ export const IMAGE_MODELS: Record<Exclude<ImageModelId, 'auto'>, ImageModelSpec>
     name: 'Ideogram 4.6',
     maker: 'Ideogram',
     tagline: 'Førstevalget når bildet skal ha tekst.',
+    chooseWhen: 'Når bildet skal ha tekst: plakat, invitasjon, kort eller skilt. Se over æ, ø og å.',
     bestFor: ['Plakater, invitasjoner, kort og skilt', 'Overskrifter og lengre tekst i bildet'],
     weakerAt: ['Kan ikke endre egne bilder her', 'Se over norsk tekst og æ, ø og å før du skriver ut'],
     contentNote: 'Følger fal.ai sine regler og filter.',
@@ -174,6 +186,7 @@ export const IMAGE_MODELS: Record<Exclude<ImageModelId, 'auto'>, ImageModelSpec>
     name: 'Recraft V4.1',
     maker: 'Recraft',
     tagline: 'Laget for logo, ikoner og ren grafikk.',
+    chooseWhen: 'Når du trenger en logo, et ikon eller en enkel tegning med rene farger.',
     bestFor: ['Logoer, ikoner og merker', 'Flate illustrasjoner med rene farger'],
     weakerAt: ['Kan ikke endre egne bilder her', 'Leverer et vanlig bilde her, ikke en vektorfil'],
     contentNote: 'Følger fal.ai sine regler og filter. Ikke bruk andres varemerker i egen logo.',
@@ -193,6 +206,7 @@ export const IMAGE_MODELS: Record<Exclude<ImageModelId, 'auto'>, ImageModelSpec>
     name: 'Seedream 5.5',
     maker: 'ByteDance',
     tagline: 'Mange piksler for pengene.',
+    chooseWhen: 'Når bildet skal være stort nok til utskrift, uten å koste mye.',
     bestFor: ['Store bilder til utskrift', 'Foto og illustrasjon til lav pris'],
     weakerAt: ['Kan ikke endre egne bilder her', 'Kan ikke gjenta nøyaktig samme bilde med seed'],
     contentNote: 'Følger fal.ai sine regler og filter.',
@@ -215,6 +229,7 @@ export const IMAGE_MODELS: Record<Exclude<ImageModelId, 'auto'>, ImageModelSpec>
     name: 'FLUX.1 Kontext pro',
     maker: 'Black Forest Labs',
     tagline: 'Endrer bildet ditt og lar resten være i fred.',
+    chooseWhen: 'Når én ting skal endres, som bakgrunn, klær eller lys, og ansiktet skal være likt.',
     bestFor: ['Bytte bakgrunn, klær eller lys', 'Beholde ansiktet i et portrett'],
     weakerAt: ['Virker bare med et opplastet bilde', 'Eldre modell enn Nano Banana 3 og FLUX 3'],
     contentNote:
@@ -243,6 +258,20 @@ export const IMAGE_MODEL_ORDER: Array<Exclude<ImageModelId, 'auto'>> = [
   'seedream',
   'kontext',
 ];
+
+/** Modellene som passer til oppgaven: å endre et eget bilde, eller å lage et nytt. */
+export function imageModelsFor(hasOwnPhoto: boolean): Array<Exclude<ImageModelId, 'auto'>> {
+  return IMAGE_MODEL_ORDER.filter((id) =>
+    hasOwnPhoto ? IMAGE_MODELS[id].supportsOwnPhoto : !IMAGE_MODELS[id].requiresOwnPhoto
+  );
+}
+
+/** Kort råd om når modellen passer, tilpasset oppgaven. */
+export function imageModelAdvice(id: ImageModelId, hasOwnPhoto: boolean): string {
+  if (id === 'auto') return 'Er du usikker, velg denne. Appen finner en modell som passer.';
+  const { chooseWhen, chooseWhenEditing } = IMAGE_MODELS[id];
+  return (hasOwnPhoto && chooseWhenEditing) || chooseWhen;
+}
 
 export function isImageModelId(value: unknown): value is ImageModelId {
   return value === 'auto' || (typeof value === 'string' && Object.hasOwn(IMAGE_MODELS, value));

@@ -7,15 +7,17 @@ import {
   Play,
   Sparkles,
 } from 'lucide-react';
-import { MoreOptions } from './MoreOptions';
+import { ModelDropdown, StepHeading } from './ModelDropdown';
 import { saveMedia } from '../services/saveImage';
 import {
   AtmosphereParticleEffect,
   generateStudioVideo,
+  VIDEO_MODELS,
   VIDEO_MOTION_PRESETS,
   VideoEngineChoice,
   VideoMotionPresetId,
 } from '../services/videoEngine';
+import { formatOre } from '@agents/studio-graph/imageModels';
 import { ProviderApiKeys, StudioImageItem } from '../types/studio';
 
 interface VideoStudioViewProps {
@@ -23,22 +25,21 @@ interface VideoStudioViewProps {
   selectedItem: StudioImageItem;
   onSelectItem: (item: StudioImageItem) => void;
   apiKeys: ProviderApiKeys;
+  hasFalKey: boolean;
+  onAddKey: () => void;
   onRecordCostNok: (nok: number) => void;
   externalMotionPrompt?: string | null;
 }
 
-const ENGINE_NAMES: Record<VideoEngineChoice, string> = {
-  cinema_free: 'Kamerabevegelse, gratis',
-  ltx_free: 'AI-bevegelse, gratis',
-  ltx_fal: 'LTX, ca. 1,60 kr',
-  kling_fal: 'Kling, ca. 3,80 kr',
-};
+const videoPrice = (nok: number) => (nok === 0 ? 'Gratis' : `ca. ${formatOre(Math.round(nok * 100))}`);
 
 export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
   items,
   selectedItem,
   onSelectItem,
   apiKeys,
+  hasFalKey,
+  onAddKey,
   onRecordCostNok,
   externalMotionPrompt,
 }) => {
@@ -71,7 +72,8 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
   const uploadRef = useRef<HTMLInputElement>(null);
 
   const activeSourceUrl = customImageUrl || selectedItem.imageUrl;
-  const hasFalKey = Boolean(apiKeys.falKey.trim());
+  const videoModel = VIDEO_MODELS.find((m) => m.id === engine)!;
+  const needsKey = videoModel.costNok > 0 && !hasFalKey;
 
   const handleUploadStartFrame = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
@@ -88,7 +90,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
   };
 
   const handleRunVideo = async () => {
-    if (isRendering) return;
+    if (isRendering || needsKey) return;
     setIsRendering(true);
     if (window.matchMedia('(max-width: 1023px)').matches) resultRef.current?.scrollIntoView({ block: 'start' });
     setErrorMsg(null);
@@ -128,9 +130,9 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
       <div className="space-y-4">
         {/* 2. Kamerabevegelse */}
         <div className="rounded-2xl bg-[#0D101A] border border-white/[0.08] p-4 space-y-3">
-          <span className="text-xs font-semibold text-white block">
-            Hvordan skal kameraet bevege seg?
-          </span>
+          <h3 className="text-base font-semibold text-white">
+            <StepHeading step={1}>Hvordan skal kameraet bevege seg?</StepHeading>
+          </h3>
 
           <div className="grid grid-cols-1 gap-1.5">
             {VIDEO_MOTION_PRESETS.map((mp) => {
@@ -193,71 +195,42 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
             </div>
           </div>
 
-          <MoreOptions title="Videotype" hint={ENGINE_NAMES[engine]}>
-          <div className="space-y-2">
-            {[
-              {
-                id: 'cinema_free' as VideoEngineChoice,
-                title: 'Studio Kino-Kameramotor HD',
-                badge: '0,00 kr · Øyeblikkelig',
-                desc: 'Myk 30fps kameraglidning (Dolly/Pan/Zoom) + partikler rett i nettleseren. Ingen kø!',
-              },
-              {
-                id: 'ltx_free' as VideoEngineChoice,
-                title: 'LTX-Video AI (HuggingFace ZeroGPU)',
-                badge: '0,00 kr · Gratis AI',
-                desc: 'Ekte generativ AI-bevegelse (faller automatisk tilbake til Kino-motor ved full kø).',
-              },
-              {
-                id: 'ltx_fal' as VideoEngineChoice,
-                title: 'fal.ai · LTX-Video Hurtig',
-                badge: '~1,60 kr / 5 sek',
-                desc: hasFalKey
-                  ? 'Rask sky-generert AI-video med din FAL_KEY.'
-                  : 'Krever en betalt fal.ai-nøkkel under Meg, Nøkler og kode. Uten nøkkel brukes gratismotoren.',
-              },
-              {
-                id: 'kling_fal' as VideoEngineChoice,
-                title: 'fal.ai · Kling 2.6 Pro (Flaggskip)',
-                badge: '~3,80 kr / 5 sek',
-                desc: 'Verdens beste på levende ansikter, naturlig blunking, smil og vind i klær/hår.',
-              },
-            ].map((opt) => {
-              const active = engine === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  onClick={() => setEngine(opt.id)}
-                  className={`w-full p-2.5 rounded-xl border text-left transition ${
-                    active
-                      ? 'bg-indigo-500/20 border-indigo-400/50 text-white'
-                      : 'bg-[#090B11] border-white/[0.06] text-zinc-300 hover:border-white/15'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold">{opt.title}</span>
-                    <span
-                      className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
-                        opt.id.includes('free')
-                          ? 'bg-emerald-500/15 text-emerald-300'
-                          : 'bg-indigo-500/20 text-indigo-200'
-                      }`}
-                    >
-                      {opt.badge}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-zinc-400 mt-1 leading-snug">
-                    {opt.desc}
-                  </p>
+          <div className="space-y-2 border-t border-white/[0.06] pt-3">
+            <h3 className="text-base font-semibold text-white">
+              <StepHeading step={2}>Velg modell</StepHeading>
+            </h3>
+            <ModelDropdown
+              value={engine}
+              options={VIDEO_MODELS.map((m) => ({
+                id: m.id,
+                name: m.name,
+                text: m.chooseWhen,
+                price: videoPrice(m.costNok),
+                needsKey: m.costNok > 0 && !hasFalKey,
+              }))}
+              priceText={videoPrice(videoModel.costNok)}
+              onSelect={setEngine}
+            />
+            {needsKey && (
+              <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-amber-200">
+                <span>{videoModel.name}: Trenger en nøkkel fra fal.ai.</span>
+                <button type="button" onClick={onAddKey} className="underline underline-offset-2 hover:text-white">
+                  Legg inn nøkkel
                 </button>
-              );
-            })}
+                <button
+                  type="button"
+                  onClick={() => setEngine('ltx_free')}
+                  className="underline underline-offset-2 hover:text-white"
+                >
+                  Bruk gratis
+                </button>
+              </div>
+            )}
           </div>
-          </MoreOptions>
 
           <button
             onClick={handleRunVideo}
-            disabled={isRendering}
+            disabled={isRendering || needsKey}
             className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-400 hover:to-violet-500 disabled:opacity-50 text-white text-xs font-semibold flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/25 transition"
           >
             {isRendering ? (

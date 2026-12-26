@@ -1,3 +1,4 @@
+import { QUALITY_TIERS } from '@agents/studio-graph/catalog';
 import {
   COMMON_CONTENT_RULES,
   formatOre,
@@ -12,7 +13,7 @@ import {
   isPaidImageModel,
   usdToOre,
 } from '@agents/studio-graph/imageModels';
-import type { ImageModelId } from '@agents/types';
+import type { ImageModelId, QualityTierId } from '@agents/types';
 import { Check, ChevronDown, Cpu, Minus, X } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 
@@ -138,7 +139,9 @@ export function imageModelPriceLabel(spec: ImageModelSpec): string {
   const ores = spec.variants.map((v) => usdToOre(v.usd));
   const min = Math.min(...ores);
   const max = Math.max(...ores);
-  return min === max ? `ca. ${formatOre(min)}` : `ca. ${min}–${formatOre(max)}`;
+  if (min === max) return `ca. ${formatOre(min)}`;
+  const from = max < 100 ? String(min) : (min / 100).toFixed(2).replace('.', ',');
+  return `ca. ${from}–${formatOre(max)}`;
 }
 
 export const PriceNote: React.FC = () => (
@@ -155,6 +158,9 @@ interface ImageModelPickerProps {
   hasOwnPhoto: boolean;
   onChange: (id: ImageModelId, variantId?: string) => void;
   onAddKey: () => void;
+  /** Vis som lenken «Sammenlign modellene» i stedet for en knapp med valgt modell. */
+  asLink?: boolean;
+  hideAuto?: boolean;
 }
 
 export const ImageModelPicker: React.FC<ImageModelPickerProps> = ({
@@ -164,6 +170,8 @@ export const ImageModelPicker: React.FC<ImageModelPickerProps> = ({
   hasOwnPhoto,
   onChange,
   onAddKey,
+  asLink,
+  hideAuto,
 }) => {
   const [open, setOpen] = useState(false);
   const [need, setNeed] = useState<Need>('all');
@@ -190,12 +198,22 @@ export const ImageModelPicker: React.FC<ImageModelPickerProps> = ({
         type="button"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
-        className="bg-[#10131D] border border-white/[0.09] hover:border-indigo-400/60 rounded-xl px-2.5 py-2 text-xs text-zinc-200 flex items-center gap-1.5 focus:outline-none focus-visible:border-indigo-400"
+        className={
+          asLink
+            ? 'text-xs text-indigo-300 underline underline-offset-4 hover:text-indigo-200'
+            : 'bg-[#10131D] border border-white/[0.09] hover:border-indigo-400/60 rounded-xl px-2.5 py-2 text-xs text-zinc-200 flex items-center gap-1.5 focus:outline-none focus-visible:border-indigo-400'
+        }
       >
-        <Cpu aria-hidden className="w-3.5 h-3.5 text-indigo-400" />
-        <span className="sr-only">Velg modell. Valgt: </span>
-        {imageModelName(value)}
-        <ChevronDown aria-hidden className="w-3.5 h-3.5 text-zinc-500" />
+        {asLink ? (
+          'Sammenlign modellene og se reglene'
+        ) : (
+          <>
+            <Cpu aria-hidden className="w-3.5 h-3.5 text-indigo-400" />
+            <span className="sr-only">Velg modell. Valgt: </span>
+            {imageModelName(value)}
+            <ChevronDown aria-hidden className="w-3.5 h-3.5 text-zinc-500" />
+          </>
+        )}
       </button>
 
       {open && (
@@ -235,21 +253,23 @@ export const ImageModelPicker: React.FC<ImageModelPickerProps> = ({
               </div>
             </details>
 
-            <button
-              type="button"
-              onClick={() => choose('auto')}
-              aria-pressed={value === 'auto'}
-              className={`w-full rounded-xl border p-3.5 text-left transition ${
-                value === 'auto'
-                  ? 'border-indigo-400 bg-indigo-500/10'
-                  : 'border-white/[0.09] bg-[#10131D] hover:border-white/25'
-              }`}
-            >
-              <span className="block text-sm font-semibold text-white">Automatisk</span>
-              <span className="block text-xs text-zinc-400 mt-0.5">
-                Du velger kvalitet, og appen velger modell ut fra motivet. Er modellen opptatt, kan en annen ta over.
-              </span>
-            </button>
+            {!hideAuto && (
+              <button
+                type="button"
+                onClick={() => choose('auto')}
+                aria-pressed={value === 'auto'}
+                className={`w-full rounded-xl border p-3.5 text-left transition ${
+                  value === 'auto'
+                    ? 'border-indigo-400 bg-indigo-500/10'
+                    : 'border-white/[0.09] bg-[#10131D] hover:border-white/25'
+                }`}
+              >
+                <span className="block text-sm font-semibold text-white">Automatisk</span>
+                <span className="block text-xs text-zinc-400 mt-0.5">
+                  Du velger kvalitet, og appen velger modell ut fra motivet. Er modellen opptatt, kan en annen ta over.
+                </span>
+              </button>
+            )}
 
             <div role="group" aria-label="Hva skal du lage?" className="flex flex-wrap gap-1.5">
               {NEEDS.map((n) => (
@@ -368,4 +388,19 @@ export function orderPriceLabel(id: ImageModelId, variantId: string | undefined,
   if (id === 'auto') return null;
   const ore = getImageModelCostOre(id, variantId) * count;
   return ore === 0 ? 'Gratis' : `ca. ${formatOre(ore)}${count > 1 ? ` for ${count} bilder` : ''}`;
+}
+
+/** Pris for å endre et bilde når appen velger modell selv. Betalt redigering bruker alltid FLUX Kontext. */
+export function editPriceLabel(tier: QualityTierId): string {
+  return tier === 'free' ? 'Gratis' : `ca. ${formatOre(42)}`;
+}
+
+/** Pris for et nytt bilde når appen velger modell selv. */
+export function createPriceLabel(tier: QualityTierId): string {
+  return QUALITY_TIERS[tier].badge.replace(/^0 kr$/, 'Gratis');
+}
+
+/** Nøkler utenom fal.ai som også kan gi betalte bilder på Automatisk. */
+export function hasOtherPaidKey(keys: { togetherKey?: string; openaiKey?: string; geminiKey?: string }): boolean {
+  return Boolean(keys.togetherKey?.trim() || keys.openaiKey?.trim() || keys.geminiKey?.trim());
 }

@@ -7,8 +7,10 @@ import {
   buildFalModelCall,
   getImageModelBlock,
   getImageModelCostOre,
+  imageModelAdvice,
   IMAGE_MODELS,
   IMAGE_MODEL_ORDER,
+  imageModelsFor,
   isPaidImageModel,
 } from '../agents/studio-graph/imageModels';
 import type { AspectRatioId, ImageModelId, StudioGenerationRequest } from '../agents/types';
@@ -233,4 +235,22 @@ test('automatisk faller tilbake til FLUX med riktig navn og pris', async () => {
   assert.equal(out.ok, true);
   assert.match(out.providerUsed ?? '', /FLUX 1\.1/);
   assert.equal(out.actualCostOre, 38);
+});
+
+test('modellsteget viser bare modeller som passer til oppgaven', () => {
+  const edit = imageModelsFor(true);
+  assert.deepEqual(edit, ['flux_free', 'flux3', 'nano_banana', 'kontext']);
+  const create = imageModelsFor(false);
+  assert.ok(!create.includes('kontext'));
+  assert.ok(create.includes('ideogram'));
+});
+
+test('hver modell har et kort råd, også når et bilde skal endres', () => {
+  for (const id of ['auto', ...IMAGE_MODEL_ORDER] as const) {
+    for (const editing of [false, true]) {
+      const text = imageModelAdvice(id, editing);
+      assert.ok(text.length > 20 && text.length <= 95, `${id}: ${text.length}`);
+    }
+  }
+  assert.notEqual(imageModelAdvice('nano_banana', true), imageModelAdvice('nano_banana', false));
 });
