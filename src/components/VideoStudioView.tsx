@@ -15,9 +15,9 @@ import {
   VIDEO_MODELS,
   VIDEO_MOTION_PRESETS,
   VideoEngineChoice,
+  videoPriceLabel,
   VideoMotionPresetId,
 } from '../services/videoEngine';
-import { formatOre } from '@agents/studio-graph/imageModels';
 import { ProviderApiKeys, StudioImageItem } from '../types/studio';
 
 interface VideoStudioViewProps {
@@ -30,8 +30,6 @@ interface VideoStudioViewProps {
   onRecordCostNok: (nok: number) => void;
   externalMotionPrompt?: string | null;
 }
-
-const videoPrice = (nok: number) => (nok === 0 ? 'Gratis' : `ca. ${formatOre(Math.round(nok * 100))}`);
 
 export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
   items,
@@ -201,14 +199,15 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
             </h3>
             <ModelDropdown
               value={engine}
+              hasFalKey={hasFalKey}
               options={VIDEO_MODELS.map((m) => ({
                 id: m.id,
                 name: m.name,
                 text: m.chooseWhen,
-                price: videoPrice(m.costNok),
-                needsKey: m.costNok > 0 && !hasFalKey,
+                price: videoPriceLabel(m.costNok),
+                viaFal: m.costNok > 0,
               }))}
-              priceText={videoPrice(videoModel.costNok)}
+              priceText={videoPriceLabel(videoModel.costNok)}
               onSelect={setEngine}
             />
             {needsKey && (
