@@ -12,6 +12,8 @@ interface Props {
   /** Øker når prosjekter er hentet fra eller fjernet av kontoen. */
   pulledVersion: number;
   onProjectsChanged: () => void;
+  /** Steget «Velg modell». Valget følger med når du fortsetter. */
+  renderModelStep: (hasOwnPhoto: boolean) => React.ReactNode;
   onOpenStudio: (image: string | null, prompt: string) => void;
 }
 
@@ -40,7 +42,7 @@ async function preparePhoto(file: File): Promise<string> {
   }
 }
 
-export const InteriorView: React.FC<Props> = ({ userId, cloudSaved, pulledVersion, onProjectsChanged, onOpenStudio }) => {
+export const InteriorView: React.FC<Props> = ({ userId, cloudSaved, pulledVersion, onProjectsChanged, renderModelStep, onOpenStudio }) => {
   const savedText = cloudSaved ? 'Prosjektet er lagret, og følger med kontoen din.' : 'Prosjektet er lagret lokalt i denne nettleseren.';
   const [photo, setPhoto] = useState<string | null>(null);
   const [style, setStyle] = useState(STYLES[0]);
@@ -188,6 +190,10 @@ export const InteriorView: React.FC<Props> = ({ userId, cloudSaved, pulledVersio
             <label className="block space-y-1.5 text-sm text-zinc-300">Endringsnivå<select className={inputClass} value={intensity} onChange={e => setIntensity(e.target.value)}>{['Forsiktig oppfriskning', 'Moderat fornyelse', 'Omfattende redesign'].map(s => <option key={s}>{s}</option>)}</select></label>
             <label className="block space-y-1.5 text-sm text-zinc-300">Konsept<select className={inputClass} value={concept} onChange={e => setConcept(e.target.value)}>{['Balansert', 'Rimelig oppfriskning', 'Familievennlig', 'Omfattende redesign'].map(s => <option key={s}>{s}</option>)}</select></label>
           </MoreOptions>
+          <div className="space-y-2 pt-1">
+            <h2 className="text-white font-semibold">3. Velg modell</h2>
+            {renderModelStep(Boolean(photo))}
+          </div>
           <button type="button" disabled={Boolean(photo && !wishes.trim()) || loading} onClick={useInStudio} className="w-full flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed"><Sparkles className="w-4 h-4" /> Fortsett</button>
           <MoreOptions title="Prosjekter" hint="Lagre og åpne">
             <label className="block space-y-1.5 text-sm text-zinc-300">Prosjektnavn<input className={inputClass} value={projectName} onChange={e => setProjectName(e.target.value)} /></label>

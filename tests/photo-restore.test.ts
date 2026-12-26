@@ -74,3 +74,31 @@ test('AI-reparasjon uten nøkkel går til gratistjenestene, og ukjente valg avvi
     if (saved !== undefined) process.env.FAL_KEY = saved;
   }
 });
+
+test('restaurering bruker modellen som er valgt, og aldri nøkkelen når gratis er valgt', async () => {
+  const imageDataUrl = 'data:image/jpeg;base64,AAAA';
+  const realFetch = globalThis.fetch;
+  const savedKey = process.env.FAL_KEY;
+  delete process.env.FAL_KEY;
+  const urls: string[] = [];
+  globalThis.fetch = (async (url: string | URL | Request) => {
+    urls.push(String(url));
+    return String(url).startsWith('https://fal.run/')
+      ? Response.json({ images: [{ url: 'https://cdn.test/a.jpg' }] })
+      : new Response('nei', { status: 500 });
+  }) as typeof fetch;
+  try {
+    const base = { imageDataUrl, task: 'repair' as const, seed: 1, falKey: 'test-key' };
+    assert.deepEqual(await executePhotoRestore({ ...base, imageModel: 'flux_free' }), { ok: false, useFreeModels: true });
+    assert.equal(urls.length, 0);
+    assert.equal((await executePhotoRestore({ ...base, imageModel: 'kontext' })).ok, true);
+    assert.equal(urls[0], 'https://fal.run/fal-ai/flux-pro/kontext');
+    const noKey = await executePhotoRestore({ ...base, falKey: '', imageModel: 'flux3' });
+    assert.match(noKey.errorMessage ?? '', /nøkkel fra fal/);
+    const cannotEdit = await executePhotoRestore({ ...base, imageModel: 'ideogram' });
+    assert.match(cannotEdit.errorMessage ?? '', /kan ikke endre bilder/);
+  } finally {
+    globalThis.fetch = realFetch;
+    if (savedKey !== undefined) process.env.FAL_KEY = savedKey;
+  }
+});

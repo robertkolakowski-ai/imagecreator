@@ -251,6 +251,8 @@ export async function executeImageToVideo(
               prompt: translatedMotionPrompt,
               duration: '5',
               cfg_scale: 0.5,
+              // Lyd er på som standard hos fal.ai og dobler prisen.
+              generate_audio: false,
             }),
           },
           52000
@@ -263,7 +265,7 @@ export async function executeImageToVideo(
               videoUrl: kd.video.url,
               translatedMotionPrompt,
               providerUsed: 'fal.ai · Kling 2.6 Pro Video',
-              costNok: 3.8,
+              costNok: 3.5,
             };
           }
         }
@@ -295,7 +297,7 @@ export async function executeImageToVideo(
             videoUrl: ld.video.url,
             translatedMotionPrompt,
             providerUsed: 'fal.ai · LTX-Video AI',
-            costNok: 1.6,
+            costNok: 0.2,
           };
         }
       }

@@ -1,5 +1,5 @@
 import { Client } from '@gradio/client';
-import { GenreId } from '@agents/types';
+import { GenreId, StudioGenerationRequest } from '@agents/types';
 import { ProviderApiKeys } from '../types/studio';
 import { runStudioImageSynthesis } from './imageEngine';
 
@@ -261,7 +261,7 @@ function describeMaskRegionEnglish(maskCanvas: HTMLCanvasElement): {
 
 /**
  * Smart Pensel-Redigering (Inpainting):
- * 1) Kjører FLUX.1 Kontext med romlig instruksjon for det malte området
+ * 1) Kjører den valgte modellen med romlig instruksjon for det malte området
  * 2) Blander det nye området inn i originalbildet gjennom en myk 22px fjærmaske
  *    slik at ALLE piksler utenfor penselstrøket ditt forblir 100 % identiske med originalen!
  */
@@ -270,6 +270,7 @@ export async function runFeatheredBrushInpaint(
   maskCanvas: HTMLCanvasElement,
   instructionNo: string,
   genre: GenreId,
+  model: Pick<StudioGenerationRequest, 'qualityTier' | 'imageModel' | 'imageModelVariant'>,
   apiKeys: ProviderApiKeys,
   onStatus?: (msg: string) => void
 ): Promise<{
@@ -284,7 +285,7 @@ export async function runFeatheredBrushInpaint(
     throw new Error('Mal over området du vil endre med penselen først.');
   }
 
-  onStatus?.('Klargjør originalbilde og penselmaske for FLUX Kontext...');
+  onStatus?.('Klargjør bildet…');
   const baseImg = await loadHtmlImage(originalImageUrl);
   const w = baseImg.naturalWidth;
   const h = baseImg.naturalHeight;
@@ -293,16 +294,18 @@ export async function runFeatheredBrushInpaint(
 
   const enrichedPrompt = `${instructionNo.trim()} (${spatialHintEn}, keep the rest of the scene and person completely unchanged)`;
 
-  onStatus?.('Genererer nytt innhold i det malte området med FLUX.1 Kontext...');
+  onStatus?.('Endrer det malte området…');
   const synth = await runStudioImageSynthesis(
     {
       prompt: enrichedPrompt,
       genre,
-      qualityTier: apiKeys.falKey.trim() ? 'studio_hd' : 'free',
+      qualityTier: model.qualityTier,
+      imageModel: model.imageModel,
+      imageModelVariant: model.imageModelVariant,
       aspectRatio: '1:1',
       lens: 'auto',
       lighting: 'auto',
-      specialistModel: 'flux_kontext_edit',
+      specialistModel: model.imageModel === 'auto' ? 'flux_kontext_edit' : 'auto',
       magicPrompt: true,
       creativity: 3.5,
       batchCount: 1,

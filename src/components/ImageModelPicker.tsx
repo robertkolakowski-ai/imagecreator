@@ -1,3 +1,4 @@
+import { QUALITY_TIERS } from '@agents/studio-graph/catalog';
 import {
   COMMON_CONTENT_RULES,
   formatOre,
@@ -159,6 +160,7 @@ interface ImageModelPickerProps {
   onAddKey: () => void;
   /** Vis som lenken «Sammenlign modellene» i stedet for en knapp med valgt modell. */
   asLink?: boolean;
+  hideAuto?: boolean;
 }
 
 export const ImageModelPicker: React.FC<ImageModelPickerProps> = ({
@@ -169,6 +171,7 @@ export const ImageModelPicker: React.FC<ImageModelPickerProps> = ({
   onChange,
   onAddKey,
   asLink,
+  hideAuto,
 }) => {
   const [open, setOpen] = useState(false);
   const [need, setNeed] = useState<Need>('all');
@@ -250,21 +253,23 @@ export const ImageModelPicker: React.FC<ImageModelPickerProps> = ({
               </div>
             </details>
 
-            <button
-              type="button"
-              onClick={() => choose('auto')}
-              aria-pressed={value === 'auto'}
-              className={`w-full rounded-xl border p-3.5 text-left transition ${
-                value === 'auto'
-                  ? 'border-indigo-400 bg-indigo-500/10'
-                  : 'border-white/[0.09] bg-[#10131D] hover:border-white/25'
-              }`}
-            >
-              <span className="block text-sm font-semibold text-white">Automatisk</span>
-              <span className="block text-xs text-zinc-400 mt-0.5">
-                Du velger kvalitet, og appen velger modell ut fra motivet. Er modellen opptatt, kan en annen ta over.
-              </span>
-            </button>
+            {!hideAuto && (
+              <button
+                type="button"
+                onClick={() => choose('auto')}
+                aria-pressed={value === 'auto'}
+                className={`w-full rounded-xl border p-3.5 text-left transition ${
+                  value === 'auto'
+                    ? 'border-indigo-400 bg-indigo-500/10'
+                    : 'border-white/[0.09] bg-[#10131D] hover:border-white/25'
+                }`}
+              >
+                <span className="block text-sm font-semibold text-white">Automatisk</span>
+                <span className="block text-xs text-zinc-400 mt-0.5">
+                  Du velger kvalitet, og appen velger modell ut fra motivet. Er modellen opptatt, kan en annen ta over.
+                </span>
+              </button>
+            )}
 
             <div role="group" aria-label="Hva skal du lage?" className="flex flex-wrap gap-1.5">
               {NEEDS.map((n) => (
@@ -388,6 +393,11 @@ export function orderPriceLabel(id: ImageModelId, variantId: string | undefined,
 /** Pris for å endre et bilde når appen velger modell selv. Betalt redigering bruker alltid FLUX Kontext. */
 export function editPriceLabel(tier: QualityTierId): string {
   return tier === 'free' ? 'Gratis' : `ca. ${formatOre(42)}`;
+}
+
+/** Pris for et nytt bilde når appen velger modell selv. */
+export function createPriceLabel(tier: QualityTierId): string {
+  return QUALITY_TIERS[tier].badge.replace(/^0 kr$/, 'Gratis');
 }
 
 /** Nøkler utenom fal.ai som også kan gi betalte bilder på Automatisk. */

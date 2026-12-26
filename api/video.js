@@ -515,7 +515,9 @@ async function executeImageToVideo(input) {
               start_image_url: input.imageDataUrl,
               prompt: translatedMotionPrompt,
               duration: "5",
-              cfg_scale: 0.5
+              cfg_scale: 0.5,
+              // Lyd er på som standard hos fal.ai og dobler prisen.
+              generate_audio: false
             })
           },
           52e3
@@ -528,7 +530,7 @@ async function executeImageToVideo(input) {
               videoUrl: kd.video.url,
               translatedMotionPrompt,
               providerUsed: "fal.ai \xB7 Kling 2.6 Pro Video",
-              costNok: 3.8
+              costNok: 3.5
             };
           }
         }
@@ -558,7 +560,7 @@ async function executeImageToVideo(input) {
             videoUrl: ld.video.url,
             translatedMotionPrompt,
             providerUsed: "fal.ai \xB7 LTX-Video AI",
-            costNok: 1.6
+            costNok: 0.2
           };
         }
       }

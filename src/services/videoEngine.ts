@@ -14,6 +14,39 @@ export type VideoEngineChoice =
   | 'ltx_fal'
   | 'kling_fal';
 
+/** Priser fra fal.ai 25.12.2026, regnet om med 10 kr per dollar. Kling er uten lyd. */
+export const VIDEO_MODELS: Array<{
+  id: VideoEngineChoice;
+  name: string;
+  chooseWhen: string;
+  costNok: number;
+}> = [
+  {
+    id: 'cinema_free',
+    name: 'Kamerabevegelse',
+    chooseWhen: 'Når du vil ha en rolig video med en gang. Kameraet beveger seg, men motivet står stille.',
+    costNok: 0,
+  },
+  {
+    id: 'ltx_free',
+    name: 'LTX-Video, gratis',
+    chooseWhen: 'Når motivet skal bevege seg uten at det koster noe. Er køen full, får du kamerabevegelse i stedet.',
+    costNok: 0,
+  },
+  {
+    id: 'ltx_fal',
+    name: 'LTX-Video',
+    chooseWhen: 'Når motivet skal bevege seg, og du vil prøve flere ganger for en lav pris.',
+    costNok: 0.2,
+  },
+  {
+    id: 'kling_fal',
+    name: 'Kling 2.6 Pro',
+    chooseWhen: 'Når videoen skal se best mulig ut, med jevne bevegelser. Dyrest av disse.',
+    costNok: 3.5,
+  },
+];
+
 export type AtmosphereParticleEffect = 'none' | 'light_dust' | 'snow' | 'rain';
 
 export interface VideoMotionPreset {

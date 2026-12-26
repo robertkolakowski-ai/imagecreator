@@ -1,3 +1,4 @@
+import type { ImageModelId } from '@agents/types';
 import type { ProviderApiKeys } from '../../types/studio';
 import { compressReferenceImageForServer, editImageWithFreeModels, inlineRemoteImage } from '../imageEngine';
 import type { CleanSettings, Pixels } from './clean';
@@ -76,6 +77,7 @@ export async function removeSpot(src: string, x: number, y: number, size: number
 export async function restoreWithAi(
   src: string,
   task: RestoreTask,
+  model: { id: ImageModelId; variantId?: string },
   apiKeys: ProviderApiKeys
 ): Promise<Rendered & { costOre: number }> {
   const imageDataUrl = await compressReferenceImageForServer(src);
@@ -83,7 +85,15 @@ export async function restoreWithAi(
   const response = await fetch('/api/restore', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ imageDataUrl, task, seed, falKey: apiKeys.falKey, accessPin: apiKeys.accessPin }),
+    body: JSON.stringify({
+      imageDataUrl,
+      task,
+      seed,
+      imageModel: model.id,
+      imageModelVariant: model.variantId,
+      falKey: apiKeys.falKey,
+      accessPin: apiKeys.accessPin,
+    }),
   }).catch(() => null);
   const result = (await response?.json().catch(() => null)) as {
     ok: boolean;

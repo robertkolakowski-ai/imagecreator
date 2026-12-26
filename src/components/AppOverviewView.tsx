@@ -176,7 +176,7 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
       title: 'Video – gjør ethvert bilde om til en 5 sekunders video',
       subtitle:
         'Bruk et bilde du nettopp har laget i studioet (eller last opp et eget) som startbilde, velg kamerabevegelse og lag en ferdig video på sekunder.',
-      costNote: '0,00 kr med innebygd HD Kino-motor / ZeroGPU · 1,60–3,80 kr med fal.ai',
+      costNote: '0,00 kr med innebygd HD Kino-motor / ZeroGPU · 20 øre til 3,50 kr med fal.ai',
       ctaLabel: 'Åpne Video Studio',
       action: () => onNavigateTab('video'),
       steps: [
@@ -674,7 +674,7 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
                 </div>
                 <div className="p-1.5 rounded-lg bg-[#090B11] flex items-center justify-between text-zinc-300">
                   <span>Kling 2.6 Pro (Ansikt/Mennesker)</span>
-                  <span className="text-[8px] font-mono text-indigo-300">~3,80 kr</span>
+                  <span className="text-[8px] font-mono text-indigo-300">~3,50 kr</span>
                 </div>
               </div>
 

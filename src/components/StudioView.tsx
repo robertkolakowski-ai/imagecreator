@@ -55,8 +55,9 @@ import {
 } from 'lucide-react';
 import { saveMedia } from '../services/saveImage';
 import { MoreOptions } from './MoreOptions';
-import { editPriceLabel, hasOtherPaidKey, orderPriceLabel } from './ImageModelPicker';
-import { ImageModelStep, StepHeading } from './ImageModelStep';
+import { createPriceLabel, editPriceLabel, hasOtherPaidKey, orderPriceLabel } from './ImageModelPicker';
+import { ImageModelStep } from './ImageModelStep';
+import { StepHeading } from './ModelDropdown';
 import { QUICK_PROMPT_IDEAS } from '../data/presets';
 import { SynthesisProgressEvent } from '../services/imageEngine';
 import { isInteriorPrompt } from '../services/interiorBrief';
@@ -340,7 +341,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
       ? `Ca. ${formatOre(getImageModelCostOre(autoModel))} per bilde`
       : hasOwnPhoto
         ? editPriceLabel(studioForm.qualityTier)
-        : QUALITY_TIERS[studioForm.qualityTier].badge.replace(/^0 kr$/, 'Gratis'));
+        : createPriceLabel(studioForm.qualityTier));
 
   const chooseModel = (imageModel: ImageModelId, imageModelVariant?: string) =>
     setStudioForm((prev) => ({

@@ -27,15 +27,19 @@ import {
 import { saveMedia } from '../services/saveImage';
 import { applyPortraitSkinRetouch } from '../services/portraitRetouch';
 import { ProviderApiKeys, StudioImageItem } from '../types/studio';
-import { ApiKeySetupGuide } from './ApiKeySetupGuide';
 import { ImageChooser } from './ImageChooser';
+import { createPriceLabel } from './ImageModelPicker';
+import type { ImageModelChoice } from './ImageModelStep';
+import { StepHeading } from './ModelDropdown';
 import { MoreOptions } from './MoreOptions';
 
 interface LinkedInStudioViewProps {
   items: StudioImageItem[];
   selectedItem: StudioImageItem;
   apiKeys: ProviderApiKeys;
-  onSaveApiKeys: (next: ProviderApiKeys) => void;
+  modelChoiceFor: (hasOwnPhoto: boolean) => ImageModelChoice;
+  renderModelStep: (hasOwnPhoto: boolean) => React.ReactNode;
+  onOpenKeyGuide: () => void;
   onGeneratePortrait: (
     req: StudioGenerationRequest
   ) => Promise<StudioImageItem | null>;
@@ -132,7 +136,7 @@ async function compressFileToDataUrl(file: File, maxDim = 1088): Promise<string>
 const SHORT_LIST = 4;
 
 const ChoiceRow: React.FC<{
-  legend: string;
+  legend: React.ReactNode;
   choices: PortraitChoice[];
   value: string;
   onChange: (id: string) => void;
@@ -180,7 +184,9 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
   items,
   selectedItem,
   apiKeys,
-  onSaveApiKeys,
+  modelChoiceFor,
+  renderModelStep,
+  onOpenKeyGuide,
   onGeneratePortrait,
   isGenerating,
   progressMessage,
@@ -190,7 +196,6 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
 }) => {
   /** Hele LinkedIn-forbedringen: lys, hud og blikk i tillegg til valgene. */
   const [optimize, setOptimize] = useState(true);
-  const [keyGuideOpen, setKeyGuideOpen] = useState(false);
 
   const [uploadedSelfie, setUploadedSelfie] = useState<string | null>(null);
   const [headshotHistory, setHeadshotHistory] = useState<StudioImageItem[]>([]);
@@ -356,7 +361,11 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
 
   const overrides = useMemo(() => noteOverrides(extraNote), [extraNote]);
 
+  const model = modelChoiceFor(Boolean(uploadedSelfie));
+  const bannerTier = model.qualityTier === 'free' ? 'free' : 'draft';
+
   const runHeadshotGeneration = async () => {
+    if (model.blocked) return;
     onClearError?.();
     if (window.matchMedia('(max-width: 1023px)').matches) resultRef.current?.scrollIntoView({ block: 'start' });
     const { prompt, priorityNote } = buildPortraitPrompt({
@@ -381,11 +390,14 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
       prompt,
       userPriorityInstruction: priorityNote || undefined,
       genre: 'portrait',
-      qualityTier: hasPaidKey ? 'studio_hd' : 'free',
+      qualityTier: model.qualityTier,
+      imageModel: model.imageModel,
+      imageModelVariant: model.imageModelVariant,
       aspectRatio: '4:5',
       lens: '85mm-f1.4',
       lighting: 'nordic-overcast',
-      specialistModel: sourceDataUrl ? 'flux_kontext_edit' : 'flux_photoreal',
+      specialistModel:
+        model.imageModel !== 'auto' ? 'auto' : sourceDataUrl ? 'flux_kontext_edit' : 'flux_photoreal',
       magicPrompt: true,
       creativity: 3.5,
       batchCount: 1,
@@ -410,7 +422,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
       const created = await onGeneratePortrait({
         prompt: presetPrompt,
         genre: 'architecture',
-        qualityTier: hasPaidKey ? 'draft' : 'free',
+        qualityTier: bannerTier,
         aspectRatio: '21:9',
         lens: '24mm-wide',
         lighting: 'blue-hour',
@@ -502,11 +514,14 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-[400px_minmax(0,1fr)] gap-6 items-start">
         <div className="space-y-6">
           <input ref={fileRef} type="file" accept="image/*" onChange={handleUploadSelfie} className="hidden" />
+          <section className="space-y-3">
+          <h2 className="text-base font-semibold text-white">
+            <StepHeading step={1}>Bilde av deg</StepHeading>
+          </h2>
           {uploadedSelfie ? (
             <div className="flex items-center gap-4">
               <img src={uploadedSelfie} alt="Bildet ditt" className="w-20 h-20 rounded-2xl object-cover shrink-0" />
               <div>
-                <p className="text-base font-semibold text-white">Bildet ditt</p>
                 <div className="flex gap-4 text-sm">
                   <button type="button" onClick={() => fileRef.current?.click()} className="text-indigo-300 hover:text-white">
                     Bytt
@@ -551,10 +566,11 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
               </button>
             </div>
           )}
+          </section>
 
           <div className="space-y-3">
             <ChoiceRow
-              legend="Klær"
+              legend={<StepHeading step={2}>Klær</StepHeading>}
               choices={uploadedSelfie ? CLOTHES_CHOICES : CLOTHES_CHOICES.map((c) => (c.id === KEEP_CLOTHES ? { ...c, label: 'Automatisk' } : c))}
               value={clothesId}
               onChange={setClothesId}
@@ -572,7 +588,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
             )}
           </div>
           <ChoiceRow
-            legend="Bakgrunn"
+            legend={<StepHeading step={3}>Bakgrunn</StepHeading>}
             choices={uploadedSelfie ? BACKGROUND_CHOICES : BACKGROUND_CHOICES.filter((b) => b.id !== 'keep')}
             value={backgroundId}
             onChange={setBackgroundId}
@@ -580,7 +596,9 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
           />
 
           <label className="block space-y-2">
-            <span className="block text-base font-semibold text-white">Noe mer? <span className="font-normal text-zinc-400">Valgfritt</span></span>
+            <span className="block text-base font-semibold text-white">
+              <StepHeading step={4}>Noe mer? <span className="font-normal text-zinc-400">Valgfritt</span></StepHeading>
+            </span>
             <textarea
               rows={2}
               value={extraNote}
@@ -648,15 +666,22 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                 Bygg videre på utkastet i stedet for originalen
               </label>
             )}
-            <button type="button" onClick={() => setKeyGuideOpen(true)} className="text-sm text-indigo-300 underline underline-offset-4 hover:text-white">
+            <button type="button" onClick={onOpenKeyGuide} className="text-sm text-indigo-300 underline underline-offset-4 hover:text-white">
               {hasPaidKey ? 'Betalt nøkkel er i bruk' : hasAnyUserKey ? 'Gratis nøkkel er i bruk. Få bedre kvalitet' : 'Få bedre kvalitet med egen nøkkel'}
             </button>
           </MoreOptions>
 
+          <section className="space-y-2">
+            <h2 className="text-base font-semibold text-white">
+              <StepHeading step={5}>Velg modell</StepHeading>
+            </h2>
+            {renderModelStep(Boolean(uploadedSelfie))}
+          </section>
+
           <button
             type="button"
             onClick={() => void runHeadshotGeneration()}
-            disabled={isGenerating}
+            disabled={isGenerating || model.blocked}
             className="w-full min-h-12 rounded-xl bg-indigo-600 px-4 py-3 text-base font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
           >
             {isGenerating ? 'Lager profilbildet…' : headshotHistory.length > 0 ? 'Lag et nytt utkast' : 'Lag profilbilde'}
@@ -1102,7 +1127,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                         {bp.label}
                       </span>
                       <span className="text-[10px] text-indigo-300 mt-1 block">
-                        Lag banner
+                        Lag banner, {createPriceLabel(bannerTier).toLowerCase()}
                       </span>
                     </button>
                   ))}
@@ -1160,15 +1185,6 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
             </div>
           </div>
         </div>
-      )}
-
-      {/* Komplett Nøkkel-Guide & Hurtiginnlegging som modal (mister ikke opplastet bilde!) */}
-      {keyGuideOpen && (
-        <ApiKeySetupGuide
-          apiKeys={apiKeys}
-          onSaveApiKeys={onSaveApiKeys}
-          onCloseModal={() => setKeyGuideOpen(false)}
-        />
       )}
     </div>
   );

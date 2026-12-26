@@ -8,14 +8,6 @@ var RESTORE_PROMPTS = {
   colorize: `Colorize this old photograph with natural, muted colors that fit the period. Change only the color. ${KEEP}`
 };
 
-// server/auth.ts
-function isRequestPinAuthorized(providedPin) {
-  const required = process.env.STUDIO_ACCESS_CODE?.trim();
-  if (!required) return true;
-  if (!providedPin) return false;
-  return providedPin.trim() === required;
-}
-
 // agents/studio-graph/imageModels.ts
 var USD_TO_NOK = 10;
 var FAL_RULES = {
@@ -32,6 +24,8 @@ var IMAGE_MODELS = {
     name: "FLUX.1 schnell",
     maker: "Black Forest Labs",
     tagline: "Gratis. Fin til \xE5 pr\xF8ve ut ideer.",
+    chooseWhen: "Pr\xF8v ut ideer uten \xE5 betale. Tekst, hender og mange personer blir ofte feil.",
+    chooseWhenEditing: "Endrer bildet uten \xE5 koste noe. Kan v\xE6re treg, eller opptatt n\xE5r mange bruker den.",
     bestFor: ["Raske utkast", "Enkle motiver, landskap og stemning"],
     weakerAt: [
       "Tekst i bildet blir ofte feil",
@@ -52,6 +46,8 @@ var IMAGE_MODELS = {
     name: "FLUX 3",
     maker: "Black Forest Labs",
     tagline: "Naturtro bilder med god kontroll p\xE5 komposisjonen.",
+    chooseWhen: "N\xE5r bildet skal se ut som et ekte foto: portrett, natur eller en bestemt komposisjon.",
+    chooseWhenEditing: "N\xE5r det endrede bildet fortsatt skal se ut som et ekte foto.",
     bestFor: ["Fotorealisme, portrett og natur", "Scener der plasseringen betyr noe", "Endre egne bilder"],
     weakerAt: ["Kan ikke gjenta n\xF8yaktig samme bilde med seed"],
     contentNote: "Black Forest Labs krever dokumentert samtykke f\xF8r ekte personer vises p\xE5 en intim, nedverdigende eller villedende m\xE5te.",
@@ -71,6 +67,8 @@ var IMAGE_MODELS = {
     name: "Nano Banana 3",
     maker: "Google",
     tagline: "Allsidig, og sterk p\xE5 \xE5 endre egne bilder.",
+    chooseWhen: "Allsidig. Forst\xE5r lange beskrivelser og klarer litt tekst. Bruker rundt 20 sekunder.",
+    chooseWhenEditing: "N\xE5r du vil endre flere ting samtidig. Forst\xE5r vanlige ord og lange beskrivelser.",
     bestFor: ["Endre egne bilder med vanlige ord", "Lange og sammensatte beskrivelser", "Bilder med litt tekst"],
     weakerAt: ["Bruker rundt 20 sekunder", "Prisen varierer litt fra bilde til bilde"],
     contentNote: "Google forbyr blant annet seksuelt innhold og \xE5 utgi seg for \xE5 v\xE6re andre. Kunst og undervisning kan ha unntak.",
@@ -93,6 +91,7 @@ var IMAGE_MODELS = {
     name: "GPT Image 2.6",
     maker: "OpenAI",
     tagline: "God p\xE5 \xE5 f\xF8lge detaljerte instrukser.",
+    chooseWhen: "N\xE5r mange bestemte ting skal v\xE6re med, eller til infografikk og tegneserier. Er treg.",
     bestFor: ["Mange bestemte ting i samme bilde", "Infografikk, tegneserier og forklarende bilder"],
     weakerAt: ["Treg, og h\xF8y kvalitet kan ta n\xE6r ett minutt", "Kan ikke gjenta n\xF8yaktig samme bilde med seed"],
     contentNote: "OpenAI forbyr \xE5 bruke ekte personers utseende uten samtykke n\xE5r bildet kan oppfattes som ekte.",
@@ -115,6 +114,7 @@ var IMAGE_MODELS = {
     name: "Ideogram 4.6",
     maker: "Ideogram",
     tagline: "F\xF8rstevalget n\xE5r bildet skal ha tekst.",
+    chooseWhen: "N\xE5r bildet skal ha tekst: plakat, invitasjon, kort eller skilt. Se over \xE6, \xF8 og \xE5.",
     bestFor: ["Plakater, invitasjoner, kort og skilt", "Overskrifter og lengre tekst i bildet"],
     weakerAt: ["Kan ikke endre egne bilder her", "Se over norsk tekst og \xE6, \xF8 og \xE5 f\xF8r du skriver ut"],
     contentNote: "F\xF8lger fal.ai sine regler og filter.",
@@ -135,6 +135,7 @@ var IMAGE_MODELS = {
     name: "Recraft V4.1",
     maker: "Recraft",
     tagline: "Laget for logo, ikoner og ren grafikk.",
+    chooseWhen: "N\xE5r du trenger en logo, et ikon eller en enkel tegning med rene farger.",
     bestFor: ["Logoer, ikoner og merker", "Flate illustrasjoner med rene farger"],
     weakerAt: ["Kan ikke endre egne bilder her", "Leverer et vanlig bilde her, ikke en vektorfil"],
     contentNote: "F\xF8lger fal.ai sine regler og filter. Ikke bruk andres varemerker i egen logo.",
@@ -154,6 +155,7 @@ var IMAGE_MODELS = {
     name: "Seedream 5.5",
     maker: "ByteDance",
     tagline: "Mange piksler for pengene.",
+    chooseWhen: "N\xE5r bildet skal v\xE6re stort nok til utskrift, uten \xE5 koste mye.",
     bestFor: ["Store bilder til utskrift", "Foto og illustrasjon til lav pris"],
     weakerAt: ["Kan ikke endre egne bilder her", "Kan ikke gjenta n\xF8yaktig samme bilde med seed"],
     contentNote: "F\xF8lger fal.ai sine regler og filter.",
@@ -176,6 +178,7 @@ var IMAGE_MODELS = {
     name: "FLUX.1 Kontext pro",
     maker: "Black Forest Labs",
     tagline: "Endrer bildet ditt og lar resten v\xE6re i fred.",
+    chooseWhen: "N\xE5r \xE9n ting skal endres, som bakgrunn, kl\xE6r eller lys, og ansiktet skal v\xE6re likt.",
     bestFor: ["Bytte bakgrunn, kl\xE6r eller lys", "Beholde ansiktet i et portrett"],
     weakerAt: ["Virker bare med et opplastet bilde", "Eldre modell enn Nano Banana 3 og FLUX 3"],
     contentNote: "Black Forest Labs krever dokumentert samtykke f\xF8r ekte personer vises p\xE5 en intim, nedverdigende eller villedende m\xE5te.",
@@ -207,6 +210,14 @@ function usdToOre(usd) {
 }
 function getImageModelCostOre(id, variantId) {
   return isPaidImageModel(id) ? usdToOre(getImageModelVariant(id, variantId).usd) : 0;
+}
+function getImageModelBlock(id, ctx) {
+  if (!id || id === "auto") return null;
+  const spec = IMAGE_MODELS[id];
+  if (ctx.hasOwnPhoto && !spec.supportsOwnPhoto) return "no_own_photo";
+  if (!ctx.hasOwnPhoto && spec.requiresOwnPhoto) return "needs_own_photo";
+  if (isPaidImageModel(id) && !ctx.hasFalKey) return "needs_key";
+  return null;
 }
 function scaledSize(input, factor, step) {
   const snap = (n) => Math.round(n * factor / step) * step;
@@ -274,6 +285,14 @@ function buildFalModelCall(id, variantId, input) {
         body: { prompt, seed, image_url: referenceImageUrl }
       };
   }
+}
+
+// server/auth.ts
+function isRequestPinAuthorized(providedPin) {
+  const required = process.env.STUDIO_ACCESS_CODE?.trim();
+  if (!required) return true;
+  if (!providedPin) return false;
+  return providedPin.trim() === required;
 }
 
 // server/providers.ts
@@ -401,8 +420,15 @@ async function executePhotoRestore(input) {
   }
   const masterPrompt = Object.hasOwn(RESTORE_PROMPTS, input.task) ? RESTORE_PROMPTS[input.task] : null;
   if (!masterPrompt) return { ok: false, errorMessage: "Ukjent valg." };
+  if (input.imageModel === "flux_free") return { ok: false, useFreeModels: true };
+  const chosen = isImageModelId(input.imageModel) && isPaidImageModel(input.imageModel) ? input.imageModel : null;
+  if (chosen && getImageModelBlock(chosen, { hasFalKey: true, hasOwnPhoto: true })) {
+    return { ok: false, errorMessage: `${IMAGE_MODELS[chosen].name} kan ikke endre bilder. Velg en annen modell.` };
+  }
   const falKey = input.falKey?.trim() || (isRequestPinAuthorized(input.accessPin) ? process.env.FAL_KEY?.trim() : "") || "";
-  if (!falKey) return { ok: false, useFreeModels: true };
+  if (!falKey) {
+    return chosen ? { ok: false, errorMessage: `${IMAGE_MODELS[chosen].name} trenger en n\xF8kkel fra fal.ai. Legg den inn, eller velg gratis.` } : { ok: false, useFreeModels: true };
+  }
   const result = await generateViaCatalogModel(
     {
       masterPrompt,
@@ -411,8 +437,8 @@ async function executePhotoRestore(input) {
       seed: Math.abs(Math.floor(Number(input.seed) || 0)) % 2147483647,
       referenceImageDataUrl: input.imageDataUrl
     },
-    RESTORE_MODEL.id,
-    RESTORE_MODEL.variantId,
+    chosen ?? RESTORE_MODEL.id,
+    chosen ? input.imageModelVariant : RESTORE_MODEL.variantId,
     falKey
   );
   return { ok: true, ...result };

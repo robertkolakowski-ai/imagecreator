@@ -3,20 +3,21 @@ import {
   formatOre,
   getImageModelBlock,
   getImageModelVariant,
+  imageModelAdvice,
   IMAGE_MODELS,
   imageModelsFor,
   isPaidImageModel,
   usdToOre,
 } from '@agents/studio-graph/imageModels';
 import type { ImageModelId, QualityTierId } from '@agents/types';
-import { Check, ChevronDown, KeyRound } from 'lucide-react';
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React from 'react';
 import {
   imageModelBlockText,
   imageModelName,
   ImageModelPicker,
   imageModelPriceLabel,
 } from './ImageModelPicker';
+import { ModelDropdown, type ModelOption } from './ModelDropdown';
 
 const EDIT_TIERS: Array<{ id: QualityTierId; label: string }> = [
   { id: 'free', label: 'Gratis' },
@@ -26,18 +27,6 @@ const CREATE_TIERS = (Object.keys(QUALITY_TIERS) as QualityTierId[]).map((id) =>
   id,
   label: id === 'free' ? 'Gratis' : `${QUALITY_TIERS[id].label}, ${QUALITY_TIERS[id].badge}`,
 }));
-
-export const StepHeading: React.FC<{ step: number; children: React.ReactNode }> = ({ step, children }) => (
-  <span className="flex items-center gap-2.5">
-    <span
-      aria-hidden
-      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-indigo-500/20 text-xs font-semibold text-indigo-200"
-    >
-      {step}
-    </span>
-    {children}
-  </span>
-);
 
 const Chips: React.FC<{
   label: string;
@@ -64,6 +53,15 @@ const Chips: React.FC<{
   </div>
 );
 
+/** Modellvalget slik det skal brukes i én oppgave. */
+export interface ImageModelChoice {
+  imageModel: ImageModelId;
+  imageModelVariant?: string;
+  qualityTier: QualityTierId;
+  /** Sant når modellen ikke kan brukes ennå, for eksempel fordi nøkkelen mangler. */
+  blocked: boolean;
+}
+
 interface ImageModelStepProps {
   value: ImageModelId;
   variantId?: string;
@@ -73,6 +71,8 @@ interface ImageModelStepProps {
   /** Om brukeren har en betalt nøkkel av noe slag. Uten den er Automatisk alltid gratis. */
   hasPaidKey: boolean;
   hasOwnPhoto: boolean;
+  /** Skjuler «Automatisk» der appen ikke velger modell selv. */
+  hideAuto?: boolean;
   onChange: (id: ImageModelId, variantId?: string) => void;
   onChangeTier: (tier: QualityTierId) => void;
   onAddKey: () => void;
@@ -87,142 +87,59 @@ export const ImageModelStep: React.FC<ImageModelStepProps> = ({
   hasFalKey,
   hasPaidKey,
   hasOwnPhoto,
+  hideAuto,
   onChange,
   onChangeTier,
   onAddKey,
 }) => {
-  const [open, setOpen] = useState(false);
-  const listId = useId();
-  const triggerRef = useRef<HTMLButtonElement>(null);
-
-  const listRef = useRef<HTMLDivElement>(null);
-
-  // På PC ligger steget langt nede, så listen rulles fram når den åpnes.
-  useEffect(() => {
-    if (open && window.matchMedia('(min-width: 1024px)').matches) {
-      listRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    }
-  }, [open]);
-
-  const close = () => {
-    setOpen(false);
-    requestAnimationFrame(() => {
-      const trigger = triggerRef.current;
-      if (!trigger) return;
-      trigger.focus({ preventScroll: true });
-      // Listen er lang på mobil. Uten dette blir valget liggende over skjermkanten.
-      if (trigger.getBoundingClientRect().top < 80) trigger.scrollIntoView({ block: 'center' });
-    });
-  };
-  const choose = (id: ImageModelId) => {
-    if (id !== value) onChange(id, isPaidImageModel(id) ? getImageModelVariant(id).id : undefined);
-    close();
-  };
-
   // Gratis redigering går gjennom andre modeller enn gratis bildelaging.
   const isFreeEdit = (id: ImageModelId) => id === 'flux_free' && hasOwnPhoto;
   const nameOf = (id: ImageModelId) => (isFreeEdit(id) ? 'Gratis redigering' : imageModelName(id));
   const block = getImageModelBlock(value, { hasFalKey, hasOwnPhoto });
   const variants = isPaidImageModel(value) ? IMAGE_MODELS[value].variants : [];
   const showTiers = value === 'auto' && (hasPaidKey || qualityTier !== 'free');
-  const options: Array<{ id: ImageModelId; name: string; text: string; price: string; needsKey: boolean }> = [
-    {
+  const options: ModelOption<ImageModelId>[] = imageModelsFor(hasOwnPhoto).map((id) => ({
+    id,
+    name: nameOf(id),
+    text: imageModelAdvice(id, hasOwnPhoto),
+    price: imageModelPriceLabel(IMAGE_MODELS[id]),
+    needsKey: getImageModelBlock(id, { hasFalKey, hasOwnPhoto }) === 'needs_key',
+  }));
+  if (!hideAuto) {
+    options.unshift({
       id: 'auto',
       name: 'Automatisk',
-      text: 'Appen velger modell ut fra motivet',
+      text: imageModelAdvice('auto', hasOwnPhoto),
       price: hasPaidKey ? '' : 'Gratis',
       needsKey: false,
-    },
-    ...imageModelsFor(hasOwnPhoto).map((id) => ({
-      id,
-      name: nameOf(id),
-      text: isFreeEdit(id) ? 'Svarer ikke alltid når det er kø' : IMAGE_MODELS[id].tagline,
-      price: imageModelPriceLabel(IMAGE_MODELS[id]),
-      needsKey: getImageModelBlock(id, { hasFalKey, hasOwnPhoto }) === 'needs_key',
-    })),
-  ];
+    });
+  }
 
   return (
-    <div
-      className="space-y-2.5"
-      onKeyDown={(e) => {
-        if (open && e.key === 'Escape') {
-          e.stopPropagation();
-          close();
-        }
-      }}
-    >
-      <div className="overflow-hidden rounded-xl border border-white/[0.12] bg-[#10131D]">
-        <button
-          ref={triggerRef}
-          type="button"
-          aria-expanded={open}
-          aria-controls={open ? listId : undefined}
-          onClick={() => setOpen((v) => !v)}
-          className="flex min-h-12 w-full items-center gap-3 px-3.5 py-2.5 text-left hover:bg-white/[0.03] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-400"
-        >
-          <span className="min-w-0 flex-1 truncate text-sm font-semibold text-white">
-            <span className="sr-only">Modell: </span>
-            {nameOf(value)}
-          </span>
-          <span className="shrink-0 text-sm text-zinc-300">{priceText}</span>
-          <ChevronDown
-            aria-hidden
-            className={`h-4 w-4 shrink-0 text-zinc-400 transition-transform ${open ? 'rotate-180' : ''}`}
+    <div className="space-y-2.5">
+      <ModelDropdown
+        value={value}
+        options={options}
+        priceText={priceText}
+        onSelect={(id) => {
+          if (id !== value) onChange(id, isPaidImageModel(id) ? getImageModelVariant(id).id : undefined);
+        }}
+        footer={(close) => (
+          <ImageModelPicker
+            asLink
+            hideAuto={hideAuto}
+            value={value}
+            variantId={variantId}
+            hasFalKey={hasFalKey}
+            hasOwnPhoto={hasOwnPhoto}
+            onChange={(id, variant) => {
+              onChange(id, variant);
+              close();
+            }}
+            onAddKey={onAddKey}
           />
-        </button>
-
-        {open && (
-          <div ref={listRef} id={listId} className="motion-safe:animate-dropdown border-t border-white/[0.08]">
-            <ul className="lg:max-h-72 lg:overflow-y-auto">
-              {options.map((o) => (
-                <li key={o.id}>
-                  <button
-                    type="button"
-                    aria-pressed={o.id === value}
-                    onClick={() => choose(o.id)}
-                    className={`flex w-full items-center gap-3 px-3.5 py-2.5 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-400 ${
-                      o.id === value ? 'bg-indigo-500/15' : 'hover:bg-white/[0.04]'
-                    }`}
-                  >
-                    <Check
-                      aria-hidden
-                      className={`h-4 w-4 shrink-0 text-indigo-300 ${o.id === value ? '' : 'invisible'}`}
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-medium text-white">{o.name}</span>
-                      <span className="block text-xs text-zinc-400">{o.text}</span>
-                    </span>
-                    <span className="shrink-0 text-right text-xs text-zinc-300">
-                      {o.price}
-                      {o.needsKey && (
-                        <span className="mt-0.5 flex items-center justify-end gap-1 text-amber-200">
-                          <KeyRound aria-hidden className="h-3 w-3" />
-                          Krever nøkkel
-                        </span>
-                      )}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <div className="border-t border-white/[0.08] px-3.5 py-2.5">
-              <ImageModelPicker
-                asLink
-                value={value}
-                variantId={variantId}
-                hasFalKey={hasFalKey}
-                hasOwnPhoto={hasOwnPhoto}
-                onChange={(id, variant) => {
-                  onChange(id, variant);
-                  setOpen(false);
-                }}
-                onAddKey={onAddKey}
-              />
-            </div>
-          </div>
         )}
-      </div>
+      />
 
       {!block && variants.length > 1 && (
         <Chips
