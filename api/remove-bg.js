@@ -718,8 +718,18 @@ var NORWEGIAN_INDICATOR_WORDS = nw(
   "en|ei|et|p\xE5|med|og|av|foran|bak|utenfor|ung|dame|kvinne|mann|jente|gutt|hund|katt|operaen|oslo|solnedgang|regnv\xE6r|nordlys|portrett|n\xE6rbilde|fjell|fjord|hytte|bilde|farger|lys|skog|strand|til|fra|uten|ikke|som|jeg|meg|skal|fjern|fjerne|bytt|endre|legg|sett|behold|hvit|hvitt|svart|gul|gult|brun|bil|bilen"
 );
 
+// server/falLanguageModel.ts
+var NORWEGIAN_RULES = `Language rules:
+- The text is everyday Norwegian: bokm\xE5l, nynorsk or dialect, often typed on a phone with typos, swapped or missing letters, missing \xE6\xF8\xE5, split compounds and no punctuation. Work out the intended word from the context, e.g. "Ik\xE6rne" or "klrne" = "kl\xE6rne" (the clothes), "blondeine" = "blondine" (a blonde woman), "gronn" = "gr\xF8nn" (green).
+- Translate the meaning, not word by word. Watch for words that look English: "barn" = child, "tre" = tree or three, "gift" = married, "glass" on a face = glasses, "dress" = suit.
+- Keep every detail the user gave: who, how many, colours, positions, and what must stay unchanged. Do not add objects, people or styles the user did not ask for.
+- Never leave Norwegian words in the English text, except names of people and places and text in quotes.`;
+
 // server/studioTools.ts
 var REMOVE_BG_PRICE_ORE = 2;
+var MOTION_SYSTEM_PROMPT = `You translate a Norwegian description of movement in a video into one short, precise English prompt for an image-to-video model. Return only the English text.
+
+${NORWEGIAN_RULES}`;
 async function fetchWithTimeout(url, init = {}, timeoutMs = 35e3) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);

@@ -20,7 +20,7 @@
       "maxDuration": 30
     },
     "api/agent-graph/plan.js": {
-      "maxDuration": 15
+      "maxDuration": 30
     }
   },
   "rewrites": [

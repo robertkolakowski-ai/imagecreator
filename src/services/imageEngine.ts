@@ -104,6 +104,7 @@ export async function planWithAgentGraph(
         accessPin: apiKeys?.accessPin,
         apiKeys: apiKeys
           ? {
+              falKey: apiKeys.falKey,
               openaiKey: apiKeys.openaiKey,
               geminiKey: apiKeys.geminiKey,
               togetherKey: apiKeys.togetherKey,
@@ -936,13 +937,15 @@ export async function runStudioImageSynthesis(
   const serverActualCostOre =
     typeof serverData.actualCostOre === 'number' ? serverData.actualCostOre : undefined;
 
+  const languageOre = trace.parsedIntent?.costOre ?? 0;
+
   return {
     imageUrl,
     providerUsed,
     actualCostNok:
-      serverActualCostNok ?? (paidUsed ? trace.estimatedCostNok : 0),
+      (serverActualCostNok ?? (paidUsed ? trace.estimatedCostNok : 0)) + languageOre / 100,
     actualCostOre:
-      serverActualCostOre ?? (paidUsed ? trace.estimatedCostOre : 0),
+      (serverActualCostOre ?? (paidUsed ? trace.estimatedCostOre : 0)) + languageOre,
     trace,
   };
 }

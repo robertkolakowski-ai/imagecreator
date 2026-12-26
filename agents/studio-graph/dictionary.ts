@@ -415,13 +415,12 @@ export function detectPromptLanguage(input: string): 'no' | 'en' | 'mixed' {
   const hasNoChars = /[æøåÆØÅ]/.test(input);
   const hasNoWords = NORWEGIAN_INDICATOR_WORDS.test(input);
   NORWEGIAN_INDICATOR_WORDS.lastIndex = 0;
-  const hasEnWords = /\b(the|with|cinematic|portrait|lighting|mountain|sunset|standing|wearing)\b/i.test(
-    input
-  );
+  const hasEnWords =
+    /\b(the|a|an|of|and|in|on|with|cinematic|portrait|lighting|mountain|sunset|standing|wearing)\b/i.test(input);
 
   if ((hasNoChars || hasNoWords) && hasEnWords) return 'mixed';
-  if (hasNoChars || hasNoWords) return 'no';
-  return 'en';
+  // Appen er norsk. Uten tydelig engelsk går teksten til oversetting, for engelsk tåler det, mens norsk ikke tåler å stå.
+  return hasEnWords ? 'en' : 'no';
 }
 
 export function extractQuotedText(input: string): string | null {
