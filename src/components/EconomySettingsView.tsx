@@ -9,12 +9,15 @@ import {
   Zap,
 } from 'lucide-react';
 import { ProviderApiKeys } from '../types/studio';
-import { ApiKeySetupGuide } from './ApiKeySetupGuide';
+import type { KeySaveResult } from '../services/accountKeys';
+import { ApiKeySetupGuide, SAVE_MESSAGES } from './ApiKeySetupGuide';
+import { KeyInput } from './KeyInput';
 
 interface EconomySettingsViewProps {
   section: 'usage' | 'keys';
   apiKeys: ProviderApiKeys;
-  onSaveApiKeys: (next: ProviderApiKeys) => void;
+  onSaveApiKeys: (next: ProviderApiKeys) => Promise<KeySaveResult>;
+  savesToAccount: boolean;
   totalSpentNok: number;
   sessionGenerations: number;
   onResetLedger: () => void;
@@ -26,6 +29,7 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
   section,
   apiKeys,
   onSaveApiKeys,
+  savesToAccount,
   totalSpentNok,
   sessionGenerations,
   onResetLedger,
@@ -35,7 +39,8 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
   const [draftKeys, setDraftKeys] = useState<ProviderApiKeys>(apiKeys);
   const [monthlyImages, setMonthlyImages] = useState<number>(120);
   const [hdSharePercent, setHdSharePercent] = useState<number>(25);
-  const [savedBanner, setSavedBanner] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveResult, setSaveResult] = useState<KeySaveResult | null>(null);
 
   useEffect(() => {
     setDraftKeys(apiKeys);
@@ -52,16 +57,19 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
     Math.round((midjourneyNok - paygMonthlyNok) * 12)
   );
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     // Et mellomrom fra innliming skal ikke gjøre nøkkelen ugyldig.
-    onSaveApiKeys(
+    setSaving(true);
+    setSaveResult(null);
+    const result = await onSaveApiKeys(
       Object.fromEntries(
         Object.entries(draftKeys).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v])
       ) as unknown as ProviderApiKeys
     );
-    setSavedBanner(true);
-    setTimeout(() => setSavedBanner(false), 2400);
+    setSaving(false);
+    setSaveResult(result);
+    if (result !== 'failed') setTimeout(() => setSaveResult(null), 6000);
   };
 
   return (
@@ -244,10 +252,10 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
 
       {section === 'keys' && (<>
       {/* Komplett Steg-for-Steg Nøkkel-Guide med hurtiginnlegging */}
-      <ApiKeySetupGuide apiKeys={apiKeys} onSaveApiKeys={onSaveApiKeys} draft={draftKeys} onDraftChange={setDraftKeys} />
+      <ApiKeySetupGuide savesToAccount={savesToAccount} apiKeys={apiKeys} onSaveApiKeys={onSaveApiKeys} draft={draftKeys} onDraftChange={setDraftKeys} />
 
       {/* API-Nøkkelhvelv (Samlet oversikt over alle felt) */}
-      <form onSubmit={handleSave} className="studio-surface rounded-2xl p-6 space-y-5">
+      <form onSubmit={(e) => void handleSave(e)} className="studio-surface rounded-2xl p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <KeyRound className="w-5 h-5 text-indigo-400" />
@@ -262,7 +270,7 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
           </div>
           <span className="flex items-center gap-1.5 text-[11px] text-zinc-400 font-mono">
             <Lock className="w-3.5 h-3.5 text-emerald-400" />
-            Lagres bare på denne enheten
+            {savesToAccount ? 'Lagres kryptert på kontoen din' : 'Lagres bare på denne enheten'}
           </span>
         </div>
 
@@ -325,60 +333,64 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
                 (Anbefalt for FLUX Schnell 4 øre + FLUX 1.1 Pro 38 øre)
               </span>
             </label>
-            <input
-              type="password"
-              placeholder="key_id:key_secret..."
-              value={draftKeys.falKey}
-              onChange={(e) =>
-                setDraftKeys((p) => ({ ...p, falKey: e.target.value }))
-              }
-              className="w-full bg-[#090B11] border border-white/[0.08] rounded-xl px-3.5 py-2 text-xs font-mono text-zinc-100"
-            />
+            <div className="relative">
+              <KeyInput
+                label="fal.ai-nøkkel"
+                placeholder="key_id:key_secret..."
+                value={draftKeys.falKey}
+                saved={apiKeys.falKey}
+                onChange={(value) => setDraftKeys((p) => ({ ...p, falKey: value }))}
+                className="w-full bg-[#090B11] border border-white/[0.08] rounded-xl px-3.5 py-2 text-xs font-mono text-zinc-100"
+              />
+            </div>
           </div>
 
           <div>
             <label className="block text-xs text-zinc-300 mb-1">
               Together AI API-nøkkel (FLUX.1 / Schnell)
             </label>
-            <input
-              type="password"
-              placeholder="tgp_v1_..."
-              value={draftKeys.togetherKey}
-              onChange={(e) =>
-                setDraftKeys((p) => ({ ...p, togetherKey: e.target.value }))
-              }
-              className="w-full bg-[#090B11] border border-white/[0.08] rounded-xl px-3.5 py-2 text-xs font-mono text-zinc-100"
-            />
+            <div className="relative">
+              <KeyInput
+                label="Together AI-nøkkel"
+                placeholder="tgp_v1_..."
+                value={draftKeys.togetherKey}
+                saved={apiKeys.togetherKey}
+                onChange={(value) => setDraftKeys((p) => ({ ...p, togetherKey: value }))}
+                className="w-full bg-[#090B11] border border-white/[0.08] rounded-xl px-3.5 py-2 text-xs font-mono text-zinc-100"
+              />
+            </div>
           </div>
 
           <div>
             <label className="block text-xs text-zinc-300 mb-1">
               OpenAI API-nøkkel (DALL·E 3 / GPT Image)
             </label>
-            <input
-              type="password"
-              placeholder="sk-..."
-              value={draftKeys.openaiKey}
-              onChange={(e) =>
-                setDraftKeys((p) => ({ ...p, openaiKey: e.target.value }))
-              }
-              className="w-full bg-[#090B11] border border-white/[0.08] rounded-xl px-3.5 py-2 text-xs font-mono text-zinc-100"
-            />
+            <div className="relative">
+              <KeyInput
+                label="OpenAI-nøkkel"
+                placeholder="sk-..."
+                value={draftKeys.openaiKey}
+                saved={apiKeys.openaiKey}
+                onChange={(value) => setDraftKeys((p) => ({ ...p, openaiKey: value }))}
+                className="w-full bg-[#090B11] border border-white/[0.08] rounded-xl px-3.5 py-2 text-xs font-mono text-zinc-100"
+              />
+            </div>
           </div>
 
           <div>
             <label className="block text-xs text-zinc-300 mb-1">
               Google Gemini API-nøkkel (Imagen 3 + Vision Foto-Regissør)
             </label>
-            <input
-              type="password"
-              placeholder="AIzaSy..."
-              value={draftKeys.geminiKey}
-              onChange={(e) =>
-                setDraftKeys((p) => ({ ...p, geminiKey: e.target.value }))
-              }
-              className="w-full bg-[#090B11] border border-white/[0.08] rounded-xl px-3.5 py-2 text-xs font-mono text-zinc-100"
-            />
+            <div className="relative">
+              <KeyInput
+                label="Google Gemini-nøkkel"
+                placeholder="AIzaSy..."
+                value={draftKeys.geminiKey}
+                saved={apiKeys.geminiKey}
+                onChange={(value) => setDraftKeys((p) => ({ ...p, geminiKey: value }))}
+                className="w-full bg-[#090B11] border border-white/[0.08] rounded-xl px-3.5 py-2 text-xs font-mono text-zinc-100"
+              />
+            </div>
           </div>
         </div>
 
@@ -422,17 +434,18 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
         </div>
 
         <div className="flex items-center justify-end gap-3 pt-2">
-          {savedBanner && (
-            <span className="text-xs text-emerald-400 flex items-center gap-1">
-              <Check className="w-4 h-4" /> Innstillinger lagret!
+          {saveResult && (
+            <span role="status" className={`text-xs flex items-center gap-1 ${saveResult === 'failed' ? 'text-amber-300' : 'text-emerald-400'}`}>
+              {saveResult !== 'failed' && <Check className="w-4 h-4 shrink-0" />} {SAVE_MESSAGES[saveResult]}
             </span>
           )}
           <button
             type="submit"
+            disabled={saving}
             className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-2 transition"
           >
             <Zap className="w-3.5 h-3.5" />
-            <span>Lagre motor-innstillinger</span>
+            <span>{saving ? 'Lagrer…' : 'Lagre motor-innstillinger'}</span>
           </button>
         </div>
       </form>

@@ -36,6 +36,16 @@ import {
   type InteriorProject,
 } from './services/interiorProjects';
 import { clearSyncState, deleteAccount, forgetDeleted, markDeleted } from './services/librarySync';
+import {
+  applyAccountKeys,
+  changedKeys,
+  fetchAccountKeys,
+  type KeySaveResult,
+  keysToUpload,
+  saveAccountKeys,
+  setAccountTokenSource,
+} from './services/accountKeys';
+import type { AccountKeyField } from '@agents/accountKeys';
 import { supabase } from './services/supabase';
 import { useLibrarySync } from './services/useLibrarySync';
 import {
@@ -103,6 +113,11 @@ function errorText(err: unknown): string {
   }
   return err instanceof Error ? err.message : 'Prøv igjen.';
 }
+
+setAccountTokenSource(async () => (await supabase?.auth.getSession())?.data.session?.access_token ?? null);
+
+/** Nøkler som ble endret mens kontoen ikke svarte. De lastes opp ved neste anledning. */
+const STORAGE_UNSAVED_KEYS_KEY = 'imagecreator_api_keys_unsaved_v1';
 
 const DEFAULT_API_KEYS: ProviderApiKeys = {
   activeProvider: 'builtin_free',
@@ -278,6 +293,66 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
       : syncs.every((s) => s.status === 'synced') ? 'synced' : 'syncing';
   const syncError = syncs.find((s) => s.error)?.error ?? null;
 
+  // 2e. API-nøkler på kontoen. Nettleseren har bare et merke som serveren bytter med den ekte nøkkelen.
+  const [keysOnAccount, setKeysOnAccount] = useState(false);
+  const apiKeysRef = useRef(apiKeys);
+  apiKeysRef.current = apiKeys;
+  const unsavedName = scopedName(STORAGE_UNSAVED_KEYS_KEY, userId);
+
+  useEffect(() => {
+    if (!cloudReady) {
+      setKeysOnAccount(false);
+      return;
+    }
+    let active = true;
+    void (async () => {
+      let account = await fetchAccountKeys();
+      if (!active) return;
+      const handled = apiKeysRef.current;
+      const unsaved = (localStorage.getItem(unsavedName) ?? '').split(',') as AccountKeyField[];
+      const upload = keysToUpload(handled, account, unsaved);
+      if (Object.keys(upload).length) account = await saveAccountKeys(upload);
+      if (!active) return;
+      localStorage.removeItem(unsavedName);
+      setApiKeys((current) => applyAccountKeys(current, account, handled));
+      setKeysOnAccount(true);
+    })().catch(() => {
+      // Nøklene i nettleseren virker som før til kontoen svarer.
+    });
+    return () => {
+      active = false;
+    };
+  }, [cloudReady]);
+
+  const handleSaveApiKeys = async (next: ProviderApiKeys): Promise<KeySaveResult> => {
+    const before = apiKeysRef.current;
+    setApiKeys(next);
+    const changes = changedKeys(before, next);
+    const markUnsaved = (fields: string[]) => {
+      if (fields.length) localStorage.setItem(unsavedName, fields.join(','));
+    };
+    if (!keysOnAccount) {
+      markUnsaved(Object.keys(changes));
+      return 'device';
+    }
+    if (!Object.keys(changes).length) return 'account';
+    try {
+      const account = await saveAccountKeys(changes);
+      localStorage.removeItem(unsavedName);
+      setApiKeys((current) => applyAccountKeys(current, account, next));
+      return 'account';
+    } catch {
+      markUnsaved(Object.keys(changes).filter((f) => changes[f as AccountKeyField]));
+      // En nøkkel som ikke ble fjernet fra kontoen, skal fortsatt vises.
+      setApiKeys((current) => {
+        const restored = { ...current };
+        for (const f of Object.keys(changes) as AccountKeyField[]) if (!changes[f]) restored[f] = before[f];
+        return restored;
+      });
+      return 'failed';
+    }
+  };
+
   const handleSignOut = async () => {
     if (!supabase || !userId) return;
     const saved = (await Promise.all(syncs.map((s) => s.syncNow()))).every(Boolean);
@@ -292,6 +367,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
     await deleteAccount(supabase, userId);
     await supabase.auth.signOut({ scope: 'local' });
     localStorage.removeItem(scopedName(STORAGE_KEYS_KEY, userId));
+    localStorage.removeItem(unsavedName);
     localStorage.removeItem(scopedName(STORAGE_SPENT_KEY, userId));
     await forgetLocalCopy(userId);
   };
@@ -731,6 +807,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
             onRetrySync={() => syncs.forEach((s) => void s.syncNow())}
             onSignOut={handleSignOut}
             onDeleteAccount={handleDeleteAccount}
+            keysOnAccount={keysOnAccount}
           />
         }
       />
@@ -966,7 +1043,8 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
           <EconomySettingsView
             section={activeTab === 'usage' ? 'usage' : 'keys'}
             apiKeys={apiKeys}
-            onSaveApiKeys={(next) => setApiKeys(next)}
+            onSaveApiKeys={handleSaveApiKeys}
+            savesToAccount={keysOnAccount}
             totalSpentNok={totalSpentNok}
             sessionGenerations={userItems.length}
             onResetLedger={() => setTotalSpentNok(0)}
@@ -980,7 +1058,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
 
       {keyGuideOpen && (
         <Suspense fallback={null}>
-          <ApiKeySetupGuide apiKeys={apiKeys} onSaveApiKeys={setApiKeys} onCloseModal={() => setKeyGuideOpen(false)} />
+          <ApiKeySetupGuide apiKeys={apiKeys} onSaveApiKeys={handleSaveApiKeys} savesToAccount={keysOnAccount} onCloseModal={() => setKeyGuideOpen(false)} />
         </Suspense>
       )}
       <MobileNav activeTab={activeTab} onSelectTab={setActiveTab} />

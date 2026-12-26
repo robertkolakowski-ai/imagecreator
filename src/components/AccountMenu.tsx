@@ -13,6 +13,7 @@ interface AccountMenuProps {
   onRetrySync: () => void;
   onSignOut: () => Promise<void>;
   onDeleteAccount: () => Promise<void>;
+  keysOnAccount: boolean;
 }
 
 export function displayName(user: User): string {
@@ -153,7 +154,7 @@ export const SignInOptions: React.FC = () => {
   );
 };
 
-const SignedIn: React.FC<AccountMenuProps & { email: string }> = ({ email, syncStatus, syncError, onRetrySync, onSignOut, onDeleteAccount }) => {
+const SignedIn: React.FC<AccountMenuProps & { email: string }> = ({ email, syncStatus, syncError, onRetrySync, onSignOut, onDeleteAccount, keysOnAccount }) => {
   const { approved, recheckApproval } = useAuth();
   const [busy, setBusy] = useState<'out' | 'delete' | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -197,7 +198,9 @@ const SignedIn: React.FC<AccountMenuProps & { email: string }> = ({ email, syncS
 
       <div className="space-y-2">
         <button type="button" disabled={busy !== null} onClick={() => void run('out', onSignOut)} className={`${buttonClass} bg-white/10 text-white hover:bg-white/15`}>{busy === 'out' ? 'Logger ut…' : 'Logg ut'}</button>
-        <p className="text-[11px] text-zinc-500">API-nøklene dine lagres bare i denne nettleseren, og ligger her også etter at du har logget ut.</p>
+        <p className="text-[11px] text-zinc-500">{keysOnAccount
+          ? 'API-nøklene dine ligger kryptert på kontoen. Hugging Face-token og PIN-kode ligger i denne nettleseren, også etter at du har logget ut.'
+          : 'API-nøklene dine lagres bare i denne nettleseren, og ligger her også etter at du har logget ut.'}</p>
       </div>
       <button
         type="button"

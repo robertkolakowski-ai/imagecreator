@@ -1085,8 +1085,8 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
               4. PIN-lås på offentlig nettadresse
             </h3>
             <p className="text-xs text-zinc-400 leading-relaxed">
-              Legger du inn egne API-nøkler i nettleseren, blir de kun liggende på
-              din egen enhet. Legger du nøkler på Vercel-serveren, kan du sette en
+              Er du innlogget, lagres nøklene dine kryptert på kontoen din. Uten
+              konto blir de liggende på din egen enhet. Legger du nøkler på Vercel-serveren, kan du sette en
               personlig PIN-kode (
               <code className="text-sky-300">STUDIO_ACCESS_CODE</code>) slik at
               ingen andre kan bruke kredittene dine.

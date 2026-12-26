@@ -1,5 +1,71 @@
 // Auto-bundled ESM Serverless Function for Vercel (zero relative .ts imports)
 
+// server/accountKeys.ts
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from "crypto";
+
+// agents/accountKeys.ts
+var ACCOUNT_KEY_FIELDS = ["falKey", "togetherKey", "openaiKey", "geminiKey"];
+var MARK = "konto:";
+var isSavedKey = (value) => typeof value === "string" && value.startsWith(MARK);
+
+// server/accountKeys.ts
+var FETCH_FAILED = "Fikk ikke hentet n\xF8kkelen fra kontoen din. Last siden p\xE5 nytt, og pr\xF8v igjen.";
+function getConfig() {
+  const secret = process.env.API_KEY_ENCRYPTION_SECRET?.trim();
+  const url = process.env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, "");
+  const publicKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
+  if (!secret || secret.length < 32 || !url || !publicKey) return null;
+  return { cipherKey: createHash("sha256").update(secret).digest(), url, publicKey };
+}
+var aad = (userId, field) => Buffer.from(`${userId}:${field}`);
+function decryptKey(cipherKey, userId, field, stored) {
+  if (!stored.startsWith("v1.")) throw new Error("Ukjent format");
+  const raw = Buffer.from(stored.slice(3), "base64");
+  const decipher = createDecipheriv("aes-256-gcm", cipherKey, raw.subarray(0, 12), { authTagLength: 16 }).setAAD(aad(userId, field)).setAuthTag(raw.subarray(12, 28));
+  return Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString("utf8");
+}
+async function table(config, authorization, query, init = {}) {
+  const res = await fetch(`${config.url}/rest/v1/user_api_keys?${query}`, {
+    method: init.method ?? "GET",
+    headers: {
+      apikey: config.publicKey,
+      Authorization: authorization,
+      "Content-Type": "application/json",
+      ...init.prefer ? { Prefer: init.prefer } : {}
+    },
+    body: init.body,
+    signal: AbortSignal.timeout(8e3)
+  });
+  if (!res.ok) throw new Error(`N\xF8kkellageret svarte ${res.status}`);
+  return res;
+}
+var bearer = (headers) => headers.authorization?.startsWith("Bearer ") ? headers.authorization : null;
+async function withAccountKeys(headers, body) {
+  const top = body;
+  const nested = top.apiKeys && typeof top.apiKeys === "object" ? top.apiKeys : {};
+  const wanted = ACCOUNT_KEY_FIELDS.filter((field) => isSavedKey(top[field]) || isSavedKey(nested[field]));
+  if (!wanted.length) return body;
+  const config = getConfig();
+  const authorization = bearer(headers);
+  if (!config || !authorization) throw new Error(FETCH_FAILED);
+  const real = {};
+  try {
+    const res = await table(config, authorization, `select=user_id,provider,ciphertext&provider=in.(${wanted.join(",")})`);
+    for (const row of await res.json()) {
+      real[row.provider] = decryptKey(config.cipherKey, row.user_id, row.provider, row.ciphertext);
+    }
+  } catch (error) {
+    console.error("N\xF8kkellager:", error instanceof Error ? error.message : error);
+    throw new Error(FETCH_FAILED);
+  }
+  const swap = (source) => {
+    const out = { ...source };
+    for (const field of wanted) if (isSavedKey(out[field])) out[field] = real[field] ?? "";
+    return out;
+  };
+  return { ...swap(top), ...top.apiKeys ? { apiKeys: swap(nested) } : {} };
+}
+
 // agents/studio-graph/catalog.ts
 var GENRES = {
   photorealism: {
@@ -1888,7 +1954,7 @@ async function handler(req, res) {
     return;
   }
   try {
-    const payload = await readJsonBody(req);
+    const payload = await withAccountKeys(req.headers, await readJsonBody(req));
     const rawPrompt = String(payload.prompt || "");
     const priorityNote = payload.userPriorityInstruction ? String(payload.userPriorityInstruction) : "";
     const isImageEdit = Boolean(

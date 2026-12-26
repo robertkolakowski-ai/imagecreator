@@ -1,3 +1,4 @@
+import { withAccountKeys } from '../accountKeys';
 import { executeVisionPhotoCritic, VisionCriticInput } from '../studioTools';
 import { NodeReq, NodeRes, readJsonBody, sendJson } from './httpUtil';
 
@@ -7,7 +8,7 @@ export default async function handler(req: NodeReq, res: NodeRes) {
     return;
   }
   try {
-    const body = await readJsonBody<VisionCriticInput>(req);
+    const body = await withAccountKeys(req.headers, await readJsonBody<VisionCriticInput>(req));
     const out = await executeVisionPhotoCritic({
       imageDataUrl: String(body.imageDataUrl || ''),
       originalPrompt: String(body.originalPrompt || ''),

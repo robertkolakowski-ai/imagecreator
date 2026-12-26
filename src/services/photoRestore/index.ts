@@ -1,3 +1,4 @@
+import { requestHeaders } from '../accountKeys';
 import type { ImageModelId } from '@agents/types';
 import type { ProviderApiKeys } from '../../types/studio';
 import { compressReferenceImageForServer, editImageWithFreeModels, inlineRemoteImage } from '../imageEngine';
@@ -84,7 +85,7 @@ export async function restoreWithAi(
   const seed = Math.floor(Math.random() * 2147483647);
   const response = await fetch('/api/restore', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: await requestHeaders(apiKeys),
     body: JSON.stringify({
       imageDataUrl,
       task,

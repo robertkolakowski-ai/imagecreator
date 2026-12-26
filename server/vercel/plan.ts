@@ -1,3 +1,4 @@
+import { withAccountKeys } from '../accountKeys';
 import { executeStudioGraph } from '../../agents/studio-graph/executeStudioGraph';
 import { isImageModelId } from '../../agents/studio-graph/imageModels';
 import { StudioGenerationRequest } from '../../agents/types';
@@ -21,7 +22,7 @@ export default async function handler(req: NodeReq, res: NodeRes) {
   }
 
   try {
-    const payload = await readJsonBody<PlanRequestPayload>(req);
+    const payload = await withAccountKeys(req.headers, await readJsonBody<PlanRequestPayload>(req));
     const rawPrompt = String(payload.prompt || '');
     const priorityNote = payload.userPriorityInstruction
       ? String(payload.userPriorityInstruction)

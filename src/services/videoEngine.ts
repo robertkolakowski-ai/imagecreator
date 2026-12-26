@@ -1,3 +1,4 @@
+import { requestHeaders } from './accountKeys';
 import { Client } from '@gradio/client';
 import { ProviderApiKeys } from '../types/studio';
 
@@ -389,7 +390,7 @@ export async function generateStudioVideo(params: {
     );
     const res = await fetch('/api/video', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: await requestHeaders(apiKeys),
       body: JSON.stringify({
         imageDataUrl: jpegDataUrl,
         motionPrompt: customMotionPromptNo,

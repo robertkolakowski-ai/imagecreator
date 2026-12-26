@@ -12,13 +12,18 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { isSavedKey } from '@agents/accountKeys';
+import type { KeySaveResult } from '../services/accountKeys';
 import { ProviderApiKeys } from '../types/studio';
+import { KeyInput } from './KeyInput';
 
 type GuideTabId = 'hf' | 'fal' | 'gemini' | 'openai_together' | 'vercel';
 
 interface ApiKeySetupGuideProps {
   apiKeys: ProviderApiKeys;
-  onSaveApiKeys: (next: ProviderApiKeys) => void;
+  onSaveApiKeys: (next: ProviderApiKeys) => Promise<KeySaveResult>;
+  /** Om nøkler lagres på kontoen (innlogget og godkjent) eller bare på enheten. */
+  savesToAccount: boolean;
   /** Hvis gitt, vises guiden som en lukkbar modal-popup */
   onCloseModal?: () => void;
   /** Felles utkast når et annet skjema på siden viser de samme feltene. */
@@ -26,12 +31,19 @@ interface ApiKeySetupGuideProps {
   onDraftChange?: React.Dispatch<React.SetStateAction<ProviderApiKeys>>;
 }
 
+export const SAVE_MESSAGES: Record<KeySaveResult, string> = {
+  account: 'Lagret på kontoen din. Nøkkelen virker på alle enheter der du er logget inn.',
+  device: 'Lagret på denne enheten.',
+  failed: 'Fikk ikke kontakt med kontoen din. Nye nøkler ligger på denne enheten så lenge. Prøv å lagre igjen.',
+};
+
 function checkKeyFormat(
   kind: 'hf' | 'fal' | 'gemini' | 'openai' | 'together',
   raw: string
 ): { ok: boolean; hint: string } {
   const v = raw.trim();
   if (!v) return { ok: false, hint: 'Ingen nøkkel lagt inn ennå' };
+  if (isSavedKey(v)) return { ok: true, hint: 'Lagret på kontoen din. Lim inn en ny for å bytte den.' };
   if (kind === 'hf') {
     return v.startsWith('hf_') && v.length >= 20
       ? { ok: true, hint: 'Gyldig Hugging Face-format (hf_...)' }
@@ -62,6 +74,7 @@ function checkKeyFormat(
 export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
   apiKeys,
   onSaveApiKeys,
+  savesToAccount,
   onCloseModal,
   draft: sharedDraft,
   onDraftChange,
@@ -71,9 +84,10 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
   const draft = sharedDraft ?? ownDraft;
   const setDraft = onDraftChange ?? setOwnDraft;
   const [showSecret, setShowSecret] = useState(false);
-  const [savedToast, setSavedToast] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveResult, setSaveResult] = useState<KeySaveResult | null>(null);
 
-  const handleQuickSave = () => {
+  const handleQuickSave = async () => {
     const cleaned: ProviderApiKeys = {
       ...draft,
       hfToken: draft.hfToken.trim(),
@@ -88,10 +102,13 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
           ? 'fal'
           : draft.activeProvider,
     };
-    onSaveApiKeys(cleaned);
+    setSaving(true);
+    setSaveResult(null);
     setDraft(cleaned);
-    setSavedToast(true);
-    setTimeout(() => setSavedToast(false), 2800);
+    const result = await onSaveApiKeys(cleaned);
+    setSaving(false);
+    setSaveResult(result);
+    if (result !== 'failed') setTimeout(() => setSaveResult(null), 6000);
   };
 
   const innerContent = (
@@ -140,7 +157,11 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
             <Lock className="w-3.5 h-3.5" /> 2. Trygt lagret hos deg
           </span>
           <p className="text-[11px] text-zinc-400 leading-relaxed">
-            Når du limer inn en nøkkel her, lagres den <strong>kun lokalt i din egen nettleser</strong>. Andre som besøker nettsiden har null tilgang til dine nøkler.
+            {savesToAccount ? (
+              <>Nøkkelen lagres <strong>kryptert på kontoen din</strong> og virker på alle enhetene dine. Etterpå viser appen bare de siste tegnene. Hugging Face-token og PIN-kode lagres bare på denne enheten.</>
+            ) : (
+              <>Nøkkelen lagres <strong>bare i denne nettleseren</strong>. Med en godkjent konto lagres den kryptert på kontoen, og virker på alle enhetene dine.</>
+            )}
           </p>
         </div>
 
@@ -248,13 +269,13 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
             </label>
             <div className="flex flex-col sm:flex-row gap-2">
               <div className="relative flex-1">
-                <input
+                <KeyInput
                   type={showSecret ? 'text' : 'password'}
+                  label="fal.ai-nøkkel"
                   placeholder="f.eks. 8f92a1b0-...:4c91e8d2..."
                   value={draft.falKey}
-                  onChange={(e) =>
-                    setDraft((p) => ({ ...p, falKey: e.target.value }))
-                  }
+                  saved={apiKeys.falKey}
+                  onChange={(value) => setDraft((p) => ({ ...p, falKey: value }))}
                   className="w-full bg-[#111522] border border-white/15 focus:border-indigo-400 focus:outline-none rounded-xl pl-3.5 pr-10 py-2.5 text-xs font-mono text-white"
                 />
                 <button
@@ -272,7 +293,8 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
               </div>
               <button
                 type="button"
-                onClick={handleQuickSave}
+                disabled={saving}
+                onClick={() => void handleQuickSave()}
                 className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0"
               >
                 <Check className="w-4 h-4" />
@@ -360,7 +382,8 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
               </div>
               <button
                 type="button"
-                onClick={handleQuickSave}
+                disabled={saving}
+                onClick={() => void handleQuickSave()}
                 className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0"
               >
                 <Check className="w-4 h-4" />
@@ -419,13 +442,13 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
           <div className="space-y-2">
             <div className="flex flex-col sm:flex-row gap-2">
               <div className="relative flex-1">
-                <input
+                <KeyInput
                   type={showSecret ? 'text' : 'password'}
+                  label="Google Gemini-nøkkel"
                   placeholder="AIzaSy..."
                   value={draft.geminiKey}
-                  onChange={(e) =>
-                    setDraft((p) => ({ ...p, geminiKey: e.target.value }))
-                  }
+                  saved={apiKeys.geminiKey}
+                  onChange={(value) => setDraft((p) => ({ ...p, geminiKey: value }))}
                   className="w-full bg-[#111522] border border-white/15 focus:border-indigo-400 focus:outline-none rounded-xl pl-3.5 pr-10 py-2.5 text-xs font-mono text-white"
                 />
                 <button
@@ -442,7 +465,8 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
               </div>
               <button
                 type="button"
-                onClick={handleQuickSave}
+                disabled={saving}
+                onClick={() => void handleQuickSave()}
                 className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0"
               >
                 <Check className="w-4 h-4" />
@@ -486,15 +510,17 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
               <p className="text-[11px] text-zinc-400">
                 Opprett med <strong>«+ Create new secret key»</strong> (krever forhåndspåfylt API-saldo på Billing, separat fra ChatGPT Plus). Starter med <code>sk-...</code>.
               </p>
-              <input
-                type={showSecret ? 'text' : 'password'}
-                placeholder="sk-proj-..."
-                value={draft.openaiKey}
-                onChange={(e) =>
-                  setDraft((p) => ({ ...p, openaiKey: e.target.value }))
-                }
-                className="w-full bg-[#111522] border border-white/15 rounded-xl px-3 py-2 text-xs font-mono text-white"
-              />
+              <div className="relative">
+                <KeyInput
+                  type={showSecret ? 'text' : 'password'}
+                  label="OpenAI-nøkkel"
+                  placeholder="sk-proj-..."
+                  value={draft.openaiKey}
+                  saved={apiKeys.openaiKey}
+                  onChange={(value) => setDraft((p) => ({ ...p, openaiKey: value }))}
+                  className="w-full bg-[#111522] border border-white/15 rounded-xl px-3 py-2 text-xs font-mono text-white"
+                />
+              </div>
             </div>
 
             <div className="p-3.5 rounded-xl bg-[#0D101B] border border-white/[0.06] space-y-2.5">
@@ -513,22 +539,25 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
               <p className="text-[11px] text-zinc-400">
                 Rask og rimelig sky-motor for <em>FLUX.1 [schnell]</em>, <em>FLUX.1 Pro</em> og <em>Llama 3.3 70B</em> språktolkning.
               </p>
-              <input
-                type={showSecret ? 'text' : 'password'}
-                placeholder="tgp_v1_..."
-                value={draft.togetherKey}
-                onChange={(e) =>
-                  setDraft((p) => ({ ...p, togetherKey: e.target.value }))
-                }
-                className="w-full bg-[#111522] border border-white/15 rounded-xl px-3 py-2 text-xs font-mono text-white"
-              />
+              <div className="relative">
+                <KeyInput
+                  type={showSecret ? 'text' : 'password'}
+                  label="Together AI-nøkkel"
+                  placeholder="tgp_v1_..."
+                  value={draft.togetherKey}
+                  saved={apiKeys.togetherKey}
+                  onChange={(value) => setDraft((p) => ({ ...p, togetherKey: value }))}
+                  className="w-full bg-[#111522] border border-white/15 rounded-xl px-3 py-2 text-xs font-mono text-white"
+                />
+              </div>
             </div>
           </div>
 
           <div className="flex justify-end">
             <button
               type="button"
-              onClick={handleQuickSave}
+              disabled={saving}
+                onClick={() => void handleQuickSave()}
               className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5"
             >
               <Check className="w-4 h-4" />
@@ -584,7 +613,8 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
             </div>
             <button
               type="button"
-              onClick={handleQuickSave}
+              disabled={saving}
+                onClick={() => void handleQuickSave()}
               className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0"
             >
               <Check className="w-4 h-4" />
@@ -594,11 +624,12 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
         </div>
       )}
 
-      {savedToast && (
-        <div className="rounded-xl bg-emerald-500/20 border border-emerald-400/40 px-4 py-2.5 text-xs text-emerald-200 flex items-center justify-between">
+      {saving && <p role="status" className="text-xs text-zinc-300">Lagrer…</p>}
+      {saveResult && (
+        <div role="status" className={`rounded-xl border px-4 py-2.5 text-xs ${saveResult === 'failed' ? 'bg-amber-500/15 border-amber-400/40 text-amber-200' : 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200'} flex items-center justify-between`}>
           <span className="flex items-center gap-1.5 font-semibold">
             <Check className="w-4 h-4 text-emerald-300" />
-            Lagret på denne enheten. Bruker du appen på telefon og PC, må nøkkelen legges inn begge steder.
+            {SAVE_MESSAGES[saveResult]}
           </span>
           {onCloseModal && (
             <button

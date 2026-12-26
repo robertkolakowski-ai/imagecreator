@@ -1,3 +1,4 @@
+import { withAccountKeys } from '../accountKeys';
 import { executeBackgroundRemoval, RemoveBgInput } from '../studioTools';
 import { NodeReq, NodeRes, readJsonBody, sendJson } from './httpUtil';
 
@@ -7,7 +8,7 @@ export default async function handler(req: NodeReq, res: NodeRes) {
     return;
   }
   try {
-    const body = await readJsonBody<RemoveBgInput>(req);
+    const body = await withAccountKeys(req.headers, await readJsonBody<RemoveBgInput>(req));
     const out = await executeBackgroundRemoval({
       imageDataUrl: String(body.imageDataUrl || ''),
       falKey: body.falKey,

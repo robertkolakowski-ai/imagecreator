@@ -18,6 +18,7 @@ import {
   isRequestPinAuthorized,
   isServerPinConfigured,
 } from './auth';
+import { handleAccountKeys, withAccountKeys } from './accountKeys';
 import { executeServerImageSynthesis, ServerGenerateInput } from './providers';
 import {
   executeBackgroundRemoval,
@@ -77,7 +78,7 @@ async function startServer() {
 
   app.post('/api/agent-graph/plan', async (req, res) => {
     try {
-      const payload = req.body as StudioGenerationRequest & {
+      const payload = (await withAccountKeys(req.headers, req.body)) as StudioGenerationRequest & {
         accessPin?: string;
         apiKeys?: {
           openaiKey?: string;
@@ -138,7 +139,7 @@ async function startServer() {
 
   app.post('/api/generate', async (req, res) => {
     try {
-      const body = req.body as ServerGenerateInput;
+      const body = (await withAccountKeys(req.headers, req.body)) as ServerGenerateInput;
       const output = await executeServerImageSynthesis({
         masterPrompt: String(body.masterPrompt || ''),
         negativePrompt: String(body.negativePrompt || ''),
@@ -171,7 +172,7 @@ async function startServer() {
 
   app.post('/api/remove-bg', async (req, res) => {
     try {
-      const body = req.body as RemoveBgInput;
+      const body = (await withAccountKeys(req.headers, req.body)) as RemoveBgInput;
       const out = await executeBackgroundRemoval(body);
       res.json(out);
     } catch (error) {
@@ -185,7 +186,7 @@ async function startServer() {
 
   app.post('/api/restore', async (req, res) => {
     try {
-      res.json(await executePhotoRestore(req.body as PhotoRestoreInput));
+      res.json(await executePhotoRestore((await withAccountKeys(req.headers, req.body)) as PhotoRestoreInput));
     } catch (error) {
       res.json({
         ok: false,
@@ -196,7 +197,7 @@ async function startServer() {
 
   app.post('/api/video', async (req, res) => {
     try {
-      const body = req.body as VideoGenerateInput;
+      const body = (await withAccountKeys(req.headers, req.body)) as VideoGenerateInput;
       const out = await executeImageToVideo(body);
       res.json(out);
     } catch (error) {
@@ -209,9 +210,14 @@ async function startServer() {
     }
   });
 
+  app.all('/api/keys', async (req, res) => {
+    const reply = await handleAccountKeys(req.method, req.headers, req.body ?? {});
+    res.status(reply.status).set('Cache-Control', 'no-store').json(reply.body);
+  });
+
   app.post('/api/critic', async (req, res) => {
     try {
-      const body = req.body as VisionCriticInput;
+      const body = (await withAccountKeys(req.headers, req.body)) as VisionCriticInput;
       const out = await executeVisionPhotoCritic(body);
       res.json(out);
     } catch {
