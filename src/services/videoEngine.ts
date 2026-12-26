@@ -391,6 +391,7 @@ export async function generateStudioVideo(params: {
   let translatedMotion = customMotionPromptNo;
 
   // Kall serverens /api/video (håndterer fal.ai Kling 2.6 Pro / LTX-Video + norsk oversettelse)
+  let keyProblem: string | undefined;
   try {
     onStatus?.(
       engine === 'kling_fal'
@@ -416,11 +417,14 @@ export async function generateStudioVideo(params: {
         videoUrl?: string;
         translatedMotionPrompt?: string;
         providerUsed?: string;
+        keyProblem?: boolean;
+        errorMessage?: string;
         costNok?: number;
       };
       if (data.translatedMotionPrompt) {
         translatedMotion = data.translatedMotionPrompt;
       }
+      if (data.keyProblem) keyProblem = data.errorMessage || 'Nøkkelen kunne ikke brukes. Prøv igjen.';
       if (data.ok && data.videoUrl) {
         return {
           videoUrl: data.videoUrl,
@@ -433,6 +437,8 @@ export async function generateStudioVideo(params: {
   } catch {
     // Gå videre til gratis nettleser-LTX eller Kino-motor
   }
+
+  if (keyProblem) throw new Error(keyProblem);
 
   // Prøv gratis LTX-Video ZeroGPU direkte fra brukerens nettleser
   if (engine === 'ltx_free' || !apiKeys.falKey.trim()) {

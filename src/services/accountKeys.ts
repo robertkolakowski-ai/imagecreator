@@ -1,4 +1,4 @@
-import { ACCOUNT_KEY_FIELDS, type AccountKeyField, type AccountKeys, isSavedKey } from '@agents/accountKeys';
+import { ACCOUNT_KEY_FIELDS, type AccountKeyField, type AccountKeys, isOwnSavedKey, isSavedKey } from '@agents/accountKeys';
 import type { ProviderApiKeys } from '../types/studio';
 
 /** Hvor nøklene havnet: på kontoen, bare på enheten, eller på enheten fordi kontoen ikke svarte. */
@@ -41,7 +41,7 @@ export function changedKeys(before: ProviderApiKeys, next: ProviderApiKeys): Acc
   const changes: AccountKeys = {};
   for (const field of ACCOUNT_KEY_FIELDS) {
     const value = next[field].trim();
-    if (value ? !isSavedKey(value) : isSavedKey(before[field])) changes[field] = value;
+    if (value ? !isSavedKey(value) : isOwnSavedKey(before[field])) changes[field] = value;
   }
   return changes;
 }
@@ -54,7 +54,7 @@ export function keysToUpload(local: ProviderApiKeys, account: AccountKeys, unsav
   const out: AccountKeys = {};
   for (const field of ACCOUNT_KEY_FIELDS) {
     const value = local[field].trim();
-    if (value && !isSavedKey(value) && (!account[field] || unsaved.includes(field))) out[field] = value;
+    if (value && !isSavedKey(value) && (!isOwnSavedKey(account[field]) || unsaved.includes(field))) out[field] = value;
   }
   return out;
 }

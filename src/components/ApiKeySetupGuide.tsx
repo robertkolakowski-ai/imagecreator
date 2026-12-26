@@ -12,7 +12,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { isSavedKey } from '@agents/accountKeys';
+import { isSavedKey, SHARED_KEY } from '@agents/accountKeys';
 import type { KeySaveResult } from '../services/accountKeys';
 import { ProviderApiKeys } from '../types/studio';
 import { KeyInput } from './KeyInput';
@@ -44,6 +44,7 @@ function checkKeyFormat(
 ): { ok: boolean; hint: string } {
   const v = raw.trim();
   if (!v) return { ok: false, hint: 'Ingen nøkkel lagt inn ennå' };
+  if (v === SHARED_KEY) return { ok: true, hint: 'Du bruker en delt nøkkel, så du trenger ikke egen.' };
   if (isSavedKey(v)) return { ok: true, hint: 'Lagret på kontoen din. Lim inn en ny for å bytte den.' };
   if (kind === 'hf') {
     return v.startsWith('hf_') && v.length >= 20

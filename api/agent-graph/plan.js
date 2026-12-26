@@ -7,8 +7,11 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from "crypt
 var ACCOUNT_KEY_FIELDS = ["falKey", "togetherKey", "openaiKey", "geminiKey"];
 var MARK = "konto:";
 var isSavedKey = (value) => typeof value === "string" && value.startsWith(MARK);
+var SHARED_KEY = `${MARK}*delt`;
 
 // server/accountKeys.ts
+var KeyError = class extends Error {
+};
 var FETCH_FAILED = "Fikk ikke hentet n\xF8kkelen fra kontoen din. Last siden p\xE5 nytt, og pr\xF8v igjen.";
 function getConfig() {
   const secret = process.env.API_KEY_ENCRYPTION_SECRET?.trim();
@@ -24,8 +27,9 @@ function decryptKey(cipherKey, userId, field, stored) {
   const decipher = createDecipheriv("aes-256-gcm", cipherKey, raw.subarray(0, 12), { authTagLength: 16 }).setAAD(aad(userId, field)).setAuthTag(raw.subarray(12, 28));
   return Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString("utf8");
 }
-async function table(config, authorization, query, init = {}) {
-  const res = await fetch(`${config.url}/rest/v1/user_api_keys?${query}`, {
+var table = (config, authorization, query, init) => rest(config, authorization, `user_api_keys?${query}`, init);
+async function rest(config, authorization, path, init = {}) {
+  const res = await fetch(`${config.url}/rest/v1/${path}`, {
     method: init.method ?? "GET",
     headers: {
       apikey: config.publicKey,
@@ -47,23 +51,34 @@ async function withAccountKeys(headers, body) {
   if (!wanted.length) return body;
   const config = getConfig();
   const authorization = bearer(headers);
-  if (!config || !authorization) throw new Error(FETCH_FAILED);
+  if (!config || !authorization) throw new KeyError(FETCH_FAILED);
   const real = {};
+  const own = wanted.filter((field) => top[field] !== SHARED_KEY && nested[field] !== SHARED_KEY);
   try {
-    const res = await table(config, authorization, `select=user_id,provider,ciphertext&provider=in.(${wanted.join(",")})`);
-    for (const row of await res.json()) {
-      real[row.provider] = decryptKey(config.cipherKey, row.user_id, row.provider, row.ciphertext);
+    if (own.length) {
+      const res = await table(config, authorization, `select=user_id,provider,ciphertext&provider=in.(${own.join(",")})`);
+      for (const row of await res.json()) {
+        real[row.provider] = decryptKey(config.cipherKey, row.user_id, row.provider, row.ciphertext);
+      }
     }
   } catch (error) {
     console.error("N\xF8kkellager:", error instanceof Error ? error.message : error);
-    throw new Error(FETCH_FAILED);
+    throw new KeyError(FETCH_FAILED);
   }
+  return replaceMarks(body, (field) => real[field] ?? "");
+}
+function replaceMarks(body, valueFor) {
   const swap = (source) => {
     const out = { ...source };
-    for (const field of wanted) if (isSavedKey(out[field])) out[field] = real[field] ?? "";
+    for (const field of ACCOUNT_KEY_FIELDS) if (isSavedKey(out[field])) out[field] = valueFor(field, out[field]);
     return out;
   };
-  return { ...swap(top), ...top.apiKeys ? { apiKeys: swap(nested) } : {} };
+  const top = body;
+  const nested = top.apiKeys;
+  return {
+    ...swap(top),
+    ...nested && typeof nested === "object" ? { apiKeys: swap(nested) } : {}
+  };
 }
 
 // agents/studio-graph/catalog.ts

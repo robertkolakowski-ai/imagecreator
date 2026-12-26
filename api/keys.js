@@ -8,6 +8,7 @@ var ACCOUNT_KEY_FIELDS = ["falKey", "togetherKey", "openaiKey", "geminiKey"];
 var MARK = "konto:";
 var savedKeyMark = (hint) => MARK + hint;
 var isSavedKey = (value) => typeof value === "string" && value.startsWith(MARK);
+var SHARED_KEY = `${MARK}*delt`;
 
 // server/accountKeys.ts
 function getConfig() {
@@ -32,8 +33,10 @@ function userIdFrom(authorization) {
     return null;
   }
 }
-async function table(config, authorization, query, init = {}) {
-  const res = await fetch(`${config.url}/rest/v1/user_api_keys?${query}`, {
+var table = (config, authorization, query, init) => rest(config, authorization, `user_api_keys?${query}`, init);
+var rpc = (config, authorization, name, args) => rest(config, authorization, `rpc/${name}`, { method: "POST", body: JSON.stringify(args) });
+async function rest(config, authorization, path, init = {}) {
+  const res = await fetch(`${config.url}/rest/v1/${path}`, {
     method: init.method ?? "GET",
     headers: {
       apikey: config.publicKey,
@@ -48,6 +51,14 @@ async function table(config, authorization, query, init = {}) {
   return res;
 }
 var bearer = (headers) => headers.authorization?.startsWith("Bearer ") ? headers.authorization : null;
+async function canBorrowKey(config, authorization) {
+  try {
+    const status = await (await rpc(config, authorization, "shared_key_status", {})).json();
+    return Boolean(status && !status.isOwner && status.enabled && status.hasKey);
+  } catch {
+    return false;
+  }
+}
 async function handleAccountKeys(method, headers, body) {
   const fail = (status, errorMessage) => ({ status, body: { ok: false, errorMessage } });
   if (method !== "GET" && method !== "POST") return fail(405, "Kun GET og POST st\xF8ttes");
@@ -89,6 +100,7 @@ async function handleAccountKeys(method, headers, body) {
     const res = await table(config, authorization, "select=provider,hint");
     const keys = {};
     for (const row of await res.json()) keys[row.provider] = savedKeyMark(row.hint);
+    if (!keys.falKey && await canBorrowKey(config, authorization)) keys.falKey = SHARED_KEY;
     return { status: 200, body: { ok: true, keys } };
   } catch (error) {
     console.error("N\xF8kkellager:", error instanceof Error ? error.message : error);

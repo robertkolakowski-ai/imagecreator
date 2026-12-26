@@ -1,4 +1,5 @@
-import { withAccountKeys } from '../accountKeys';
+import { runWithAccountKeys } from '../accountKeys';
+import { removeBgPriceOre } from '../jobPrices';
 import { executeBackgroundRemoval, RemoveBgInput } from '../studioTools';
 import { NodeReq, NodeRes, readJsonBody, sendJson } from './httpUtil';
 
@@ -8,13 +9,13 @@ export default async function handler(req: NodeReq, res: NodeRes) {
     return;
   }
   try {
-    const body = await withAccountKeys(req.headers, await readJsonBody<RemoveBgInput>(req));
-    const out = await executeBackgroundRemoval({
+    const body = await readJsonBody<RemoveBgInput>(req);
+    const out = await runWithAccountKeys(req.headers, {
       imageDataUrl: String(body.imageDataUrl || ''),
       falKey: body.falKey,
       hfToken: body.hfToken,
       accessPin: body.accessPin,
-    });
+    }, removeBgPriceOre(), executeBackgroundRemoval);
     sendJson(res, 200, out);
   } catch (error) {
     sendJson(res, 200, {

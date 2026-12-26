@@ -18,7 +18,8 @@ import {
   isRequestPinAuthorized,
   isServerPinConfigured,
 } from './auth';
-import { handleAccountKeys, withAccountKeys } from './accountKeys';
+import { handleAccountKeys, KeyError, runWithAccountKeys, withAccountKeys } from './accountKeys';
+import { generatePriceOre, removeBgPriceOre, restorePriceOre, videoPriceOre } from './jobPrices';
 import { executeServerImageSynthesis, ServerGenerateInput } from './providers';
 import {
   executeBackgroundRemoval,
@@ -139,8 +140,8 @@ async function startServer() {
 
   app.post('/api/generate', async (req, res) => {
     try {
-      const body = (await withAccountKeys(req.headers, req.body)) as ServerGenerateInput;
-      const output = await executeServerImageSynthesis({
+      const body = req.body as ServerGenerateInput;
+      const output = await runWithAccountKeys(req.headers, {
         masterPrompt: String(body.masterPrompt || ''),
         negativePrompt: String(body.negativePrompt || ''),
         width: Number(body.width || 1024),
@@ -155,7 +156,7 @@ async function startServer() {
         activeProvider: body.activeProvider,
         accessPin: body.accessPin,
         apiKeys: body.apiKeys || {},
-      });
+      }, generatePriceOre(body), executeServerImageSynthesis);
       res.json(output);
     } catch (error) {
       res.status(200).json({
@@ -164,6 +165,7 @@ async function startServer() {
         attempts: [],
         actualCostNok: 0,
         actualCostOre: 0,
+        keyProblem: error instanceof KeyError,
         errorMessage:
           error instanceof Error ? error.message : 'Uventet serverfeil under bildegenerering',
       });
@@ -172,8 +174,8 @@ async function startServer() {
 
   app.post('/api/remove-bg', async (req, res) => {
     try {
-      const body = (await withAccountKeys(req.headers, req.body)) as RemoveBgInput;
-      const out = await executeBackgroundRemoval(body);
+      const body = req.body as RemoveBgInput;
+      const out = await runWithAccountKeys(req.headers, body, removeBgPriceOre(), executeBackgroundRemoval);
       res.json(out);
     } catch (error) {
       res.json({
@@ -186,7 +188,7 @@ async function startServer() {
 
   app.post('/api/restore', async (req, res) => {
     try {
-      res.json(await executePhotoRestore((await withAccountKeys(req.headers, req.body)) as PhotoRestoreInput));
+      res.json(await runWithAccountKeys(req.headers, req.body as PhotoRestoreInput, restorePriceOre(req.body), executePhotoRestore));
     } catch (error) {
       res.json({
         ok: false,
@@ -197,14 +199,15 @@ async function startServer() {
 
   app.post('/api/video', async (req, res) => {
     try {
-      const body = (await withAccountKeys(req.headers, req.body)) as VideoGenerateInput;
-      const out = await executeImageToVideo(body);
+      const body = req.body as VideoGenerateInput;
+      const out = await runWithAccountKeys(req.headers, body, videoPriceOre(body), executeImageToVideo);
       res.json(out);
     } catch (error) {
       res.json({
         ok: false,
         allowBrowserFallback: true,
         translatedMotionPrompt: 'subtle cinematic camera motion',
+        keyProblem: error instanceof KeyError,
         errorMessage: error instanceof Error ? error.message : 'Feil ved videogenerering',
       });
     }
