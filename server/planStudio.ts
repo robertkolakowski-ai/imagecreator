@@ -3,7 +3,7 @@ import { executeStudioGraph } from '../agents/studio-graph/executeStudioGraph';
 import { isImageModelId } from '../agents/studio-graph/imageModels';
 import type { StudioGenerationRequest, StudioGraphExecutionResult } from '../agents/types';
 import { runWithAccountKeys, withAccountKeys } from './accountKeys';
-import { isRequestPinAuthorized } from './auth';
+import { mayUseServerKeys } from './auth';
 import { askFalLanguageModel, LANGUAGE_MODEL_RESERVE_ORE } from './falLanguageModel';
 import { type AskLanguageModel, interpretStudioInstructionServer } from './intentInterpreter';
 import { generatePriceOre } from './jobPrices';
@@ -27,9 +27,11 @@ export async function planStudioRequest(
   const { falKey: sentFalKey, ...otherKeys } = body.apiKeys ?? {};
   const payload = await withAccountKeys(headers, { ...body, apiKeys: otherKeys as PlanRequestPayload['apiKeys'] });
 
+  const useServerKeys = await mayUseServerKeys(headers, body.accessPin);
+
   // Gratis bilder skal være helt gratis. Derfor tolker fal.ai bare teksten når bildet uansett betales der.
   const falKey =
-    sentFalKey?.trim() || (isRequestPinAuthorized(body.accessPin) ? process.env.FAL_KEY?.trim() : '') || '';
+    sentFalKey?.trim() || (useServerKeys ? process.env.FAL_KEY?.trim() : '') || '';
   const isPaidImage = generatePriceOre({ imageModel: body.imageModel, qualityTier: body.qualityTier }) > 0;
   const askLanguageModel: AskLanguageModel | undefined =
     falKey && isPaidImage
@@ -53,10 +55,9 @@ export async function planStudioRequest(
     userPriorityInstruction: priorityNote,
     isImageEdit,
     genre: payload.genre || 'photorealism',
-    accessPin: payload.accessPin,
     apiKeys: payload.apiKeys,
     askLanguageModel,
-  });
+  }, useServerKeys);
 
   return executeStudioGraph(
     {

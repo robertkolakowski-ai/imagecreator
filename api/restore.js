@@ -9,16 +9,59 @@ var MARK = "konto:";
 var isSavedKey = (value) => typeof value === "string" && value.startsWith(MARK);
 var SHARED_KEY = `${MARK}*delt`;
 
+// server/auth.ts
+function accountServer() {
+  const url = process.env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, "");
+  const publicKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
+  return url && publicKey ? { url, publicKey } : null;
+}
+var bearer = (headers) => headers.authorization?.startsWith("Bearer ") ? headers.authorization : null;
+function isServerPinConfigured() {
+  return Boolean(process.env.STUDIO_ACCESS_CODE?.trim());
+}
+var isPinCorrect = (pin) => isServerPinConfigured() && typeof pin === "string" && pin.trim() === process.env.STUDIO_ACCESS_CODE.trim();
+async function isApprovedMember(authorization) {
+  const server = accountServer();
+  if (!server) return false;
+  try {
+    const res = await fetch(`${server.url}/rest/v1/rpc/is_approved_member`, {
+      method: "POST",
+      headers: { apikey: server.publicKey, Authorization: authorization, "Content-Type": "application/json" },
+      body: "{}",
+      signal: AbortSignal.timeout(4e3)
+    });
+    return res.ok && await res.json() === true;
+  } catch (error) {
+    console.error("Godkjenning:", error instanceof Error ? error.message : error);
+    return false;
+  }
+}
+async function mayUseServerKeys(headers, pin) {
+  if (!Object.values(getServerKeyConfig()).some(Boolean) && !process.env.HORDE_API_KEY?.trim()) return false;
+  if (isPinCorrect(pin)) return true;
+  if (!accountServer()) return !isServerPinConfigured();
+  const authorization = bearer(headers);
+  return authorization ? isApprovedMember(authorization) : false;
+}
+function getServerKeyConfig() {
+  return {
+    fal: Boolean(process.env.FAL_KEY),
+    hf: Boolean(process.env.HF_TOKEN),
+    together: Boolean(process.env.TOGETHER_API_KEY),
+    openai: Boolean(process.env.OPENAI_API_KEY),
+    gemini: Boolean(process.env.GEMINI_API_KEY)
+  };
+}
+
 // server/accountKeys.ts
 var KeyError = class extends Error {
 };
 var FETCH_FAILED = "Fikk ikke hentet n\xF8kkelen fra kontoen din. Last siden p\xE5 nytt, og pr\xF8v igjen.";
 function getConfig() {
   const secret = process.env.API_KEY_ENCRYPTION_SECRET?.trim();
-  const url = process.env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, "");
-  const publicKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
-  if (!secret || secret.length < 32 || !url || !publicKey) return null;
-  return { cipherKey: createHash("sha256").update(secret).digest(), url, publicKey };
+  const server = accountServer();
+  if (!secret || secret.length < 32 || !server) return null;
+  return { cipherKey: createHash("sha256").update(secret).digest(), ...server };
 }
 var aad = (userId, field) => Buffer.from(`${userId}:${field}`);
 function decryptKey(cipherKey, userId, field, stored) {
@@ -44,7 +87,6 @@ async function rest(config, authorization, path, init = {}) {
   if (!res.ok) throw new Error(`N\xF8kkellageret svarte ${res.status}`);
   return res;
 }
-var bearer = (headers) => headers.authorization?.startsWith("Bearer ") ? headers.authorization : null;
 async function withAccountKeys(headers, body) {
   const top = body;
   const nested = top.apiKeys && typeof top.apiKeys === "object" ? top.apiKeys : {};
@@ -425,14 +467,6 @@ var RESTORE_PROMPTS = {
   colorize: `Colorize this old photograph with natural, muted colors that fit the period. Change only the color. ${KEEP}`
 };
 
-// server/auth.ts
-function isRequestPinAuthorized(providedPin) {
-  const required = process.env.STUDIO_ACCESS_CODE?.trim();
-  if (!required) return true;
-  if (!providedPin) return false;
-  return providedPin.trim() === required;
-}
-
 // server/providers.ts
 function detectImageMimeFromBuffer(buf, headerContentType) {
   if (buf.byteLength < 1024) return null;
@@ -553,7 +587,7 @@ async function generateViaCatalogModel(input, modelId, variantId, falKey) {
 
 // server/photoRestore.ts
 var RESTORE_MODEL_PRICE_ORE = getImageModelCostOre(RESTORE_MODEL.id, RESTORE_MODEL.variantId);
-async function executePhotoRestore(input) {
+async function executePhotoRestore(input, useServerKeys = false) {
   if (!input.imageDataUrl?.startsWith("data:image/")) {
     return { ok: false, errorMessage: "Bildet mangler. Velg det p\xE5 nytt." };
   }
@@ -564,7 +598,7 @@ async function executePhotoRestore(input) {
   if (chosen && getImageModelBlock(chosen, { hasFalKey: true, hasOwnPhoto: true })) {
     return { ok: false, errorMessage: `${IMAGE_MODELS[chosen].name} kan ikke endre bilder. Velg en annen modell.` };
   }
-  const falKey = input.falKey?.trim() || (isRequestPinAuthorized(input.accessPin) ? process.env.FAL_KEY?.trim() : "") || "";
+  const falKey = input.falKey?.trim() || (useServerKeys ? process.env.FAL_KEY?.trim() : "") || "";
   if (!falKey) {
     return chosen ? { ok: false, errorMessage: `${IMAGE_MODELS[chosen].name} trenger en n\xF8kkel fra fal.ai. Legg den inn, eller velg gratis.` } : { ok: false, useFreeModels: true };
   }
@@ -1001,7 +1035,8 @@ async function handler(req, res) {
   }
   try {
     const body = await readJsonBody(req);
-    sendJson(res, 200, await runWithAccountKeys(req.headers, body, restorePriceOre(body), executePhotoRestore));
+    const useServerKeys = await mayUseServerKeys(req.headers, body.accessPin);
+    sendJson(res, 200, await runWithAccountKeys(req.headers, body, restorePriceOre(body), (ready) => executePhotoRestore(ready, useServerKeys)));
   } catch (error) {
     sendJson(res, 200, {
       ok: false,

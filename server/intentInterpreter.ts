@@ -1,6 +1,5 @@
 import { parseSemanticStudioIntent, replacesPerson, stripConversationalWrappers } from '../agents/studio-graph/intentParser';
 import { ParsedStudioIntent } from '../agents/types';
-import { isRequestPinAuthorized } from './auth';
 import { type LanguageModelReply, NORWEGIAN_RULES } from './falLanguageModel';
 import { translateNorwegianSubjectWithStatus } from './translate';
 
@@ -11,7 +10,6 @@ export interface InterpretIntentInput {
   userPriorityInstruction?: string;
   isImageEdit: boolean;
   genre: string;
-  accessPin?: string;
   apiKeys?: {
     openaiKey?: string;
     geminiKey?: string;
@@ -161,7 +159,8 @@ function mergeLlmWithBaseline(
 }
 
 export async function interpretStudioInstructionServer(
-  input: InterpretIntentInput
+  input: InterpretIntentInput,
+  useServerKeys = false
 ): Promise<ParsedStudioIntent> {
   const rawPrompt = input.rawPrompt.trim();
   const priorityNote = (input.userPriorityInstruction || '').trim();
@@ -169,21 +168,20 @@ export async function interpretStudioInstructionServer(
 
   const isReplacingPerson = replacesPerson(`${priorityNote} ${rawPrompt}`);
 
-  const pinOk = isRequestPinAuthorized(input.accessPin);
   const geminiKey =
     input.apiKeys?.geminiKey?.trim() ||
-    (pinOk ? process.env.GEMINI_API_KEY?.trim() : '') ||
+    (useServerKeys ? process.env.GEMINI_API_KEY?.trim() : '') ||
     '';
   const openaiKey =
     input.apiKeys?.openaiKey?.trim() ||
-    (pinOk ? process.env.OPENAI_API_KEY?.trim() : '') ||
+    (useServerKeys ? process.env.OPENAI_API_KEY?.trim() : '') ||
     '';
   const togetherKey =
     input.apiKeys?.togetherKey?.trim() ||
-    (pinOk ? process.env.TOGETHER_API_KEY?.trim() : '') ||
+    (useServerKeys ? process.env.TOGETHER_API_KEY?.trim() : '') ||
     '';
   const hfToken =
-    input.apiKeys?.hfToken?.trim() || (pinOk ? process.env.HF_TOKEN?.trim() : '') || '';
+    input.apiKeys?.hfToken?.trim() || (useServerKeys ? process.env.HF_TOKEN?.trim() : '') || '';
 
   const userPayloadText = [
     `Mode: ${input.isImageEdit ? 'IMAGE_EDIT (preserve subject identity unless told otherwise)' : `NEW_IMAGE (${input.genre})`}`,

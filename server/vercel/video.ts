@@ -1,4 +1,5 @@
 import { KeyError, runWithAccountKeys } from '../accountKeys';
+import { mayUseServerKeys } from '../auth';
 import { videoPriceOre } from '../jobPrices';
 import { executeImageToVideo, VideoGenerateInput } from '../studioTools';
 import { NodeReq, NodeRes, readJsonBody, sendJson } from './httpUtil';
@@ -9,15 +10,15 @@ export default async function handler(req: NodeReq, res: NodeRes) {
     return;
   }
   try {
-    const body = await readJsonBody<VideoGenerateInput>(req);
+    const body = await readJsonBody<VideoGenerateInput & { accessPin?: string }>(req);
+    const useServerKeys = await mayUseServerKeys(req.headers, body.accessPin);
     const out = await runWithAccountKeys(req.headers, {
       imageDataUrl: String(body.imageDataUrl || ''),
       motionPrompt: String(body.motionPrompt || ''),
       engine: body.engine || 'cinema_free',
       falKey: body.falKey,
       hfToken: body.hfToken,
-      accessPin: body.accessPin,
-    }, videoPriceOre(body), executeImageToVideo);
+    }, videoPriceOre(body), (ready) => executeImageToVideo(ready, useServerKeys));
     sendJson(res, 200, out);
   } catch (error) {
     sendJson(res, 200, {

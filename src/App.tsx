@@ -42,6 +42,7 @@ import {
   fetchAccountKeys,
   type KeySaveResult,
   keysToUpload,
+  requestHeaders,
   saveAccountKeys,
   setAccountTokenSource,
 } from './services/accountKeys';
@@ -372,7 +373,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
     await forgetLocalCopy(userId);
   };
 
-  // 3. Sjekk serverens PIN-status (/api/health) når nøkler/PIN endres
+  // 3. Sjekk hvilke av serverens nøkler brukeren har lov til å bruke
   useEffect(() => {
     try {
       localStorage.setItem(scopedName(STORAGE_KEYS_KEY, userId), JSON.stringify(apiKeys));
@@ -380,11 +381,12 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
       // Ignorer
     }
 
-    fetch('/api/health', {
-      headers: apiKeys.accessPin
-        ? { 'x-studio-pin': apiKeys.accessPin }
-        : undefined,
-    })
+    requestHeaders()
+      .then((headers) =>
+        fetch('/api/health', {
+          headers: apiKeys.accessPin ? { ...headers, 'x-studio-pin': apiKeys.accessPin } : headers,
+        })
+      )
       .then((r) => (r.ok ? r.json() : null))
       .then((data: { pinProtected?: boolean; pinAuthorized?: boolean; serverKeysConfigured?: { fal?: boolean } } | null) => {
         if (data) {
@@ -394,7 +396,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
         }
       })
       .catch(() => {});
-  }, [apiKeys]);
+  }, [apiKeys, approved]);
 
   useEffect(() => {
     try {

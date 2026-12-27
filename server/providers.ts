@@ -10,7 +10,6 @@ import {
   usdToOre,
 } from '../agents/studio-graph/imageModels';
 import { AspectRatioId, ImageModelId, QualityTierId } from '../agents/types';
-import { isRequestPinAuthorized } from './auth';
 
 export interface ServerGenerateInput {
   masterPrompt: string;
@@ -27,7 +26,6 @@ export interface ServerGenerateInput {
   aspectRatio?: AspectRatioId;
   referenceImageDataUrl?: string | null;
   activeProvider?: string;
-  accessPin?: string;
   apiKeys?: {
     falKey?: string;
     hfToken?: string;
@@ -411,6 +409,7 @@ async function pickBestOnlineHordeModel(): Promise<{
 
 async function generateViaAiHorde(
   input: ServerGenerateInput,
+  apiKey: string,
   maxWaitMs = 52000
 ): Promise<string> {
   const chosen = await pickBestOnlineHordeModel();
@@ -426,7 +425,7 @@ async function generateViaAiHorde(
     : `${input.masterPrompt.slice(0, 550)} ### ${input.negativePrompt.slice(0, 240)}`;
 
   const headers = {
-    apikey: process.env.HORDE_API_KEY?.trim() || '0000000000',
+    apikey: apiKey || '0000000000',
     'Client-Agent': 'ImageCreatorStudio:1.3:github.com/robertkolakowski-ai/imagecreator',
     'Content-Type': 'application/json',
   };
@@ -1056,28 +1055,28 @@ function computeTierCost(qualityTier: QualityTierId): { nok: number; ore: number
  * - Betalte nivåer bruker betalte nøkler når de er tilgjengelige.
  */
 export async function executeServerImageSynthesis(
-  input: ServerGenerateInput
+  input: ServerGenerateInput,
+  useServerKeys = false
 ): Promise<ServerGenerateOutput> {
   const attempts: ProviderAttempt[] = [];
   const rawKeys = input.apiKeys || {};
-  const pinOk = isRequestPinAuthorized(input.accessPin);
 
   const keys = {
-    falKey: rawKeys.falKey?.trim() || (pinOk ? process.env.FAL_KEY?.trim() : '') || '',
+    falKey: rawKeys.falKey?.trim() || (useServerKeys ? process.env.FAL_KEY?.trim() : '') || '',
     // HF-token er gratis-kvote (ikke betalt per generering), men serverens env-token
-    // låses bak PIN når STUDIO_ACCESS_CODE er aktivert.
-    hfToken: rawKeys.hfToken?.trim() || (pinOk ? process.env.HF_TOKEN?.trim() : '') || '',
+    // gjelder bare den som har lov til å bruke serverens nøkler.
+    hfToken: rawKeys.hfToken?.trim() || (useServerKeys ? process.env.HF_TOKEN?.trim() : '') || '',
     togetherKey:
       rawKeys.togetherKey?.trim() ||
-      (pinOk ? process.env.TOGETHER_API_KEY?.trim() : '') ||
+      (useServerKeys ? process.env.TOGETHER_API_KEY?.trim() : '') ||
       '',
     openaiKey:
       rawKeys.openaiKey?.trim() ||
-      (pinOk ? process.env.OPENAI_API_KEY?.trim() : '') ||
+      (useServerKeys ? process.env.OPENAI_API_KEY?.trim() : '') ||
       '',
     geminiKey:
       rawKeys.geminiKey?.trim() ||
-      (pinOk ? process.env.GEMINI_API_KEY?.trim() : '') ||
+      (useServerKeys ? process.env.GEMINI_API_KEY?.trim() : '') ||
       '',
   };
 
@@ -1366,7 +1365,7 @@ export async function executeServerImageSynthesis(
   if (remainingMs() > 14000) {
     const hordeBudget = Math.min(isVercel ? 22000 : 52000, remainingMs() - 2000);
     const hitHorde = await runStep('AI Horde · FLUX/SDXL GPU (Gratis)', false, () =>
-      generateViaAiHorde(input, hordeBudget)
+      generateViaAiHorde(input, (useServerKeys && process.env.HORDE_API_KEY?.trim()) || '', hordeBudget)
     );
     if (hitHorde) return hitHorde;
   }

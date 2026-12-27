@@ -85,7 +85,7 @@ export async function restoreWithAi(
   const seed = Math.floor(Math.random() * 2147483647);
   const response = await fetch('/api/restore', {
     method: 'POST',
-    headers: await requestHeaders(apiKeys),
+    headers: await requestHeaders(),
     body: JSON.stringify({
       imageDataUrl,
       task,

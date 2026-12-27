@@ -9,16 +9,59 @@ var MARK = "konto:";
 var isSavedKey = (value) => typeof value === "string" && value.startsWith(MARK);
 var SHARED_KEY = `${MARK}*delt`;
 
+// server/auth.ts
+function accountServer() {
+  const url = process.env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, "");
+  const publicKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
+  return url && publicKey ? { url, publicKey } : null;
+}
+var bearer = (headers) => headers.authorization?.startsWith("Bearer ") ? headers.authorization : null;
+function isServerPinConfigured() {
+  return Boolean(process.env.STUDIO_ACCESS_CODE?.trim());
+}
+var isPinCorrect = (pin) => isServerPinConfigured() && typeof pin === "string" && pin.trim() === process.env.STUDIO_ACCESS_CODE.trim();
+async function isApprovedMember(authorization) {
+  const server = accountServer();
+  if (!server) return false;
+  try {
+    const res = await fetch(`${server.url}/rest/v1/rpc/is_approved_member`, {
+      method: "POST",
+      headers: { apikey: server.publicKey, Authorization: authorization, "Content-Type": "application/json" },
+      body: "{}",
+      signal: AbortSignal.timeout(4e3)
+    });
+    return res.ok && await res.json() === true;
+  } catch (error) {
+    console.error("Godkjenning:", error instanceof Error ? error.message : error);
+    return false;
+  }
+}
+async function mayUseServerKeys(headers, pin) {
+  if (!Object.values(getServerKeyConfig()).some(Boolean) && !process.env.HORDE_API_KEY?.trim()) return false;
+  if (isPinCorrect(pin)) return true;
+  if (!accountServer()) return !isServerPinConfigured();
+  const authorization = bearer(headers);
+  return authorization ? isApprovedMember(authorization) : false;
+}
+function getServerKeyConfig() {
+  return {
+    fal: Boolean(process.env.FAL_KEY),
+    hf: Boolean(process.env.HF_TOKEN),
+    together: Boolean(process.env.TOGETHER_API_KEY),
+    openai: Boolean(process.env.OPENAI_API_KEY),
+    gemini: Boolean(process.env.GEMINI_API_KEY)
+  };
+}
+
 // server/accountKeys.ts
 var KeyError = class extends Error {
 };
 var FETCH_FAILED = "Fikk ikke hentet n\xF8kkelen fra kontoen din. Last siden p\xE5 nytt, og pr\xF8v igjen.";
 function getConfig() {
   const secret = process.env.API_KEY_ENCRYPTION_SECRET?.trim();
-  const url = process.env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, "");
-  const publicKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
-  if (!secret || secret.length < 32 || !url || !publicKey) return null;
-  return { cipherKey: createHash("sha256").update(secret).digest(), url, publicKey };
+  const server = accountServer();
+  if (!secret || secret.length < 32 || !server) return null;
+  return { cipherKey: createHash("sha256").update(secret).digest(), ...server };
 }
 var aad = (userId, field) => Buffer.from(`${userId}:${field}`);
 function decryptKey(cipherKey, userId, field, stored) {
@@ -44,7 +87,6 @@ async function rest(config, authorization, path, init = {}) {
   if (!res.ok) throw new Error(`N\xF8kkellageret svarte ${res.status}`);
   return res;
 }
-var bearer = (headers) => headers.authorization?.startsWith("Bearer ") ? headers.authorization : null;
 async function withAccountKeys(headers, body) {
   const top = body;
   const nested = top.apiKeys && typeof top.apiKeys === "object" ? top.apiKeys : {};
@@ -477,14 +519,6 @@ var RESTORE_PROMPTS = {
   colorize: `Colorize this old photograph with natural, muted colors that fit the period. Change only the color. ${KEEP}`
 };
 
-// server/auth.ts
-function isRequestPinAuthorized(providedPin) {
-  const required = process.env.STUDIO_ACCESS_CODE?.trim();
-  if (!required) return true;
-  if (!providedPin) return false;
-  return providedPin.trim() === required;
-}
-
 // server/providers.ts
 function detectImageMimeFromBuffer(buf, headerContentType) {
   if (buf.byteLength < 1024) return null;
@@ -734,7 +768,7 @@ async function pickBestOnlineHordeModel() {
   }
   return { modelName: "Flux.1-Schnell fp8 (Compact)", isFlux: true };
 }
-async function generateViaAiHorde(input, maxWaitMs = 52e3) {
+async function generateViaAiHorde(input, apiKey, maxWaitMs = 52e3) {
   const chosen = await pickBestOnlineHordeModel();
   const maxSide = chosen.isFlux ? 896 : 640;
   const scale = maxSide / Math.max(input.width, input.height);
@@ -742,7 +776,7 @@ async function generateViaAiHorde(input, maxWaitMs = 52e3) {
   const hordeH = Math.max(384, Math.round(input.height * scale / 64) * 64);
   const combinedPrompt = chosen.isFlux ? input.masterPrompt.slice(0, 650) : `${input.masterPrompt.slice(0, 550)} ### ${input.negativePrompt.slice(0, 240)}`;
   const headers = {
-    apikey: process.env.HORDE_API_KEY?.trim() || "0000000000",
+    apikey: apiKey || "0000000000",
     "Client-Agent": "ImageCreatorStudio:1.3:github.com/robertkolakowski-ai/imagecreator",
     "Content-Type": "application/json"
   };
@@ -1225,18 +1259,17 @@ function computeTierCost(qualityTier) {
   const spec = QUALITY_TIERS[qualityTier] ?? QUALITY_TIERS.free;
   return { nok: spec.costNok, ore: spec.costOre };
 }
-async function executeServerImageSynthesis(input) {
+async function executeServerImageSynthesis(input, useServerKeys = false) {
   const attempts = [];
   const rawKeys = input.apiKeys || {};
-  const pinOk = isRequestPinAuthorized(input.accessPin);
   const keys = {
-    falKey: rawKeys.falKey?.trim() || (pinOk ? process.env.FAL_KEY?.trim() : "") || "",
+    falKey: rawKeys.falKey?.trim() || (useServerKeys ? process.env.FAL_KEY?.trim() : "") || "",
     // HF-token er gratis-kvote (ikke betalt per generering), men serverens env-token
-    // låses bak PIN når STUDIO_ACCESS_CODE er aktivert.
-    hfToken: rawKeys.hfToken?.trim() || (pinOk ? process.env.HF_TOKEN?.trim() : "") || "",
-    togetherKey: rawKeys.togetherKey?.trim() || (pinOk ? process.env.TOGETHER_API_KEY?.trim() : "") || "",
-    openaiKey: rawKeys.openaiKey?.trim() || (pinOk ? process.env.OPENAI_API_KEY?.trim() : "") || "",
-    geminiKey: rawKeys.geminiKey?.trim() || (pinOk ? process.env.GEMINI_API_KEY?.trim() : "") || ""
+    // gjelder bare den som har lov til å bruke serverens nøkler.
+    hfToken: rawKeys.hfToken?.trim() || (useServerKeys ? process.env.HF_TOKEN?.trim() : "") || "",
+    togetherKey: rawKeys.togetherKey?.trim() || (useServerKeys ? process.env.TOGETHER_API_KEY?.trim() : "") || "",
+    openaiKey: rawKeys.openaiKey?.trim() || (useServerKeys ? process.env.OPENAI_API_KEY?.trim() : "") || "",
+    geminiKey: rawKeys.geminiKey?.trim() || (useServerKeys ? process.env.GEMINI_API_KEY?.trim() : "") || ""
   };
   if (isPaidImageModel(input.imageModel)) {
     const modelId = input.imageModel;
@@ -1468,7 +1501,7 @@ async function executeServerImageSynthesis(input) {
     const hitHorde = await runStep(
       "AI Horde \xB7 FLUX/SDXL GPU (Gratis)",
       false,
-      () => generateViaAiHorde(input, hordeBudget)
+      () => generateViaAiHorde(input, useServerKeys && process.env.HORDE_API_KEY?.trim() || "", hordeBudget)
     );
     if (hitHorde) return hitHorde;
   }
@@ -1911,6 +1944,7 @@ async function handler(req, res) {
   }
   try {
     const body = await readJsonBody(req);
+    const useServerKeys = await mayUseServerKeys(req.headers, body.accessPin);
     const output = await runWithAccountKeys(req.headers, {
       masterPrompt: String(body.masterPrompt || ""),
       negativePrompt: String(body.negativePrompt || ""),
@@ -1924,9 +1958,8 @@ async function handler(req, res) {
       aspectRatio: body.aspectRatio,
       referenceImageDataUrl: body.referenceImageDataUrl || null,
       activeProvider: body.activeProvider,
-      accessPin: body.accessPin,
       apiKeys: body.apiKeys || {}
-    }, generatePriceOre(body), executeServerImageSynthesis);
+    }, generatePriceOre(body), (ready) => executeServerImageSynthesis(ready, useServerKeys));
     sendJson(res, 200, output);
   } catch (error) {
     sendJson(res, 200, {

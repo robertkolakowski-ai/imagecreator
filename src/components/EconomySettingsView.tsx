@@ -426,7 +426,7 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
             )}
           </div>
           <p className="text-[11px] text-zinc-400 leading-relaxed">
-            Hvis du legger inn <code className="text-indigo-300">FAL_KEY</code> + <code className="text-indigo-300">STUDIO_ACCESS_CODE</code> inne på Vercel Dashboard, er dine betalte kreditter 100 % låst bak denne PIN-koden – mens gratismodus fortsatt fungerer åpent. Skriv inn samme kode her i nettleseren din:
+            Hvis du legger inn <code className="text-indigo-300">FAL_KEY</code> + <code className="text-indigo-300">STUDIO_ACCESS_CODE</code> inne på Vercel Dashboard, er dine betalte kreditter 100 % låst bak denne PIN-koden – mens gratismodus fortsatt fungerer åpent. Er du innlogget og godkjent, trenger du ikke koden. Ellers skriver du den inn her:
           </p>
           <input
             type="password"

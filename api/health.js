@@ -563,14 +563,38 @@ var STUDIO_RUNTIME_BLUEPRINT = {
 var NON_PHOTO_RE = new RegExp("(?<!\\p{L})(?:tegn|tegne|\\p{L}*tegning(?:en)?|tegnet|tegneserie\\p{L}*|tegnefilm\\p{L}*|\\p{L}*skisse(?:n)?|akvarell\\p{L}*|\\p{L}*maleri(?:et)?|illustrasjon(?:en)?|illustrert|animasjon\\p{L}*|anime|karikatur\\p{L}*|pikselkunst|logo(?:en)?|drawing|sketch|watercolou?r|painting|illustration|cartoon|comic|pixel\\s+art)(?!\\p{L})", "iu");
 
 // server/auth.ts
+function accountServer() {
+  const url = process.env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, "");
+  const publicKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
+  return url && publicKey ? { url, publicKey } : null;
+}
+var bearer = (headers) => headers.authorization?.startsWith("Bearer ") ? headers.authorization : null;
 function isServerPinConfigured() {
   return Boolean(process.env.STUDIO_ACCESS_CODE?.trim());
 }
-function isRequestPinAuthorized(providedPin) {
-  const required = process.env.STUDIO_ACCESS_CODE?.trim();
-  if (!required) return true;
-  if (!providedPin) return false;
-  return providedPin.trim() === required;
+var isPinCorrect = (pin) => isServerPinConfigured() && typeof pin === "string" && pin.trim() === process.env.STUDIO_ACCESS_CODE.trim();
+async function isApprovedMember(authorization) {
+  const server = accountServer();
+  if (!server) return false;
+  try {
+    const res = await fetch(`${server.url}/rest/v1/rpc/is_approved_member`, {
+      method: "POST",
+      headers: { apikey: server.publicKey, Authorization: authorization, "Content-Type": "application/json" },
+      body: "{}",
+      signal: AbortSignal.timeout(4e3)
+    });
+    return res.ok && await res.json() === true;
+  } catch (error) {
+    console.error("Godkjenning:", error instanceof Error ? error.message : error);
+    return false;
+  }
+}
+async function mayUseServerKeys(headers, pin) {
+  if (!Object.values(getServerKeyConfig()).some(Boolean) && !process.env.HORDE_API_KEY?.trim()) return false;
+  if (isPinCorrect(pin)) return true;
+  if (!accountServer()) return !isServerPinConfigured();
+  const authorization = bearer(headers);
+  return authorization ? isApprovedMember(authorization) : false;
 }
 function getServerKeyConfig() {
   return {
@@ -581,11 +605,20 @@ function getServerKeyConfig() {
     gemini: Boolean(process.env.GEMINI_API_KEY)
   };
 }
-function getPublicServerKeyConfig(authorized) {
-  if (authorized || !isServerPinConfigured()) {
-    return getServerKeyConfig();
-  }
-  return { fal: false, hf: false, together: false, openai: false, gemini: false };
+var NO_KEYS = { fal: false, hf: false, together: false, openai: false, gemini: false };
+async function describeServerKeys(headers) {
+  const raw = headers["x-studio-pin"] || headers["x-studio-access-code"];
+  const pin = Array.isArray(raw) ? raw[0] : raw;
+  const allowed = await mayUseServerKeys(headers, pin);
+  const unlocked = allowed || !isServerPinConfigured() || isPinCorrect(pin);
+  return {
+    pinProtected: isServerPinConfigured(),
+    pinAuthorized: unlocked,
+    // Eldre utgaver av nettsiden leser pinValid.
+    pinValid: unlocked,
+    serverKeysConfigured: allowed ? getServerKeyConfig() : NO_KEYS,
+    serverKeysVisible: allowed
+  };
 }
 
 // server/vercel/httpUtil.ts
@@ -600,22 +633,13 @@ function sendJson(res, statusCode, payload) {
 
 // server/vercel/health.ts
 async function handler(req, res) {
-  const rawPin = req.headers?.["x-studio-pin"] || req.headers?.["x-studio-access-code"];
-  const pinStr = Array.isArray(rawPin) ? rawPin[0] : rawPin;
-  const authorized = isRequestPinAuthorized(pinStr);
-  const pinProtected = isServerPinConfigured();
   sendJson(res, 200, {
     status: "ok",
     service: "ImageCreator Pro Studio",
     studioGraphVersion: STUDIO_RUNTIME_BLUEPRINT.version,
     builderGraphVersion: APP_BUILDER_BLUEPRINT.version,
     agentGraphs: ["app-builder-graph", "studio-runtime-graph"],
-    pinProtected,
-    pinAuthorized: authorized,
-    // Backward-compat alias (older frontend builds looked for pinValid)
-    pinValid: authorized,
-    serverKeysConfigured: getPublicServerKeyConfig(authorized),
-    serverKeysVisible: !pinProtected || authorized,
+    ...await describeServerKeys(req.headers),
     timestamp: (/* @__PURE__ */ new Date()).toISOString()
   });
 }

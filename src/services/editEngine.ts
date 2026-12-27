@@ -81,7 +81,7 @@ export async function removeBackgroundSmart(
   try {
     const res = await fetch('/api/remove-bg', {
       method: 'POST',
-      headers: await requestHeaders(apiKeys),
+      headers: await requestHeaders(),
       body: JSON.stringify({
         imageDataUrl: dataUrl,
         falKey: apiKeys.falKey,

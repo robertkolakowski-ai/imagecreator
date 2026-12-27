@@ -1,21 +1,52 @@
-/**
- * Valgfri PIN-/tilgangskodebeskyttelse (STUDIO_ACCESS_CODE) for offentlige Vercel/VPS-sider.
- * Hvis STUDIO_ACCESS_CODE er satt i miljøvariabler på serveren, låses serverens
- * API-nøkler (FAL_KEY, HF_TOKEN, OPENAI_API_KEY, osv.) kun opp når brukeren oppgir riktig kode.
- * Uten kode fungerer appen fortsatt trygt i 0 kr Gratis-modus.
- *
- * Merk: Dette er en enkel delt adgangskode (ikke brukerkonto/JWT). Den er ment som
- * et lett beskyttelseslag for personlige/venne-deploys, ikke som full enterprise-auth.
- */
+import type { IncomingHttpHeaders } from 'http';
+
+/** Adressen og den offentlige nøkkelen til kontotjenesten, eller null når innlogging ikke er satt opp. */
+export function accountServer(): { url: string; publicKey: string } | null {
+  const url = process.env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, '');
+  const publicKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
+  return url && publicKey ? { url, publicKey } : null;
+}
+
+export const bearer = (headers: IncomingHttpHeaders): string | null =>
+  headers.authorization?.startsWith('Bearer ') ? headers.authorization : null;
+
+/** STUDIO_ACCESS_CODE er en felles kode som låser opp serverens nøkler uten konto. */
 export function isServerPinConfigured(): boolean {
   return Boolean(process.env.STUDIO_ACCESS_CODE?.trim());
 }
 
-export function isRequestPinAuthorized(providedPin?: string | null): boolean {
-  const required = process.env.STUDIO_ACCESS_CODE?.trim();
-  if (!required) return true;
-  if (!providedPin) return false;
-  return providedPin.trim() === required;
+const isPinCorrect = (pin: unknown): boolean =>
+  isServerPinConfigured() && typeof pin === 'string' && pin.trim() === process.env.STUDIO_ACCESS_CODE!.trim();
+
+/** Spør databasen, som også kontrollerer at innloggingen er ekte. */
+async function isApprovedMember(authorization: string): Promise<boolean> {
+  const server = accountServer();
+  if (!server) return false;
+  try {
+    const res = await fetch(`${server.url}/rest/v1/rpc/is_approved_member`, {
+      method: 'POST',
+      headers: { apikey: server.publicKey, Authorization: authorization, 'Content-Type': 'application/json' },
+      body: '{}',
+      signal: AbortSignal.timeout(4000),
+    });
+    return res.ok && (await res.json()) === true;
+  } catch (error) {
+    console.error('Godkjenning:', error instanceof Error ? error.message : error);
+    return false;
+  }
+}
+
+/**
+ * Om forespørselen kan bruke nøklene i serverens miljøvariabler (FAL_KEY, HF_TOKEN og de andre).
+ * Med innlogging satt opp kreves en godkjent konto eller riktig kode. Uten innlogging gjelder bare koden,
+ * og er den heller ikke satt, er nøklene åpne for alle som når serveren.
+ */
+export async function mayUseServerKeys(headers: IncomingHttpHeaders, pin?: unknown): Promise<boolean> {
+  if (!Object.values(getServerKeyConfig()).some(Boolean) && !process.env.HORDE_API_KEY?.trim()) return false;
+  if (isPinCorrect(pin)) return true;
+  if (!accountServer()) return !isServerPinConfigured();
+  const authorization = bearer(headers);
+  return authorization ? isApprovedMember(authorization) : false;
 }
 
 export type PublicServerKeyConfig = {
@@ -36,13 +67,20 @@ export function getServerKeyConfig(): PublicServerKeyConfig {
   };
 }
 
-/**
- * Ikke lekk hvilke leverandørnøkler som er konfigurert til uautoriserte klienter.
- * Når PIN er satt men ikke godkjent, returnerer vi "false" for alle.
- */
-export function getPublicServerKeyConfig(authorized: boolean): PublicServerKeyConfig {
-  if (authorized || !isServerPinConfigured()) {
-    return getServerKeyConfig();
-  }
-  return { fal: false, hf: false, together: false, openai: false, gemini: false };
+const NO_KEYS: PublicServerKeyConfig = { fal: false, hf: false, together: false, openai: false, gemini: false };
+
+/** Svaret om nøkler i /api/health. Hvilke nøkler som finnes, vises bare til den som kan bruke dem. */
+export async function describeServerKeys(headers: IncomingHttpHeaders) {
+  const raw = headers['x-studio-pin'] || headers['x-studio-access-code'];
+  const pin = Array.isArray(raw) ? raw[0] : raw;
+  const allowed = await mayUseServerKeys(headers, pin);
+  const unlocked = allowed || !isServerPinConfigured() || isPinCorrect(pin);
+  return {
+    pinProtected: isServerPinConfigured(),
+    pinAuthorized: unlocked,
+    // Eldre utgaver av nettsiden leser pinValid.
+    pinValid: unlocked,
+    serverKeysConfigured: allowed ? getServerKeyConfig() : NO_KEYS,
+    serverKeysVisible: allowed,
+  };
 }

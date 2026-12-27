@@ -1,4 +1,5 @@
 import { KeyError, runWithAccountKeys } from '../accountKeys';
+import { mayUseServerKeys } from '../auth';
 import { generatePriceOre } from '../jobPrices';
 import {
   executeServerImageSynthesis,
@@ -13,7 +14,8 @@ export default async function handler(req: NodeReq, res: NodeRes) {
   }
 
   try {
-    const body = await readJsonBody<ServerGenerateInput>(req);
+    const body = await readJsonBody<ServerGenerateInput & { accessPin?: string }>(req);
+    const useServerKeys = await mayUseServerKeys(req.headers, body.accessPin);
 
     const output = await runWithAccountKeys(req.headers, {
       masterPrompt: String(body.masterPrompt || ''),
@@ -28,9 +30,8 @@ export default async function handler(req: NodeReq, res: NodeRes) {
       aspectRatio: body.aspectRatio,
       referenceImageDataUrl: body.referenceImageDataUrl || null,
       activeProvider: body.activeProvider,
-      accessPin: body.accessPin,
       apiKeys: body.apiKeys || {},
-    }, generatePriceOre(body), executeServerImageSynthesis);
+    }, generatePriceOre(body), (ready) => executeServerImageSynthesis(ready, useServerKeys));
 
     sendJson(res, 200, output);
   } catch (error) {

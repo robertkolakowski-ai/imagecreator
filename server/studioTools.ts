@@ -1,4 +1,3 @@
-import { isRequestPinAuthorized } from './auth';
 import { detectPromptLanguage } from '../agents/studio-graph/dictionary';
 import { askFalLanguageModel, NORWEGIAN_RULES } from './falLanguageModel';
 import { translateNorwegianSubjectServer } from './translate';
@@ -15,7 +14,6 @@ export interface RemoveBgInput {
   imageDataUrl: string;
   falKey?: string;
   hfToken?: string;
-  accessPin?: string;
 }
 
 export interface RemoveBgOutput {
@@ -33,7 +31,6 @@ export interface VideoGenerateInput {
   engine: 'cinema_free' | 'ltx_free' | 'ltx_fal' | 'kling_fal';
   falKey?: string;
   hfToken?: string;
-  accessPin?: string;
 }
 
 export interface VideoGenerateOutput {
@@ -52,7 +49,6 @@ export interface VisionCriticInput {
   genre: string;
   geminiKey?: string;
   openaiKey?: string;
-  accessPin?: string;
 }
 
 export interface VisionCriticOutput {
@@ -102,11 +98,11 @@ async function urlToDataUrl(url: string, mimeFallback = 'image/png'): Promise<st
  * 1-Klikks Bakgrunnsfjerner (fal.ai BiRefNet v2 -> Gratis HuggingFace BiRefNet ZeroGPU -> Nettleser-fallback)
  */
 export async function executeBackgroundRemoval(
-  input: RemoveBgInput
+  input: RemoveBgInput,
+  useServerKeys = false
 ): Promise<RemoveBgOutput> {
-  const pinOk = isRequestPinAuthorized(input.accessPin);
-  const falKey = input.falKey?.trim() || (pinOk ? process.env.FAL_KEY?.trim() : '') || '';
-  const hfToken = input.hfToken?.trim() || (pinOk ? process.env.HF_TOKEN?.trim() : '') || '';
+  const falKey = input.falKey?.trim() || (useServerKeys ? process.env.FAL_KEY?.trim() : '') || '';
+  const hfToken = input.hfToken?.trim() || (useServerKeys ? process.env.HF_TOKEN?.trim() : '') || '';
 
   // 1. Hvis FAL_KEY er tilgjengelig (~2 øre, ekstremt presis rundt hårstrå!)
   if (falKey) {
@@ -228,11 +224,11 @@ export async function executeBackgroundRemoval(
  * Bilde-til-Video på server (fal.ai Kling 2.6 Pro / LTX-Video -> Gratis LTX ZeroGPU -> Nettleser-fallback)
  */
 export async function executeImageToVideo(
-  input: VideoGenerateInput
+  input: VideoGenerateInput,
+  useServerKeys = false
 ): Promise<VideoGenerateOutput> {
   const motionPrompt = input.motionPrompt || 'subtle cinematic camera push-in, natural atmospheric movement';
-  const pinOk = isRequestPinAuthorized(input.accessPin);
-  const falKey = input.falKey?.trim() || (pinOk ? process.env.FAL_KEY?.trim() : '') || '';
+  const falKey = input.falKey?.trim() || (useServerKeys ? process.env.FAL_KEY?.trim() : '') || '';
   const isPaid = input.engine === 'kling_fal' || input.engine === 'ltx_fal';
 
   // Begge startes samtidig, så en treg språkmodell ikke spiser av tiden til videoen.
@@ -340,13 +336,13 @@ export async function executeImageToVideo(
  * Multimodal AI Foto-Regissør (bruker Gemini 2.5 Flash eller GPT-4o-mini Vision hvis nøkkel er satt)
  */
 export async function executeVisionPhotoCritic(
-  input: VisionCriticInput
+  input: VisionCriticInput,
+  useServerKeys = false
 ): Promise<VisionCriticOutput> {
-  const pinOk = isRequestPinAuthorized(input.accessPin);
   const geminiKey =
-    input.geminiKey?.trim() || (pinOk ? process.env.GEMINI_API_KEY?.trim() : '') || '';
+    input.geminiKey?.trim() || (useServerKeys ? process.env.GEMINI_API_KEY?.trim() : '') || '';
   const openaiKey =
-    input.openaiKey?.trim() || (pinOk ? process.env.OPENAI_API_KEY?.trim() : '') || '';
+    input.openaiKey?.trim() || (useServerKeys ? process.env.OPENAI_API_KEY?.trim() : '') || '';
 
   const systemPrompt = `Du er en prisvinnende norsk fotograf og AI-bilderegissør. Vurder dette bildet opp mot brukerens intensjon: "${input.originalPrompt}" (Sjanger: ${input.genre}).
 Svar KUN med gyldig JSON på denne formen:

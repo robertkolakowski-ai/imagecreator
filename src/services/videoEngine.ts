@@ -400,7 +400,7 @@ export async function generateStudioVideo(params: {
     );
     const res = await fetch('/api/video', {
       method: 'POST',
-      headers: await requestHeaders(apiKeys),
+      headers: await requestHeaders(),
       body: JSON.stringify({
         imageDataUrl: jpegDataUrl,
         motionPrompt: customMotionPromptNo,

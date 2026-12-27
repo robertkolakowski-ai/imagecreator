@@ -8,11 +8,7 @@ import { createServer as createViteServer } from 'vite';
 import { STUDIO_RUNTIME_BLUEPRINT } from '../agents/studio-graph/executeStudioGraph';
 import { APP_BUILDER_BLUEPRINT } from '../agents/builder-graph/blueprint';
 import { runFilesystemBuilderVerification } from '../agents/builder-graph/runVerification';
-import {
-  getPublicServerKeyConfig,
-  isRequestPinAuthorized,
-  isServerPinConfigured,
-} from './auth';
+import { describeServerKeys, mayUseServerKeys } from './auth';
 import { handleAccountKeys, KeyError, runWithAccountKeys, withAccountKeys } from './accountKeys';
 import { generatePriceOre, removeBgPriceOre, restorePriceOre, videoPriceOre } from './jobPrices';
 import { executeServerImageSynthesis, ServerGenerateInput } from './providers';
@@ -38,24 +34,14 @@ async function startServer() {
 
   app.use(express.json({ limit: '25mb' }));
 
-  app.get('/api/health', (req, res) => {
-    const pinHeader =
-      req.headers['x-studio-pin'] || req.headers['x-studio-access-code'];
-    const pinStr = Array.isArray(pinHeader) ? pinHeader[0] : pinHeader;
-    const authorized = isRequestPinAuthorized(pinStr);
-    const pinProtected = isServerPinConfigured();
+  app.get('/api/health', async (req, res) => {
     res.json({
       status: 'ok',
       service: 'ImageCreator Pro Studio',
       studioGraphVersion: STUDIO_RUNTIME_BLUEPRINT.version,
       builderGraphVersion: APP_BUILDER_BLUEPRINT.version,
       agentGraphs: ['app-builder-graph', 'studio-runtime-graph'],
-      pinProtected,
-      pinAuthorized: authorized,
-      // Backward-compat alias (older frontend builds looked for pinValid)
-      pinValid: authorized,
-      serverKeysConfigured: getPublicServerKeyConfig(authorized),
-      serverKeysVisible: !pinProtected || authorized,
+      ...(await describeServerKeys(req.headers)),
       timestamp: new Date().toISOString(),
     });
   });
@@ -85,6 +71,7 @@ async function startServer() {
   app.post('/api/generate', async (req, res) => {
     try {
       const body = req.body as ServerGenerateInput;
+      const useServerKeys = await mayUseServerKeys(req.headers, req.body.accessPin);
       const output = await runWithAccountKeys(req.headers, {
         masterPrompt: String(body.masterPrompt || ''),
         negativePrompt: String(body.negativePrompt || ''),
@@ -98,9 +85,8 @@ async function startServer() {
         aspectRatio: body.aspectRatio,
         referenceImageDataUrl: body.referenceImageDataUrl || null,
         activeProvider: body.activeProvider,
-        accessPin: body.accessPin,
         apiKeys: body.apiKeys || {},
-      }, generatePriceOre(body), executeServerImageSynthesis);
+      }, generatePriceOre(body), (ready) => executeServerImageSynthesis(ready, useServerKeys));
       res.json(output);
     } catch (error) {
       res.status(200).json({
@@ -119,7 +105,8 @@ async function startServer() {
   app.post('/api/remove-bg', async (req, res) => {
     try {
       const body = req.body as RemoveBgInput;
-      const out = await runWithAccountKeys(req.headers, body, removeBgPriceOre(), executeBackgroundRemoval);
+      const useServerKeys = await mayUseServerKeys(req.headers, req.body.accessPin);
+      const out = await runWithAccountKeys(req.headers, body, removeBgPriceOre(), (ready) => executeBackgroundRemoval(ready, useServerKeys));
       res.json(out);
     } catch (error) {
       res.json({
@@ -132,7 +119,8 @@ async function startServer() {
 
   app.post('/api/restore', async (req, res) => {
     try {
-      res.json(await runWithAccountKeys(req.headers, req.body as PhotoRestoreInput, restorePriceOre(req.body), executePhotoRestore));
+      const useServerKeys = await mayUseServerKeys(req.headers, req.body.accessPin);
+      res.json(await runWithAccountKeys(req.headers, req.body as PhotoRestoreInput, restorePriceOre(req.body), (ready) => executePhotoRestore(ready, useServerKeys)));
     } catch (error) {
       res.json({
         ok: false,
@@ -144,7 +132,8 @@ async function startServer() {
   app.post('/api/video', async (req, res) => {
     try {
       const body = req.body as VideoGenerateInput;
-      const out = await runWithAccountKeys(req.headers, body, videoPriceOre(body), executeImageToVideo);
+      const useServerKeys = await mayUseServerKeys(req.headers, req.body.accessPin);
+      const out = await runWithAccountKeys(req.headers, body, videoPriceOre(body), (ready) => executeImageToVideo(ready, useServerKeys));
       res.json(out);
     } catch (error) {
       res.json({
@@ -165,7 +154,7 @@ async function startServer() {
   app.post('/api/critic', async (req, res) => {
     try {
       const body = (await withAccountKeys(req.headers, req.body)) as VisionCriticInput;
-      const out = await executeVisionPhotoCritic(body);
+      const out = await executeVisionPhotoCritic(body, await mayUseServerKeys(req.headers, req.body.accessPin));
       res.json(out);
     } catch {
       res.json({ ok: false, usedVisionLlm: false });

@@ -191,7 +191,7 @@ export async function analyzeImageWithDirector(
   try {
     const res = await fetch('/api/critic', {
       method: 'POST',
-      headers: await requestHeaders(apiKeys),
+      headers: await requestHeaders(),
       body: JSON.stringify({
         imageDataUrl: smallDataUrl,
         originalPrompt: item.promptNo,

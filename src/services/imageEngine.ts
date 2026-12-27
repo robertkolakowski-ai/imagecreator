@@ -98,7 +98,7 @@ export async function planWithAgentGraph(
   try {
     const res = await fetch('/api/agent-graph/plan', {
       method: 'POST',
-      headers: await requestHeaders(apiKeys),
+      headers: await requestHeaders(),
       body: JSON.stringify({
         ...lightReq,
         accessPin: apiKeys?.accessPin,
@@ -697,7 +697,7 @@ export async function runStudioImageSynthesis(
   try {
     const serverRes = await fetch('/api/generate', {
       method: 'POST',
-      headers: await requestHeaders(apiKeys),
+      headers: await requestHeaders(),
       body: JSON.stringify({
         masterPrompt: trace.masterPrompt,
         negativePrompt: trace.compiledNegativePrompt,

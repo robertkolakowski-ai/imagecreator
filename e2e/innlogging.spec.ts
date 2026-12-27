@@ -15,7 +15,10 @@ test('innlogging med Google lagrer bildet i kontoen, og utlogging viser første 
   await expect(page.getByRole('button', { name: 'Min konto. Innlogget som Kari Nordmann' })).toBeVisible();
   await expect(page.getByText('Alt er lagret')).toBeVisible();
 
+  // Serveren må få innloggingen for å vite at brukeren er godkjent.
+  const generate = page.waitForRequest('**/api/generate');
   await createImage(page, 'rød hytte ved fjorden');
+  expect((await generate).headers().authorization).toMatch(/^Bearer /);
   await expect.poll(() => account.rows.filter((row) => row.kind === 'image').length).toBe(1);
   expect(account.files.size).toBe(1);
   expect(account.rows[0].blobs).toHaveLength(1);

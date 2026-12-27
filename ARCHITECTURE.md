@@ -78,7 +78,7 @@ graph TD
 ### Routing-prinsipper (viktig)
 - **Gratis-tier skal forbli gratis:** serveren bruker ikke betalte nøkler automatisk bare fordi de finnes i miljøet.
 - **Betalt tier er eksplisitt:** betalte nøkler brukes når bruker velger betalt nivå/leverandør.
-- **Server-nøkler bak PIN:** når `STUDIO_ACCESS_CODE` er satt, kreves PIN for serverens env-nøkler (inkl. HF-token brukt av server).
+- **Serverens nøkler er bare for godkjente:** med innlogging satt opp krever serverens env-nøkler (også `HF_TOKEN`) en innlogget og godkjent konto, eller riktig `STUDIO_ACCESS_CODE`. Uten innlogging gjelder bare koden. Regelen ligger i `mayUseServerKeys` i `server/auth.ts`.
 - **Kostnad:** server returnerer faktisk kostnad (`actualCostNok`/`actualCostOre`) for kjøringen; klienten bruker dette i historikk.
 
 ---
