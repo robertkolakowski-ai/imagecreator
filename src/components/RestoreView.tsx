@@ -1,7 +1,8 @@
+import { ImagePlus, X } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { getImageModelBlock, IMAGE_MODELS, isPaidImageModel } from '@agents/studio-graph/imageModels';
 import type { ImageModelId } from '@agents/types';
-import { cleanOnDevice, removeSpot, restoreWithAi, type Rendered } from '../services/photoRestore';
+import { beforeAfterImage, cleanOnDevice, removeSpot, restoreWithAi, type Rendered } from '../services/photoRestore';
 import type { CleanSettings } from '../services/photoRestore/clean';
 import { RESTORE_MODEL, type RestoreTask } from '../services/photoRestore/prompts';
 import { FULL_FRAME, type Corners } from '../services/photoRestore/straighten';
@@ -49,7 +50,7 @@ const PHOTO_TIPS = [
   'Bruk dagslys fra siden, for eksempel ved et vindu. Slå av blits og taklampe.',
   'Er papiret blankt, vipp det litt til gjenskinnet forsvinner.',
   'Hold mobilen rett over, og få med hele papiret.',
-  'Ta gjerne tre–fire bilder, og bruk det med minst gjenskinn.',
+  'Får du ikke bort gjenskinnet, ta to–fire bilder fra litt ulik vinkel. Appen kan sette sammen de gode delene.',
   'Har du en skanner, gir den ofte jevnere lys enn mobilen.',
 ];
 
@@ -64,6 +65,9 @@ const TASK_TEXT: Record<RestoreTask, { button: string; busy: string; label: stri
   colorize: { button: 'Fargelegg med AI', busy: 'Fargelegger bildet…', label: 'Farger' },
 };
 
+/** Flere bilder gir lite ekstra, og tar lang tid på telefonen. */
+const MAX_OTHERS = 3;
+
 const primaryClass =
   'min-h-12 rounded-xl bg-indigo-600 px-5 text-base font-semibold text-white hover:bg-indigo-500 disabled:opacity-50';
 const secondaryClass =
@@ -77,9 +81,20 @@ const PhotoTips: React.FC = () => (
   </ul>
 );
 
+function mergeText(others: number, unmatched: number): string | null {
+  if (others === 0) return null;
+  const used = others - unmatched + 1;
+  if (unmatched === 0) return `Satt sammen av ${used} bilder. Se etter at ansikter og kanter er skarpe.`;
+  if (used === 1) return 'De andre bildene passet ikke oppå det første, så bare det første er brukt. Prøv med bilder tatt fra nesten samme vinkel.';
+  return `Satt sammen av ${used} bilder. ${unmatched === 1 ? 'Ett bilde' : `${unmatched} bilder`} passet ikke, og er ikke brukt.`;
+}
+
 export const RestoreView: React.FC<RestoreViewProps> = ({ items, apiKeys, hasFalKey, onAddKey, onSave, onRecordCostNok }) => {
   const [photo, setPhoto] = useState<StudioImageItem | null>(null);
   const [corners, setCorners] = useState<Corners>(FULL_FRAME);
+  const [others, setOthers] = useState<string[]>([]);
+  const othersRef = useRef<HTMLInputElement>(null);
+  const [mergeNote, setMergeNote] = useState<string | null>(null);
   const [settings, setSettings] = useState<CleanSettings | null>(null);
   const [before, setBefore] = useState<Rendered | null>(null);
   const [drafts, setDrafts] = useState<Draft[]>([]);
@@ -106,6 +121,8 @@ export const RestoreView: React.FC<RestoreViewProps> = ({ items, apiKeys, hasFal
     photoIdRef.current = next?.id ?? null;
     setPhoto(next);
     setCorners(FULL_FRAME);
+    setOthers([]);
+    setMergeNote(null);
     setSettings(null);
     setBefore(null);
     setDrafts([]);
@@ -150,14 +167,22 @@ export const RestoreView: React.FC<RestoreViewProps> = ({ items, apiKeys, hasFal
   }
 
   const clean = () =>
-    run('Renser bildet…', async () => {
-      const result = await cleanOnDevice(photo.imageUrl, corners, settings);
+    run(others.length > 0 ? 'Setter sammen og renser…' : 'Renser bildet…', async () => {
+      const result = await cleanOnDevice(photo.imageUrl, others, corners, settings);
       if (photoIdRef.current !== photo.id) return;
+      setMergeNote(mergeText(others.length, result.unmatched.length));
       setBefore(result.before);
       setSettings(result.settings);
       setDrafts((prev) => [{ ...result.after, label: 'Renset', undo: [], saved: false }, ...prev.slice(1)]);
       setActive(0);
       topRef.current?.scrollIntoView({ block: 'start' });
+    });
+
+  const addOthers = (files: File[]) =>
+    run('Åpner bildene…', async () => {
+      const added: string[] = [];
+      for (const file of files.slice(0, MAX_OTHERS - others.length)) added.push((await createUploadedItem(file)).imageUrl);
+      if (photoIdRef.current === photo.id) setOthers((prev) => [...prev, ...added].slice(0, MAX_OTHERS));
     });
 
   const errorBox = error && <ErrorNotice message={error.message} onRetry={error.retry} onClose={() => setError(null)} />;
@@ -171,6 +196,48 @@ export const RestoreView: React.FC<RestoreViewProps> = ({ items, apiKeys, hasFal
           <p className="text-sm text-zinc-400">Da rettes bildet opp, og bordet rundt blir borte.</p>
         </div>
         <CornerPicker src={photo.imageUrl} corners={corners} onChange={setCorners} />
+        <section className="space-y-3 rounded-2xl bg-[#141824] p-4">
+          <h3 className="text-base font-semibold text-white">Er det gjenskinn i bildet?</h3>
+          <p className="text-sm text-zinc-300">
+            Legg til flere bilder av det samme papirbildet, tatt fra litt ulik vinkel. Appen bruker delene uten gjenskinn.
+          </p>
+          {others.length > 0 && (
+            <ul className="flex flex-wrap gap-3">
+              {others.map((src, i) => (
+                <li key={src} className="relative">
+                  <img src={src} alt={`Ekstra bilde ${i + 1}`} className="h-24 w-20 rounded-lg object-cover" />
+                  <button
+                    type="button"
+                    disabled={Boolean(busy)}
+                    aria-label={`Fjern ekstra bilde ${i + 1}`}
+                    onClick={() => setOthers((prev) => prev.filter((other) => other !== src))}
+                    className="absolute right-0 top-0 flex h-11 w-11 items-start justify-end p-1 text-white"
+                  >
+                    <X aria-hidden className="h-6 w-6 rounded-full bg-[#07080C]/80 p-1" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <input
+            ref={othersRef}
+            type="file"
+            accept="image/*"
+            multiple
+            className="hidden"
+            onChange={(e) => {
+              const files = Array.from(e.target.files ?? []);
+              e.target.value = '';
+              if (files.length > 0) void addOthers(files);
+            }}
+          />
+          {others.length < MAX_OTHERS && (
+            <button type="button" disabled={Boolean(busy)} onClick={() => othersRef.current?.click()} className={`${secondaryClass} flex items-center gap-2`}>
+              <ImagePlus aria-hidden className="h-5 w-5" />
+              Legg til bilder
+            </button>
+          )}
+        </section>
         {errorBox}
         <div className="flex flex-col gap-2 sm:flex-row">
           <button type="button" disabled={Boolean(busy)} onClick={() => void clean()} className={`${primaryClass} sm:flex-1`}>
@@ -180,7 +247,7 @@ export const RestoreView: React.FC<RestoreViewProps> = ({ items, apiKeys, hasFal
             Bytt bilde
           </button>
         </div>
-        <p className="text-sm text-zinc-400">Rensingen er gratis og skjer på enheten din. Ansiktene tegnes ikke på nytt.</p>
+        <p className="text-sm text-zinc-400">Rensingen er gratis og skjer på enheten din. Ansiktene tegnes ikke på nytt.{others.length > 0 && ' Med flere bilder kan det ta et halvt minutt.'}</p>
       </main>
     );
   }
@@ -195,6 +262,11 @@ export const RestoreView: React.FC<RestoreViewProps> = ({ items, apiKeys, hasFal
     }
     await saveMedia(draft.dataUrl, `restaurert-${Date.now()}.jpg`);
   };
+
+  const saveComparison = () =>
+    run('Lager bildet…', async () => {
+      await saveMedia(await beforeAfterImage(before, draft), `for-og-etter-${Date.now()}.jpg`);
+    });
 
   const runAi = (task: RestoreTask) =>
     run(TASK_TEXT[task].busy, async (signal) => {
@@ -262,6 +334,8 @@ export const RestoreView: React.FC<RestoreViewProps> = ({ items, apiKeys, hasFal
             </figure>
           </div>
 
+          {mergeNote && active === 0 && <p role="status" className="text-sm text-zinc-300">{mergeNote}</p>}
+
           {drafts.length > 1 && (
             <div className="space-y-2">
               <div role="group" aria-label="Velg forslag" className="flex gap-2 overflow-x-auto pb-1">
@@ -296,6 +370,9 @@ export const RestoreView: React.FC<RestoreViewProps> = ({ items, apiKeys, hasFal
             </button>
             <button type="button" aria-pressed={showBefore} onClick={() => setShowBefore((v) => !v)} className={`${secondaryClass} md:hidden`}>
               {showBefore ? 'Vis etter' : 'Vis før'}
+            </button>
+            <button type="button" disabled={Boolean(busy)} onClick={() => void saveComparison()} className={`${secondaryClass} col-span-2`}>
+              Lagre før og etter i ett bilde
             </button>
           </div>
 
