@@ -19,28 +19,28 @@ export const STUDIO_BACKDROPS: Array<{
 }> = [
   {
     id: 'transparent',
-    label: 'Gjennomsiktig (PNG)',
+    label: 'Gjennomsiktig',
     previewCss:
       'repeating-conic-gradient(#1f2433 0% 25%, #121520 0% 50%) 50% / 14px 14px',
   },
   {
     id: 'pure_white',
-    label: 'Ren Hvit (Nettbutikk)',
+    label: 'Hvit',
     previewCss: 'linear-gradient(180deg, #FFFFFF 0%, #F4F5F7 100%)',
   },
   {
     id: 'linkedin_warm_gray',
-    label: 'Grå studiobakgrunn',
+    label: 'Grå',
     previewCss: 'radial-gradient(circle at 50% 35%, #E5E7EB 0%, #9CA3AF 100%)',
   },
   {
     id: 'nordic_navy',
-    label: 'Nordisk Executive Blå',
+    label: 'Blå',
     previewCss: 'radial-gradient(circle at 50% 30%, #1E3A5F 0%, #0B1628 100%)',
   },
   {
     id: 'scandi_sand',
-    label: 'Skandinavisk Varm Sand',
+    label: 'Varm sand',
     previewCss: 'radial-gradient(circle at 50% 35%, #F3EDE2 0%, #D6C9B4 100%)',
   },
 ];

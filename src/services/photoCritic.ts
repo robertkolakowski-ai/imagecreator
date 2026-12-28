@@ -16,7 +16,6 @@ export interface PhotoCritiqueReport {
   strengthsNo: string[];
   improvementsNo: string[];
   recommendedDarkroom: DarkroomAdjustments;
-  darkroomSummaryNo: string;
   suggestedKontextPromptNo: string;
 }
 
@@ -101,7 +100,6 @@ export async function analyzeImageWithDirector(
   };
   const strengthsNo: string[] = [];
   const improvementsNo: string[] = [];
-  const darkroomNotes: string[] = [];
 
   // 1. Eksponering
   let exposureScore = 9.3;
@@ -112,14 +110,12 @@ export async function analyzeImageWithDirector(
     improvementsNo.push(
       `Mellomtonene er litt mørke (snittlysstyrke ${avgLumPct} %) – et løft på +${boost} i eksponering åpner opp detaljer i skygger og ansikt.`
     );
-    darkroomNotes.push(`+${boost} eksponering`);
   } else if (avgLumPct > 72 || brightClip / totalPx > 0.08) {
     exposureScore = 8.1;
     recommendedDarkroom.exposure = -10;
     improvementsNo.push(
       `Høylysene er svært lyse (${avgLumPct} % snittlys) – demper eksponeringen med -10 for mer tegning i lyse flater.`
     );
-    darkroomNotes.push(`-10 eksponering`);
   } else {
     strengthsNo.push(
       `Velbalansert eksponering (${avgLumPct} % snittlysstyrke) med god tegning i både lys og skygge.`
@@ -132,7 +128,6 @@ export async function analyzeImageWithDirector(
     improvementsNo.push(
       'Litt flatt toneomfang mellom mørkeste og lyseste parti – økt mikro-kontrast (+14) gir bildet mer «smell».'
     );
-    darkroomNotes.push('+14 kontrast');
   } else {
     strengthsNo.push('Rikt dynamisk kontrastomfang som gir god dybdefølelse.');
     recommendedDarkroom.contrast = 5;
@@ -147,14 +142,12 @@ export async function analyzeImageWithDirector(
     improvementsNo.push(
       'Fargetemperaturen er litt kjølig for hudtoner – +12 varme og Kodak Portra-profil gir lunere og mer levende hud.'
     );
-    darkroomNotes.push('+12 fargevarme (Portra 400)');
   } else if (warmthDiff > 34) {
     colorScore = 8.4;
     recommendedDarkroom.warmth = -10;
     improvementsNo.push(
       'Bildet har et ganske kraftig gult/oransje fargestikk – -10 kjøligere hvitbalanse gir renere hvittoner.'
     );
-    darkroomNotes.push('-10 hvitbalanse');
   } else {
     strengthsNo.push('Harmonisk fargebalanse uten unaturlig fargestikk.');
   }
@@ -167,7 +160,6 @@ export async function analyzeImageWithDirector(
     improvementsNo.push(
       'Fin-detaljene kan fremheves mer – +34 optisk skarphet løfter øyne, teksturer og linjer.'
     );
-    darkroomNotes.push('+34 detaljskarphet');
   } else {
     strengthsNo.push('Høy detaljskarphet og tydelig mikro-tekstur i motivet.');
     recommendedDarkroom.sharpness = 18;
@@ -245,10 +237,6 @@ export async function analyzeImageWithDirector(
         ? improvementsNo.slice(0, 3)
         : ['Skal bildet skrives ut, kan du gjøre det større under Endre, Lys og 4K.'],
     recommendedDarkroom,
-    darkroomSummaryNo:
-      darkroomNotes.length > 0
-        ? darkroomNotes.join(' · ')
-        : 'Lett mikro-kontrast (+5) og finskarphet (+18)',
     suggestedKontextPromptNo,
   };
 }

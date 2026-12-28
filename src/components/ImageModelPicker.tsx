@@ -395,6 +395,11 @@ export function orderPriceLabel(id: ImageModelId, variantId: string | undefined,
   return ore === 0 ? 'Gratis' : `ca. ${formatOre(ore)}${count > 1 ? ` for ${count} bilder` : ''}`;
 }
 
+/** Teksten på en knapp som bestiller noe. Prisen står der bare når det koster penger. */
+export function withPrice(label: string, price: string): string {
+  return price === 'Gratis' || price === '' ? label : `${label}, ${price.charAt(0).toLowerCase()}${price.slice(1)}`;
+}
+
 /** Pris for å endre et bilde når appen velger modell selv. Betalt redigering bruker alltid FLUX Kontext. */
 export function editPriceLabel(tier: QualityTierId): string {
   return tier === 'free' ? 'Gratis' : `ca. ${formatOre(42)}`;

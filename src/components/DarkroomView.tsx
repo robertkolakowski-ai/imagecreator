@@ -13,13 +13,13 @@ import {
   Scissors,
   Sliders,
   Sparkles,
-  Type,
   Wand2,
 } from 'lucide-react';
 import { ImageChooser } from './ImageChooser';
 import { CancelButton, ErrorNotice } from './JobStatus';
 import { CANCELLED_PAID, errorText, mayCost } from '../services/errors';
 import type { ImageModelChoice } from './ImageModelStep';
+import { withPrice } from './ImageModelPicker';
 import { StepHeading } from './ModelDropdown';
 import { MoreOptions } from './MoreOptions';
 import { useDraft } from '../services/drafts';
@@ -56,6 +56,8 @@ interface DarkroomViewProps {
   /** Steget «Velg modell», felles for «Beskriv» og «Mal over». */
   modelStep: React.ReactNode;
   modelChoice: ImageModelChoice;
+  /** Prisen for å klippe ut motivet. */
+  cutoutPrice: string;
   isGenerating: boolean;
   progressMessage?: string;
   onCancel: () => void;
@@ -91,6 +93,26 @@ const INPAINT_SUGGESTIONS = [
   'Gjør bakgrunnen her mer rolig og uskarp',
 ];
 
+interface Slider {
+  key: 'exposure' | 'contrast' | 'saturation' | 'warmth' | 'sharpness' | 'vignette' | 'grain';
+  label: string;
+  min: number;
+  max: number;
+}
+
+const MAIN_SLIDERS: Slider[] = [
+  { key: 'exposure', label: 'Lysere eller mørkere', min: -40, max: 40 },
+  { key: 'warmth', label: 'Kaldere eller varmere farger', min: -40, max: 40 },
+];
+
+const MORE_SLIDERS: Slider[] = [
+  { key: 'contrast', label: 'Kontrast', min: -40, max: 50 },
+  { key: 'saturation', label: 'Sterkere eller svakere farger', min: -60, max: 60 },
+  { key: 'sharpness', label: 'Skarphet', min: 0, max: 100 },
+  { key: 'vignette', label: 'Mørkere hjørner', min: 0, max: 80 },
+  { key: 'grain', label: 'Korn, som på gammel film', min: 0, max: 70 },
+];
+
 export const DarkroomView: React.FC<DarkroomViewProps> = ({
   userId,
   item,
@@ -102,6 +124,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
   onEditWithWords,
   modelStep,
   modelChoice,
+  cutoutPrice,
   isGenerating,
   progressMessage,
   onCancel,
@@ -324,7 +347,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
     try {
       const report = await analyzeImageWithDirector(item, apiKeys);
       setAdj(report.recommendedDarkroom);
-      setSavedNotice(`Auto-kalibrert: ${report.darkroomSummaryNo}`);
+      setSavedNotice(`Lys og farger er justert.`);
       setTimeout(() => setSavedNotice(null), 3200);
     } finally {
       setAutoCalibrating(false);
@@ -413,6 +436,23 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
     }
   };
 
+  const renderSlider = ({ key, label, min, max }: Slider) => (
+    <label key={key} className="block space-y-1 text-sm text-zinc-300">
+      <span className="flex justify-between">
+        {label}
+        <span className="text-zinc-400">{adj[key] > 0 ? `+${adj[key]}` : adj[key]}</span>
+      </span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        value={adj[key]}
+        onChange={(e) => setAdj((p) => ({ ...p, [key]: Number(e.target.value) }))}
+        className="w-full studio-slider"
+      />
+    </label>
+  );
+
   const estOutW = Math.min(3840, item.width * adj.upscaleFactor);
   const estOutH = Math.min(3840, item.height * adj.upscaleFactor);
 
@@ -489,7 +529,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
                 className="px-3 py-1.5 rounded-lg bg-[#10131D] border border-white/10 text-xs text-zinc-300 hover:text-white flex items-center gap-1.5 select-none"
               >
                 <Eye className="w-3.5 h-3.5 text-indigo-400" />
-                <span>Hold for original</span>
+                <span>Hold for å se originalen</span>
               </button>
               <button
                 onClick={handleReset}
@@ -643,7 +683,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
               ? 'Bare det du maler over, blir endret'
               : toolTab === 'cutout'
                 ? cutoutProvider || 'Motivet klippes ut, originalen beholdes'
-                : `Lagres som ${estOutW}×${estOutH}px (${adj.upscaleFactor}x)`}
+                : `Lagres som ${estOutW}×${estOutH}px`}
           </span>
         </div>
       </div>
@@ -688,7 +728,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
               disabled={isGenerating || !wordsPrompt.trim() || modelChoice.blocked}
               className="w-full min-h-12 rounded-xl bg-indigo-600 px-4 py-3 text-base font-semibold text-white hover:bg-indigo-500 disabled:opacity-45"
             >
-              {isGenerating ? 'Endrer bildet…' : 'Endre bildet'}
+              {isGenerating ? 'Endrer bildet…' : withPrice('Endre bildet', modelChoice.priceText)}
             </button>
             <button
               type="button"
@@ -802,7 +842,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
               ) : (
                 <>
                   <Sparkles className="w-4 h-4" />
-                  <span>Endre bildet</span>
+                  <span>{withPrice('Endre bildet', modelChoice.priceText)}</span>
                 </>
               )}
             </button>
@@ -818,7 +858,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
                 <span>Fjern eller bytt bakgrunn</span>
               </div>
               <p className="text-2xs text-zinc-300 leading-relaxed">
-                Motivet klippes ut, og du kan velge en ny bakgrunn etterpå. Gratis, eller ca. 2 øre og raskere med fal.ai-nøkkel.
+                Motivet klippes ut, og du kan velge en ny bakgrunn etterpå.
               </p>
             </div>
 
@@ -836,7 +876,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
                 <>
                   <Scissors className="w-4 h-4" />
                   <span>
-                    {cutoutRawPng ? 'Klipp ut på nytt' : 'Fjern bakgrunnen'}
+                    {withPrice(cutoutRawPng ? 'Klipp ut på nytt' : 'Fjern bakgrunnen', cutoutPrice)}
                   </span>
                 </>
               )}
@@ -911,17 +951,17 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
               <span>Juster automatisk</span>
             </button>
 
-            {/* 1. Film Stock LUTs */}
+            {/* Fargestil */}
             <div>
-              <label className="block text-2xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
-                Fargestil
-              </label>
+              <h3 className="mb-2 text-sm font-semibold text-white">Fargestil</h3>
               <div className="grid grid-cols-2 gap-1.5">
                 {LUT_PRESETS.map((lut) => {
                   const active = adj.lutId === lut.id;
                   return (
                     <button
                       key={lut.id}
+                      type="button"
+                      aria-pressed={active}
                       onClick={() => setAdj((p) => ({ ...p, lutId: lut.id }))}
                       className={`p-2 rounded-xl border text-left transition-all ${
                         active
@@ -929,93 +969,30 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
                           : 'bg-[#10131D] border-white/[0.06] text-zinc-400 hover:text-zinc-200'
                       }`}
                     >
-                      <div className="text-xs font-medium truncate">
-                        {lut.label}
-                      </div>
-                      <div className="text-2xs text-zinc-400 truncate">
-                        {lut.subtitle}
-                      </div>
+                      <div className="text-xs font-medium">{lut.label}</div>
+                      <div className="text-2xs text-zinc-400">{lut.subtitle}</div>
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            <MoreOptions title="Flere valg" hint="Lysstyrke, korn, tekst, 4K, filtype">
-            {/* 2. Eksponering, Kontrast, Fargevarme & Skarphet */}
             <div className="space-y-3 pt-2 border-t border-white/[0.06]">
-              <label className="block text-2xs font-semibold uppercase tracking-wider text-zinc-400">
-                Tone, Skarphet & Filmtekstur
-              </label>
-
-              {[
-                { key: 'exposure', label: 'Eksponering', min: -40, max: 40 },
-                { key: 'contrast', label: 'Kontrast', min: -40, max: 50 },
-                { key: 'saturation', label: 'Fargemetning', min: -60, max: 60 },
-                { key: 'warmth', label: 'Temperatur (Kjølig/Varm)', min: -40, max: 40 },
-                { key: 'sharpness', label: 'Optisk Skarphet (Detaljer)', min: 0, max: 100 },
-                { key: 'vignette', label: 'Optisk Vignett', min: 0, max: 80 },
-                { key: 'grain', label: 'Analogt Filmkorn (35mm)', min: 0, max: 70 },
-              ].map((slider) => {
-                const val = adj[slider.key as keyof DarkroomAdjustments] as number;
-                return (
-                  <div key={slider.key}>
-                    <div className="flex justify-between text-xs mb-1">
-                      <span className="text-zinc-300">{slider.label}</span>
-                      <span className="font-mono text-zinc-400">
-                        {val > 0 ? `+${val}` : val}
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      min={slider.min}
-                      max={slider.max}
-                      value={val}
-                      onChange={(e) =>
-                        setAdj((p) => ({
-                          ...p,
-                          [slider.key]: Number(e.target.value),
-                        }))
-                      }
-                      className="w-full studio-slider"
-                    />
-                  </div>
-                );
-              })}
+              {MAIN_SLIDERS.map(renderSlider)}
             </div>
 
-            {/* 3. Plakat-tekst / Typografi */}
             <div className="space-y-2 pt-2 border-t border-white/[0.06]">
-              <label className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-zinc-400">
-                <Type className="w-3.5 h-3.5 text-indigo-400" />
-                <span>Valgfri Plakat-tekst / Kampanjetittel</span>
-              </label>
-              <input
-                type="text"
-                value={adj.overlayText}
-                onChange={(e) =>
-                  setAdj((p) => ({ ...p, overlayText: e.target.value }))
-                }
-                placeholder="Skriv tekst som brennes inn ved eksport..."
-                className="w-full bg-[#10131D] border border-white/[0.08] rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:border-indigo-500/60"
-              />
-            </div>
-
-            {/* 4. Super-Resolution Oppskalering & Format */}
-            <div className="space-y-3 pt-2 border-t border-white/[0.06]">
-              <label className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-zinc-400">
-                <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
-                <span>Oppskalering & Filformat</span>
-              </label>
-
+              <h3 className="text-sm font-semibold text-white">Størrelse</h3>
               <div className="grid grid-cols-3 gap-1.5">
                 {[
-                  { factor: 1 as const, label: '1x Original' },
-                  { factor: 2 as const, label: '2x Studio HD' },
-                  { factor: 4 as const, label: '4K Ultra Print' },
+                  { factor: 1 as const, label: 'Som nå' },
+                  { factor: 2 as const, label: 'Dobbelt' },
+                  { factor: 4 as const, label: '4K, til utskrift' },
                 ].map((opt) => (
                   <button
                     key={opt.factor}
+                    type="button"
+                    aria-pressed={adj.upscaleFactor === opt.factor}
                     onClick={() =>
                       setAdj((p) => ({ ...p, upscaleFactor: opt.factor }))
                     }
@@ -1029,28 +1006,47 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
                   </button>
                 ))}
               </div>
-
-              <div className="grid grid-cols-3 gap-1.5">
-                {[
-                  { mime: 'image/png' as const, label: 'PNG (Tapsfri)' },
-                  { mime: 'image/jpeg' as const, label: 'JPG (94%)' },
-                  { mime: 'image/webp' as const, label: 'WebP (Web)' },
-                ].map((f) => (
-                  <button
-                    key={f.mime}
-                    onClick={() => setExportFormat(f.mime)}
-                    className={`py-1.5 px-2 rounded-lg text-2xs font-mono border transition-all ${
-                      exportFormat === f.mime
-                        ? 'bg-white/10 border-white/30 text-white'
-                        : 'bg-[#10131D] border-white/[0.06] text-zinc-400'
-                    }`}
-                  >
-                    {f.label}
-                  </button>
-                ))}
-              </div>
             </div>
 
+            <MoreOptions title="Flere valg" hint="Skarphet, korn, tekst, filtype">
+              <div className="space-y-3">{MORE_SLIDERS.map(renderSlider)}</div>
+
+              <label className="block space-y-2 pt-2 border-t border-white/[0.06]">
+                <span className="block text-sm font-semibold text-white">Tekst på bildet</span>
+                <input
+                  type="text"
+                  value={adj.overlayText}
+                  onChange={(e) => setAdj((p) => ({ ...p, overlayText: e.target.value }))}
+                  placeholder="For eksempel: Gratulerer med dagen"
+                  className="w-full bg-[#10131D] border border-white/[0.08] rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:border-indigo-500/60"
+                />
+              </label>
+
+              <div className="space-y-2 pt-2 border-t border-white/[0.06]">
+                <h3 className="text-sm font-semibold text-white">Filtype</h3>
+                <p className="text-xs text-zinc-400">JPG er minst og passer til deling. PNG beholder alle detaljer.</p>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {[
+                    { mime: 'image/png' as const, label: 'PNG' },
+                    { mime: 'image/jpeg' as const, label: 'JPG' },
+                    { mime: 'image/webp' as const, label: 'WebP' },
+                  ].map((f) => (
+                    <button
+                      key={f.mime}
+                      type="button"
+                      aria-pressed={exportFormat === f.mime}
+                      onClick={() => setExportFormat(f.mime)}
+                      className={`py-1.5 px-2 rounded-lg text-2xs border transition-all ${
+                        exportFormat === f.mime
+                          ? 'bg-white/10 border-white/30 text-white'
+                          : 'bg-[#10131D] border-white/[0.06] text-zinc-400'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </MoreOptions>
 
             {/* Eksport-knapper */}

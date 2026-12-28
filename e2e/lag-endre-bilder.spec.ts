@@ -169,3 +169,13 @@ test.describe('Påbegynt arbeid er der når appen åpnes igjen', () => {
     await expect(page.getByRole('img', { name: 'Bildet ditt' })).toBeVisible();
   });
 });
+
+test('prisen står på knappen når bildet koster penger', async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem('imagecreator_api_keys_v1', JSON.stringify({ falKey: 'prøvenøkkel' })));
+  await page.reload();
+  await page.getByRole('button', { name: /^Lag et nytt bilde/ }).click();
+  await page.getByRole('textbox', { name: 'Hva vil du lage?' }).fill('rød hytte ved fjorden');
+  await expect(page.getByRole('button', { name: 'Lag bilde', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /^Studio HD|38 øre/ }).first().click();
+  await expect(page.getByRole('button', { name: /^Lag bilde, .*\d+ øre/ })).toBeVisible();
+});

@@ -56,7 +56,7 @@ import {
 import { saveMedia } from '../services/saveImage';
 import { MoreOptions } from './MoreOptions';
 import { CancelButton, ErrorNotice } from './JobStatus';
-import { createPriceLabel, editPriceLabel, hasOtherPaidKey, orderPriceLabel } from './ImageModelPicker';
+import { createPriceLabel, editPriceLabel, hasOtherPaidKey, orderPriceLabel, withPrice } from './ImageModelPicker';
 import { ImageModelStep } from './ImageModelStep';
 import { StepHeading } from './ModelDropdown';
 import { QUICK_PROMPT_IDEAS } from '../data/presets';
@@ -345,6 +345,12 @@ export const StudioView: React.FC<StudioViewProps> = ({
       : hasOwnPhoto
         ? editPriceLabel(studioForm.qualityTier)
         : createPriceLabel(studioForm.qualityTier));
+
+  // Prisen på Automatisk gjelder ett bilde, mens en valgt modell er regnet ut for hele bestillingen.
+  const buttonPrice =
+    orderPrice || studioForm.batchCount === 1 || priceText === 'Gratis' || priceText.endsWith('per bilde')
+      ? priceText
+      : `${priceText} per bilde`;
 
   const chooseModel = (imageModel: ImageModelId, imageModelVariant?: string) =>
     setStudioForm((prev) => ({
@@ -1607,9 +1613,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     <>
                       <Sparkles className="w-3.5 h-3.5" />
                       <span>
-                        {studioForm.referenceImageDataUrl
-                          ? 'Endre bildet'
-                          : 'Lag bilde'}
+                        {withPrice(studioForm.referenceImageDataUrl ? 'Endre bildet' : 'Lag bilde', buttonPrice)}
                       </span>
                     </>
                   )}

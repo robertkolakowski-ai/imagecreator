@@ -30,7 +30,7 @@ import { applyPortraitSkinRetouch } from '../services/portraitRetouch';
 import { ProviderApiKeys, StudioImageItem } from '../types/studio';
 import { ImageChooser } from './ImageChooser';
 import { CancelButton, ErrorNotice } from './JobStatus';
-import { createPriceLabel } from './ImageModelPicker';
+import { createPriceLabel, withPrice } from './ImageModelPicker';
 import type { ImageModelChoice } from './ImageModelStep';
 import { StepHeading } from './ModelDropdown';
 import { MoreOptions } from './MoreOptions';
@@ -698,7 +698,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
             disabled={isGenerating || model.blocked}
             className="w-full min-h-12 rounded-xl bg-indigo-600 px-4 py-3 text-base font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
           >
-            {isGenerating ? 'Lager profilbildet…' : headshotHistory.length > 0 ? 'Lag et nytt utkast' : 'Lag profilbilde'}
+            {isGenerating ? 'Lager profilbildet…' : withPrice(headshotHistory.length > 0 ? 'Lag et nytt utkast' : 'Lag profilbilde', model.priceText)}
           </button>
         </div>
 

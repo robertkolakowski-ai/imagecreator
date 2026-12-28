@@ -7,6 +7,7 @@ import {
   Play,
   Sparkles,
 } from 'lucide-react';
+import { withPrice } from './ImageModelPicker';
 import { ModelDropdown, StepHeading } from './ModelDropdown';
 import { ErrorNotice } from './JobStatus';
 import { errorText } from '../services/errors';
@@ -241,7 +242,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
             ) : (
               <>
                 <Play className="w-4 h-4 fill-current" />
-                <span>Lag video</span>
+                <span>{withPrice('Lag video', videoPriceLabel(videoModel.costNok))}</span>
               </>
             )}
           </button>

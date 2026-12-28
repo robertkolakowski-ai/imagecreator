@@ -18,7 +18,7 @@ import {
 import { CornerPicker } from './CornerPicker';
 import { ImageChooser } from './ImageChooser';
 import { CancelButton, ErrorNotice } from './JobStatus';
-import { orderPriceLabel } from './ImageModelPicker';
+import { orderPriceLabel, withPrice } from './ImageModelPicker';
 import { ImageModelStep } from './ImageModelStep';
 import { StepHeading } from './ModelDropdown';
 import { MoreOptions } from './MoreOptions';
@@ -151,6 +151,7 @@ export const RestoreView: React.FC<RestoreViewProps> = ({ items, apiKeys, hasFal
   };
 
   const model = pickedModel ?? (hasFalKey ? RESTORE_MODEL : { id: 'flux_free' as const });
+  const priceText = orderPriceLabel(model.id, model.variantId, 1) ?? '';
   const modelBlocked = Boolean(getImageModelBlock(model.id, { hasFalKey, hasOwnPhoto: true }));
 
   if (!photo) {
@@ -417,7 +418,7 @@ export const RestoreView: React.FC<RestoreViewProps> = ({ items, apiKeys, hasFal
                 value={model.id}
                 variantId={model.variantId}
                 qualityTier="free"
-                priceText={orderPriceLabel(model.id, model.variantId, 1) ?? ''}
+                priceText={priceText}
                 hasFalKey={hasFalKey}
                 hasPaidKey={hasFalKey}
                 onChange={(id, variantId) => setPickedModel({ id, variantId })}
@@ -431,7 +432,7 @@ export const RestoreView: React.FC<RestoreViewProps> = ({ items, apiKeys, hasFal
             <div className="grid grid-cols-2 gap-2">
               {(['repair', 'colorize'] as const).map((task) => (
                 <button key={task} type="button" disabled={Boolean(busy) || modelBlocked} onClick={() => void runAi(task)} className={secondaryClass}>
-                  {TASK_TEXT[task].button}
+                  {withPrice(TASK_TEXT[task].button, priceText)}
                 </button>
               ))}
             </div>

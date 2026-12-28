@@ -757,20 +757,20 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
       imageModel,
       imageModelVariant: imageModel === 'auto' ? undefined : studioForm.imageModelVariant,
       qualityTier: tierForImageModel(imageModel, studioForm.qualityTier),
+      priceText:
+        orderPriceLabel(imageModel, studioForm.imageModelVariant, 1) ??
+        (hasOwnPhoto ? editPriceLabel(studioForm.qualityTier) : createPriceLabel(studioForm.qualityTier)),
       blocked: Boolean(getImageModelBlock(imageModel, { hasFalKey, hasOwnPhoto })),
     };
   };
   const renderModelStep = (hasOwnPhoto: boolean) => {
-    const { imageModel, imageModelVariant } = modelChoiceFor(hasOwnPhoto);
+    const { imageModel, imageModelVariant, priceText } = modelChoiceFor(hasOwnPhoto);
     return (
       <ImageModelStep
         value={imageModel}
         variantId={imageModelVariant}
         qualityTier={studioForm.qualityTier}
-        priceText={
-          orderPriceLabel(imageModel, imageModelVariant, 1) ??
-          (hasOwnPhoto ? editPriceLabel(studioForm.qualityTier) : createPriceLabel(studioForm.qualityTier))
-        }
+        priceText={priceText}
         hasFalKey={hasFalKey}
         hasPaidKey={hasFalKey || hasOtherPaidKey(apiKeys)}
         hasOwnPhoto={hasOwnPhoto}
@@ -1002,6 +1002,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
             onAddPhoto={handleAddPhoto}
             onEditWithWords={handleEditWithWords}
             modelChoice={modelChoiceFor(true)}
+            cutoutPrice={hasFalKey ? 'ca. 2 øre' : 'Gratis'}
             modelStep={renderModelStep(true)}
             isGenerating={isGenerating}
             progressMessage={progressEvent?.message}
