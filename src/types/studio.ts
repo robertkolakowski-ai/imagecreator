@@ -92,6 +92,8 @@ export interface StudioImageItem {
   createdAt: string;
   isFavorite: boolean;
   isShowcasePreset?: boolean;
+  /** Laget på siden Profilbilde. */
+  isPortrait?: boolean;
   upscaled4k?: boolean;
   graphTrace: StudioGraphExecutionResult;
   darkroom?: DarkroomAdjustments;
@@ -136,64 +138,64 @@ export interface LutPreset {
 export const LUT_PRESETS: LutPreset[] = [
   {
     id: 'neutral',
-    label: 'Original Master',
-    subtitle: 'Ubehandlet råbilde fra AI-motoren',
+    label: 'Original',
+    subtitle: 'Fargene som de er',
     cssFilter: 'none',
     warmthShift: 0,
     tintOverlay: 'transparent',
   },
   {
     id: 'portra-400',
-    label: 'Kodak Portra 400',
-    subtitle: 'Varme hudtoner og organisk analog filmfølelse',
+    label: 'Varm film',
+    subtitle: 'Varm hud, som på gammel film',
     cssFilter: 'contrast(1.04) saturate(1.08) sepia(0.08) brightness(1.02)',
     warmthShift: 8,
     tintOverlay: 'rgba(251, 191, 36, 0.04)',
   },
   {
     id: 'nordic-mist',
-    label: 'Nordisk Skumring',
-    subtitle: 'Kjølig skandinavisk dybde og dype blågrå skygger',
+    label: 'Nordisk skumring',
+    subtitle: 'Kjølig og blågrå',
     cssFilter: 'contrast(1.08) saturate(0.92) hue-rotate(-4deg)',
     warmthShift: -10,
     tintOverlay: 'rgba(56, 189, 248, 0.05)',
   },
   {
     id: 'crisp-commercial',
-    label: 'Kommersiell Studio',
-    subtitle: 'Sylskarp mikro-kontrast for produkt og reklame',
+    label: 'Reklame',
+    subtitle: 'Klar og tydelig',
     cssFilter: 'contrast(1.12) saturate(1.1) brightness(1.02)',
     warmthShift: 2,
     tintOverlay: 'transparent',
   },
   {
     id: 'cinema-teal-orange',
-    label: 'Kino Blockbuster',
-    subtitle: 'Klassisk 35mm filmgradering med gyllen glød',
+    label: 'Kino',
+    subtitle: 'Kraftig, med gyllen glød',
     cssFilter: 'contrast(1.14) saturate(1.12) sepia(0.06)',
     warmthShift: 6,
     tintOverlay: 'rgba(14, 116, 144, 0.06)',
   },
   {
     id: 'leica-monochrom',
-    label: 'Leica Monochrom',
-    subtitle: 'Tidløs høy-kontrast sølvgelatin sort-hvitt',
+    label: 'Svart-hvitt',
+    subtitle: 'Høy kontrast',
     cssFilter: 'grayscale(1) contrast(1.22) brightness(1.02)',
     warmthShift: 0,
     tintOverlay: 'transparent',
   },
   {
     id: 'warm-atelier',
-    label: 'Varmt Kunstgalleri',
-    subtitle: 'Myk papirvarme for akvarell og illustrasjon',
+    label: 'Varmt papir',
+    subtitle: 'Mykt, for akvarell og tegning',
     cssFilter: 'contrast(1.03) saturate(1.06) sepia(0.11)',
     warmthShift: 12,
     tintOverlay: 'rgba(245, 158, 11, 0.05)',
   },
   {
     id: 'vivid-cinema',
-    label: 'Vivid 3D / Anime',
-    subtitle: 'Rik fargemetning og lysende høylys',
+    label: 'Sterke farger',
+    subtitle: 'Lyst og fargerikt',
     cssFilter: 'contrast(1.09) saturate(1.22) brightness(1.03)',
     warmthShift: 3,
     tintOverlay: 'rgba(139, 92, 246, 0.04)',

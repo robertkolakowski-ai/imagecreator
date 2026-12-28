@@ -232,9 +232,9 @@ var GENRES = {
 var LENSES = {
   auto: {
     id: "auto",
-    label: "AI-Regiss\xF8r Auto",
+    label: "Automatisk",
     focalBadge: "AUTO",
-    description: "Agenten velger optimal optikk for motivet",
+    description: "Appen velger det som passer motivet",
     promptFragment: "optimal focal length and balanced composition"
   },
   "85mm-f1.4": {
@@ -1547,16 +1547,59 @@ var MARK = "konto:";
 var isSavedKey = (value) => typeof value === "string" && value.startsWith(MARK);
 var SHARED_KEY = `${MARK}*delt`;
 
+// server/auth.ts
+function accountServer() {
+  const url = process.env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, "");
+  const publicKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
+  return url && publicKey ? { url, publicKey } : null;
+}
+var bearer = (headers) => headers.authorization?.startsWith("Bearer ") ? headers.authorization : null;
+function isServerPinConfigured() {
+  return Boolean(process.env.STUDIO_ACCESS_CODE?.trim());
+}
+var isPinCorrect = (pin) => isServerPinConfigured() && typeof pin === "string" && pin.trim() === process.env.STUDIO_ACCESS_CODE.trim();
+async function isApprovedMember(authorization) {
+  const server = accountServer();
+  if (!server) return false;
+  try {
+    const res = await fetch(`${server.url}/rest/v1/rpc/is_approved_member`, {
+      method: "POST",
+      headers: { apikey: server.publicKey, Authorization: authorization, "Content-Type": "application/json" },
+      body: "{}",
+      signal: AbortSignal.timeout(4e3)
+    });
+    return res.ok && await res.json() === true;
+  } catch (error) {
+    console.error("Godkjenning:", error instanceof Error ? error.message : error);
+    return false;
+  }
+}
+async function mayUseServerKeys(headers, pin) {
+  if (!Object.values(getServerKeyConfig()).some(Boolean) && !process.env.HORDE_API_KEY?.trim()) return false;
+  if (isPinCorrect(pin)) return true;
+  if (!accountServer()) return !isServerPinConfigured();
+  const authorization = bearer(headers);
+  return authorization ? isApprovedMember(authorization) : false;
+}
+function getServerKeyConfig() {
+  return {
+    fal: Boolean(process.env.FAL_KEY),
+    hf: Boolean(process.env.HF_TOKEN),
+    together: Boolean(process.env.TOGETHER_API_KEY),
+    openai: Boolean(process.env.OPENAI_API_KEY),
+    gemini: Boolean(process.env.GEMINI_API_KEY)
+  };
+}
+
 // server/accountKeys.ts
 var KeyError = class extends Error {
 };
 var FETCH_FAILED = "Fikk ikke hentet n\xF8kkelen fra kontoen din. Last siden p\xE5 nytt, og pr\xF8v igjen.";
 function getConfig() {
   const secret = process.env.API_KEY_ENCRYPTION_SECRET?.trim();
-  const url = process.env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, "");
-  const publicKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
-  if (!secret || secret.length < 32 || !url || !publicKey) return null;
-  return { cipherKey: createHash("sha256").update(secret).digest(), url, publicKey };
+  const server = accountServer();
+  if (!secret || secret.length < 32 || !server) return null;
+  return { cipherKey: createHash("sha256").update(secret).digest(), ...server };
 }
 var aad = (userId, field) => Buffer.from(`${userId}:${field}`);
 function decryptKey(cipherKey, userId, field, stored) {
@@ -1582,7 +1625,6 @@ async function rest(config, authorization, path, init = {}) {
   if (!res.ok) throw new Error(`N\xF8kkellageret svarte ${res.status}`);
   return res;
 }
-var bearer = (headers) => headers.authorization?.startsWith("Bearer ") ? headers.authorization : null;
 async function withAccountKeys(headers, body) {
   const top = body;
   const nested = top.apiKeys && typeof top.apiKeys === "object" ? top.apiKeys : {};
@@ -1674,14 +1716,6 @@ async function runWithAccountKeys(headers, body, priceOre, run) {
     await settle({ ok: false, errorMessage: error instanceof Error ? error.message : "" });
     throw error;
   }
-}
-
-// server/auth.ts
-function isRequestPinAuthorized(providedPin) {
-  const required = process.env.STUDIO_ACCESS_CODE?.trim();
-  if (!required) return true;
-  if (!providedPin) return false;
-  return providedPin.trim() === required;
 }
 
 // server/falLanguageModel.ts
@@ -1874,16 +1908,15 @@ function mergeLlmWithBaseline(llmObj, baseline, engineLabel, isReplacingPerson) 
     understoodByModel: true
   };
 }
-async function interpretStudioInstructionServer(input) {
+async function interpretStudioInstructionServer(input, useServerKeys = false) {
   const rawPrompt = input.rawPrompt.trim();
   const priorityNote = (input.userPriorityInstruction || "").trim();
   const baseline = parseSemanticStudioIntent(rawPrompt, priorityNote);
   const isReplacingPerson = replacesPerson(`${priorityNote} ${rawPrompt}`);
-  const pinOk = isRequestPinAuthorized(input.accessPin);
-  const geminiKey = input.apiKeys?.geminiKey?.trim() || (pinOk ? process.env.GEMINI_API_KEY?.trim() : "") || "";
-  const openaiKey = input.apiKeys?.openaiKey?.trim() || (pinOk ? process.env.OPENAI_API_KEY?.trim() : "") || "";
-  const togetherKey = input.apiKeys?.togetherKey?.trim() || (pinOk ? process.env.TOGETHER_API_KEY?.trim() : "") || "";
-  const hfToken = input.apiKeys?.hfToken?.trim() || (pinOk ? process.env.HF_TOKEN?.trim() : "") || "";
+  const geminiKey = input.apiKeys?.geminiKey?.trim() || (useServerKeys ? process.env.GEMINI_API_KEY?.trim() : "") || "";
+  const openaiKey = input.apiKeys?.openaiKey?.trim() || (useServerKeys ? process.env.OPENAI_API_KEY?.trim() : "") || "";
+  const togetherKey = input.apiKeys?.togetherKey?.trim() || (useServerKeys ? process.env.TOGETHER_API_KEY?.trim() : "") || "";
+  const hfToken = input.apiKeys?.hfToken?.trim() || (useServerKeys ? process.env.HF_TOKEN?.trim() : "") || "";
   const userPayloadText = [
     `Mode: ${input.isImageEdit ? "IMAGE_EDIT (preserve subject identity unless told otherwise)" : `NEW_IMAGE (${input.genre})`}`,
     priorityNote ? `USER PRIORITY INSTRUCTION (MUST BE OBEYED #1): "${priorityNote}"` : "",
@@ -2060,7 +2093,8 @@ function generatePriceOre(input) {
 async function planStudioRequest(headers, body) {
   const { falKey: sentFalKey, ...otherKeys } = body.apiKeys ?? {};
   const payload = await withAccountKeys(headers, { ...body, apiKeys: otherKeys });
-  const falKey = sentFalKey?.trim() || (isRequestPinAuthorized(body.accessPin) ? process.env.FAL_KEY?.trim() : "") || "";
+  const useServerKeys = await mayUseServerKeys(headers, body.accessPin);
+  const falKey = sentFalKey?.trim() || (useServerKeys ? process.env.FAL_KEY?.trim() : "") || "";
   const isPaidImage = generatePriceOre({ imageModel: body.imageModel, qualityTier: body.qualityTier }) > 0;
   const askLanguageModel = falKey && isPaidImage ? (systemPrompt, prompt) => runWithAccountKeys(headers, { falKey }, LANGUAGE_MODEL_RESERVE_ORE, (ready) => {
     if (!ready.falKey) throw new Error("Mangler n\xF8kkel");
@@ -2076,10 +2110,9 @@ async function planStudioRequest(headers, body) {
     userPriorityInstruction: priorityNote,
     isImageEdit,
     genre: payload.genre || "photorealism",
-    accessPin: payload.accessPin,
     apiKeys: payload.apiKeys,
     askLanguageModel
-  });
+  }, useServerKeys);
   return executeStudioGraph(
     {
       prompt: rawPrompt,

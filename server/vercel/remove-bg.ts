@@ -1,4 +1,5 @@
-import { runWithAccountKeys } from '../accountKeys';
+import { publicErrorMessage, runWithAccountKeys } from '../accountKeys';
+import { mayUseServerKeys } from '../auth';
 import { removeBgPriceOre } from '../jobPrices';
 import { executeBackgroundRemoval, RemoveBgInput } from '../studioTools';
 import { NodeReq, NodeRes, readJsonBody, sendJson } from './httpUtil';
@@ -9,20 +10,19 @@ export default async function handler(req: NodeReq, res: NodeRes) {
     return;
   }
   try {
-    const body = await readJsonBody<RemoveBgInput>(req);
+    const body = await readJsonBody<RemoveBgInput & { accessPin?: string }>(req);
+    const useServerKeys = await mayUseServerKeys(req.headers, body.accessPin);
     const out = await runWithAccountKeys(req.headers, {
       imageDataUrl: String(body.imageDataUrl || ''),
       falKey: body.falKey,
       hfToken: body.hfToken,
-      accessPin: body.accessPin,
-    }, removeBgPriceOre(), executeBackgroundRemoval);
+    }, removeBgPriceOre(), (ready) => executeBackgroundRemoval(ready, useServerKeys));
     sendJson(res, 200, out);
   } catch (error) {
     sendJson(res, 200, {
       ok: false,
       allowBrowserFallback: true,
-      errorMessage:
-        error instanceof Error ? error.message : 'Feil under bakgrunnsfjerning',
+      errorMessage: publicErrorMessage(error, 'Bakgrunnen ble ikke fjernet. Prøv igjen.'),
     });
   }
 }

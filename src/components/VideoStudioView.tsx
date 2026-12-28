@@ -7,7 +7,10 @@ import {
   Play,
   Sparkles,
 } from 'lucide-react';
+import { withPrice } from './ImageModelPicker';
 import { ModelDropdown, StepHeading } from './ModelDropdown';
+import { ErrorNotice } from './JobStatus';
+import { errorText } from '../services/errors';
 import { saveMedia } from '../services/saveImage';
 import {
   AtmosphereParticleEffect,
@@ -113,9 +116,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
         onRecordCostNok(res.costNok);
       }
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : 'Kunne ikke generere video akkurat nå.'
-      );
+      setErrorMsg(errorText(err, 'Videoen ble ikke laget. Prøv igjen.'));
     } finally {
       setIsRendering(false);
       setStatusMsg('');
@@ -146,18 +147,19 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
                   }`}
                 >
                   <div className="text-xs font-medium">{mp.label}</div>
-                  <div className="text-[10px] text-zinc-400">{mp.subtitle}</div>
+                  <div className="text-2xs text-zinc-400">{mp.subtitle}</div>
                 </button>
               );
             })}
           </div>
 
           <div>
-            <label className="block text-[11px] text-zinc-400 mb-1">
+            <label className="block text-2xs text-zinc-400 mb-1">
               Beskriv bevegelsen (brukes av AI-video)
             </label>
             <textarea
-              rows={2}
+              aria-label="Beskriv bevegelsen"
+              rows={3}
               value={motionPromptNo}
               onChange={(e) => setMotionPromptNo(e.target.value)}
               className="w-full bg-[#090B11] border border-white/[0.08] rounded-xl p-2.5 text-xs text-zinc-100 resize-none"
@@ -166,7 +168,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
 
           {/* Atmosfære-effekter */}
           <div>
-            <label className="block text-[11px] text-zinc-400 mb-1.5">
+            <label className="block text-2xs text-zinc-400 mb-1.5">
               Vær i bildet (brukes av gratisvideoen)
             </label>
             <div className="grid grid-cols-4 gap-1.5">
@@ -181,7 +183,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
                   onClick={() =>
                     setAtmosphere(at.id as AtmosphereParticleEffect)
                   }
-                  className={`py-1.5 rounded-lg text-[11px] border transition ${
+                  className={`py-1.5 rounded-lg text-2xs border transition ${
                     atmosphere === at.id
                       ? 'bg-indigo-500/25 border-indigo-400 text-white'
                       : 'bg-[#090B11] border-white/[0.07] text-zinc-400'
@@ -240,7 +242,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
             ) : (
               <>
                 <Play className="w-4 h-4 fill-current" />
-                <span>Lag video</span>
+                <span>{withPrice('Lag video', videoPriceLabel(videoModel.costNok))}</span>
               </>
             )}
           </button>
@@ -299,9 +301,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
           </div>
 
           {errorMsg && (
-            <div className="p-3 rounded-xl bg-rose-950/70 border border-rose-500/40 text-xs text-rose-200">
-              {errorMsg}
-            </div>
+            <ErrorNotice message={errorMsg} onRetry={() => void handleRunVideo()} onClose={() => setErrorMsg(null)} />
           )}
 
           <div className="relative rounded-2xl overflow-hidden bg-[#07090F] border border-white/10 min-h-[200px] lg:min-h-[340px] flex items-center justify-center">

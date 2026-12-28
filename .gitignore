@@ -4,3 +4,6 @@ dist
 .env
 .env.local
 Unselected files
+test-results
+playwright-report
+dist-innlogging

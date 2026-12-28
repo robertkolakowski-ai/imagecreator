@@ -10,13 +10,20 @@ var savedKeyMark = (hint) => MARK + hint;
 var isSavedKey = (value) => typeof value === "string" && value.startsWith(MARK);
 var SHARED_KEY = `${MARK}*delt`;
 
+// server/auth.ts
+function accountServer() {
+  const url = process.env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, "");
+  const publicKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
+  return url && publicKey ? { url, publicKey } : null;
+}
+var bearer = (headers) => headers.authorization?.startsWith("Bearer ") ? headers.authorization : null;
+
 // server/accountKeys.ts
 function getConfig() {
   const secret = process.env.API_KEY_ENCRYPTION_SECRET?.trim();
-  const url = process.env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, "");
-  const publicKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
-  if (!secret || secret.length < 32 || !url || !publicKey) return null;
-  return { cipherKey: createHash("sha256").update(secret).digest(), url, publicKey };
+  const server = accountServer();
+  if (!secret || secret.length < 32 || !server) return null;
+  return { cipherKey: createHash("sha256").update(secret).digest(), ...server };
 }
 var aad = (userId, field) => Buffer.from(`${userId}:${field}`);
 function encryptKey(cipherKey, userId, field, value) {
@@ -50,7 +57,6 @@ async function rest(config, authorization, path, init = {}) {
   if (!res.ok) throw new Error(`N\xF8kkellageret svarte ${res.status}`);
   return res;
 }
-var bearer = (headers) => headers.authorization?.startsWith("Bearer ") ? headers.authorization : null;
 async function canBorrowKey(config, authorization) {
   try {
     const status = await (await rpc(config, authorization, "shared_key_status", {})).json();

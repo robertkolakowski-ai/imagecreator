@@ -1,6 +1,5 @@
 import { RESTORE_PROMPTS, RESTORE_MODEL, type RestoreTask } from '../src/services/photoRestore/prompts';
 import { getImageModelCostOre, getImageModelBlock, IMAGE_MODELS, isImageModelId, isPaidImageModel } from '../agents/studio-graph/imageModels';
-import { isRequestPinAuthorized } from './auth';
 import { generateViaCatalogModel } from './providers';
 
 export interface PhotoRestoreInput {
@@ -11,7 +10,6 @@ export interface PhotoRestoreInput {
   imageModel?: string;
   imageModelVariant?: string;
   falKey?: string;
-  accessPin?: string;
 }
 
 export interface PhotoRestoreOutput {
@@ -26,7 +24,10 @@ export interface PhotoRestoreOutput {
 export const RESTORE_MODEL_PRICE_ORE = getImageModelCostOre(RESTORE_MODEL.id, RESTORE_MODEL.variantId);
 
 /** Reparerer eller fargelegger et gammelt bilde med den betalte modellen. */
-export async function executePhotoRestore(input: PhotoRestoreInput): Promise<PhotoRestoreOutput> {
+export async function executePhotoRestore(
+  input: PhotoRestoreInput,
+  useServerKeys = false
+): Promise<PhotoRestoreOutput> {
   if (!input.imageDataUrl?.startsWith('data:image/')) {
     return { ok: false, errorMessage: 'Bildet mangler. Velg det på nytt.' };
   }
@@ -41,7 +42,7 @@ export async function executePhotoRestore(input: PhotoRestoreInput): Promise<Pho
 
   const falKey =
     input.falKey?.trim() ||
-    (isRequestPinAuthorized(input.accessPin) ? process.env.FAL_KEY?.trim() : '') ||
+    (useServerKeys ? process.env.FAL_KEY?.trim() : '') ||
     '';
   if (!falKey) {
     return chosen

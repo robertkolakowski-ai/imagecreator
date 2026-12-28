@@ -119,15 +119,15 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
       <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] pb-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <span className="w-8 h-8 rounded-xl bg-indigo-500/20 border border-indigo-400/40 flex items-center justify-center">
+            <span className="w-8 h-8 shrink-0 rounded-xl bg-indigo-500/20 border border-indigo-400/40 flex items-center justify-center">
               <KeyRound className="w-4 h-4 text-indigo-300" />
             </span>
             <h2 className="text-base lg:text-lg font-bold text-white">
-               Komplett Nøkkel-Guide: Slik lager og legger du inn API-nøkler
+              Slik lager og legger du inn en nøkkel
             </h2>
           </div>
           <p className="text-xs text-zinc-300 leading-relaxed max-w-3xl">
-            Du kan bruke appen gratis uten nøkler, men en egen nøkkel fjerner all ventekø og låser opp verdens råeste portrett- og bilderedigeringsmodeller. Under ser du <strong>nøyaktig steg-for-steg oppskrift</strong> og kan lime nøkkelen rett inn!
+            Appen er gratis uten nøkkel. Med en egen nøkkel får du kortere kø og flere modeller, og du betaler for hvert bilde. Følg stegene under, og lim nøkkelen inn.
           </p>
         </div>
 
@@ -149,7 +149,7 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
           <span className="font-semibold text-emerald-300 flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5" /> 1. Gratis eller øre-pris
           </span>
-          <p className="text-[11px] text-zinc-400 leading-relaxed">
+          <p className="text-2xs text-zinc-400 leading-relaxed">
             <strong>Hugging Face</strong> og <strong>Google Gemini</strong> er 100 % gratis uten bankkort. <strong>fal.ai</strong> har ingen månedspris – du fyller kun på f.eks. 55 kr ($5) som gir over 130 Pro-portretter.
           </p>
         </div>
@@ -158,7 +158,7 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
           <span className="font-semibold text-indigo-300 flex items-center gap-1.5">
             <Lock className="w-3.5 h-3.5" /> 2. Trygt lagret hos deg
           </span>
-          <p className="text-[11px] text-zinc-400 leading-relaxed">
+          <p className="text-2xs text-zinc-400 leading-relaxed">
             {savesToAccount ? (
               <>Nøkkelen lagres <strong>kryptert på kontoen din</strong> og virker på alle enhetene dine. Etterpå viser appen bare de siste tegnene. Hugging Face-token og PIN-kode lagres bare på denne enheten.</>
             ) : (
@@ -171,7 +171,7 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
           <span className="font-semibold text-amber-300 flex items-center gap-1.5">
             <CheckCircle2 className="w-3.5 h-3.5" /> 3. Vår anbefaling til deg
           </span>
-          <p className="text-[11px] text-zinc-400 leading-relaxed">
+          <p className="text-2xs text-zinc-400 leading-relaxed">
             Start gjerne med <strong>fal.ai</strong> (best på LinkedIn-ansikt, klær og smil med <em>FLUX.1 Kontext Pro</em>) + gratis <strong>Hugging Face</strong>-token som reserve!
           </p>
         </div>
@@ -230,7 +230,7 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
           <FalModelList />
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">
+              <span className="text-2xs font-mono uppercase px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">
                 Best på LinkedIn-portrett, ansikt, klær, rynker & video
               </span>
               <h3 className="text-sm font-bold text-white mt-1.5">
@@ -241,7 +241,7 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
               href="https://fal.ai/dashboard/keys"
               target="_blank"
               rel="noreferrer"
-              className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow"
+              className="min-h-11 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow"
             >
               <span>Åpne fal.ai/dashboard/keys</span>
               <ExternalLink className="w-3.5 h-3.5" />
@@ -298,14 +298,14 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
                 type="button"
                 disabled={saving}
                 onClick={() => void handleQuickSave()}
-                className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0"
+                className="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0"
               >
                 <Check className="w-4 h-4" />
                 <span>Lagre nøkkel nå</span>
               </button>
             </div>
             <p
-              className={`text-[11px] font-mono ${
+              className={`text-2xs font-mono ${
                 checkKeyFormat('fal', draft.falKey).ok
                   ? 'text-emerald-400'
                   : 'text-zinc-400'
@@ -323,7 +323,7 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
         <div className="rounded-2xl bg-[#080A11] border border-white/[0.08] p-4 lg:p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">
+              <span className="text-2xs font-mono uppercase px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">
                 100 % Gratis · Krever IKKE bankkort
               </span>
               <h3 className="text-sm font-bold text-white mt-1.5">
@@ -334,7 +334,7 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
               href="https://huggingface.co/settings/tokens"
               target="_blank"
               rel="noreferrer"
-              className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow"
+              className="min-h-11 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow"
             >
               <span>Åpne huggingface.co/settings/tokens</span>
               <ExternalLink className="w-3.5 h-3.5" />
@@ -387,14 +387,14 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
                 type="button"
                 disabled={saving}
                 onClick={() => void handleQuickSave()}
-                className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0"
+                className="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0"
               >
                 <Check className="w-4 h-4" />
                 <span>Lagre token nå</span>
               </button>
             </div>
             <p
-              className={`text-[11px] font-mono ${
+              className={`text-2xs font-mono ${
                 checkKeyFormat('hf', draft.hfToken).ok
                   ? 'text-emerald-400'
                   : 'text-zinc-400'
@@ -412,7 +412,7 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
         <div className="rounded-2xl bg-[#080A11] border border-white/[0.08] p-4 lg:p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300">
+              <span className="text-2xs font-mono uppercase px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300">
                 Gratis kvote på 20 sekunder · Smart norsk språktolk & bildekritikk
               </span>
               <h3 className="text-sm font-bold text-white mt-1.5">
@@ -423,7 +423,7 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
               href="https://aistudio.google.com/apikey"
               target="_blank"
               rel="noreferrer"
-              className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow"
+              className="min-h-11 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow"
             >
               <span>Åpne aistudio.google.com/apikey</span>
               <ExternalLink className="w-3.5 h-3.5" />
@@ -470,14 +470,14 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
                 type="button"
                 disabled={saving}
                 onClick={() => void handleQuickSave()}
-                className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0"
+                className="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0"
               >
                 <Check className="w-4 h-4" />
                 <span>Lagre Gemini-nøkkel</span>
               </button>
             </div>
             <p
-              className={`text-[11px] font-mono ${
+              className={`text-2xs font-mono ${
                 checkKeyFormat('gemini', draft.geminiKey).ok
                   ? 'text-emerald-400'
                   : 'text-zinc-400'
@@ -510,8 +510,8 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
                   <ExternalLink className="w-3 h-3" />
                 </a>
               </div>
-              <p className="text-[11px] text-zinc-400">
-                Opprett med <strong>«+ Create new secret key»</strong> (krever forhåndspåfylt API-saldo på Billing, separat fra ChatGPT Plus). Starter med <code>sk-...</code>.
+              <p className="text-2xs text-zinc-400">
+                Opprett med <strong>«+ Create new secret key»</strong> (krever forhåndspåfylt API-saldo på Billing, separat fra ChatGPT Plus). Starter med <code>sk-...</code>. Brukes til å forstå teksten din og vurdere bilder, ikke til å lage bilder.
               </p>
               <div className="relative">
                 <KeyInput
@@ -539,7 +539,7 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
                   <ExternalLink className="w-3 h-3" />
                 </a>
               </div>
-              <p className="text-[11px] text-zinc-400">
+              <p className="text-2xs text-zinc-400">
                 Rask og rimelig sky-motor for <em>FLUX.1 [schnell]</em>, <em>FLUX.1 Pro</em> og <em>Llama 3.3 70B</em> språktolkning.
               </p>
               <div className="relative">
@@ -561,7 +561,7 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
               type="button"
               disabled={saving}
                 onClick={() => void handleQuickSave()}
-              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5"
+              className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold flex items-center gap-1.5"
             >
               <Check className="w-4 h-4" />
               <span>Lagre nøkler</span>
@@ -618,7 +618,7 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
               type="button"
               disabled={saving}
                 onClick={() => void handleQuickSave()}
-              className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0"
+              className="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0"
             >
               <Check className="w-4 h-4" />
               <span>Lagre PIN-kode</span>

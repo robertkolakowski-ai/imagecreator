@@ -1,5 +1,6 @@
 import { RefreshCw } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
+import { logError } from '../services/errorReport';
 
 const SLOW_MS = 8_000;
 
@@ -46,13 +47,17 @@ export class ViewErrorBoundary extends React.Component<
     return { failed: true };
   }
 
+  componentDidCatch(error: unknown) {
+    logError(error);
+  }
+
   render() {
     if (!this.state.failed) return this.props.children;
     return (
       <div role="alert" className="min-h-[60vh] flex flex-col items-center justify-center gap-4 px-6 text-center">
         <h2 className="text-lg font-semibold text-white">Siden kunne ikke åpnes</h2>
         <p className="text-sm text-zinc-300">
-          Last inn på nytt, eller velg en annen side i menyen.
+          Last inn på nytt, eller velg en annen side i menyen. Skjer det igjen, kan du melde fra under Meg og Hjelp.
         </p>
         <ReloadButton />
       </div>

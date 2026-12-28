@@ -31,7 +31,7 @@ export const KeyInput: React.FC<KeyInputProps> = ({ value, saved, onChange, labe
         <button
           type="button"
           onClick={() => onChange(value ? '' : saved)}
-          className="absolute right-0 bottom-full mb-1 text-[11px] text-zinc-400 hover:text-white underline"
+          className="absolute right-0 bottom-full mb-1 text-2xs text-zinc-400 hover:text-white underline"
         >
           {value ? 'Fjern nøkkelen' : 'Fjernes når du lagrer. Angre'}
         </button>

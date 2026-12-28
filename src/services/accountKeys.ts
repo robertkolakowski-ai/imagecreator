@@ -13,9 +13,8 @@ export function setAccountTokenSource(source: TokenSource): void {
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
-/** Innloggingen sendes bare med når serveren trenger den for å hente en lagret nøkkel. */
-export async function requestHeaders(keys?: ProviderApiKeys): Promise<Record<string, string>> {
-  if (!keys || !ACCOUNT_KEY_FIELDS.some((field) => isSavedKey(keys[field]))) return JSON_HEADERS;
+/** Serveren trenger innloggingen for å hente lagrede nøkler, og for å vite om den kan bruke sine egne. */
+export async function requestHeaders(): Promise<Record<string, string>> {
   const token = await getToken().catch(() => null);
   return token ? { ...JSON_HEADERS, Authorization: `Bearer ${token}` } : JSON_HEADERS;
 }
@@ -35,6 +34,15 @@ async function call(changes?: AccountKeys): Promise<AccountKeys> {
 
 export const fetchAccountKeys = () => call();
 export const saveAccountKeys = (changes: AccountKeys) => call(changes);
+
+/** Leser nøklene i nettleseren. OpenAI og Google kan ikke lenger velges til å lage bilder, så et gammelt valg nullstilles. */
+export function restoreKeys(raw: string, defaults: ProviderApiKeys): ProviderApiKeys {
+  const keys = { ...defaults, ...(JSON.parse(raw) as Partial<ProviderApiKeys>) };
+  if (!['builtin_free', 'fal', 'together'].includes(keys.activeProvider)) {
+    keys.activeProvider = keys.falKey ? 'fal' : 'builtin_free';
+  }
+  return keys;
+}
 
 /** Det brukeren endret: nye nøkler, og tom verdi for lagrede nøkler som er fjernet. */
 export function changedKeys(before: ProviderApiKeys, next: ProviderApiKeys): AccountKeys {

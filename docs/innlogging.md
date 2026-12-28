@@ -21,6 +21,8 @@ Med oppsettet får hver bruker sine egne bilder, oppskrifter og interiørprosjek
    `API_KEY_ENCRYPTION_SECRET` i Vercel med verdien fra `openssl rand -base64 48`. Den er hemmelig og skal ikke ha `VITE_`
    foran. Uten den lagres nøklene i nettleseren som før. Byttes eller mistes den, må alle legge inn API-nøklene sine på nytt.
 
+   **Nøkler i serverens miljøvariabler** (`FAL_KEY`, `HF_TOKEN` og de andre) kan bare brukes av innloggede som er godkjent.
+   Gjester og kontoer som venter på godkjenning, får gratisversjonen uten disse nøklene.
 7. **Dele fal.ai-nøkkelen (valgfritt):** Kjør `supabase/migrations/20261226140000_delt_nokkel.sql`, og velg hvem som er eier:
    `update public.approved_members set is_owner = true where email = 'navn@example.com';`
    Eieren slår deling av og på under *Nøkler og kode*, og setter månedsgrensen per person der. Databasen håndhever grensen,

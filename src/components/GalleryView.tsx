@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import { GENRES, LENSES } from '@agents/studio-graph/catalog';
-import { GenreId } from '@agents/types';
 import {
   Film,
   Heart,
@@ -8,6 +7,7 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
+import { itemKind, type ItemKind } from '../services/itemKind';
 import { saveMedia } from '../services/saveImage';
 import { StudioImageItem } from '../types/studio';
 
@@ -23,6 +23,19 @@ interface GalleryViewProps {
 }
 
 const actionClass = 'min-h-11 rounded-xl bg-white/10 px-2 text-sm font-medium text-white hover:bg-white/15';
+type Filter = 'all' | 'favorites' | Exclude<ItemKind, 'example'>;
+const KIND_FILTERS: Array<{ id: Exclude<ItemKind, 'example'>; label: string }> = [
+  { id: 'made', label: 'Laget' },
+  { id: 'edited', label: 'Endret' },
+  { id: 'portrait', label: 'Profilbilde' },
+  { id: 'uploaded', label: 'Lastet opp' },
+];
+
+const pillClass = (active: boolean) =>
+  `min-h-11 shrink-0 whitespace-nowrap rounded-xl px-4 text-sm font-medium ${
+    active ? 'bg-indigo-600 text-white' : 'bg-white/10 text-zinc-200 hover:bg-white/15'
+  }`;
+
 const menuClass =
   'flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm text-zinc-200 hover:bg-white/[0.07]';
 
@@ -35,31 +48,29 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
   onDeleteItem,
   onMakeVideo,
 }) => {
-  const [genreFilter, setGenreFilter] = useState<'all' | 'favorites' | GenreId>('all');
+  const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
+  const [showExamples, setShowExamples] = useState(false);
+
+  const own = useMemo(() => items.filter((item) => !item.isShowcasePreset), [items]);
+  // Eksemplene er til hjelp før man har egne bilder. Etterpå kan de hentes fram igjen.
+  const visible = own.length === 0 || showExamples ? items : own;
+  const kinds = useMemo(() => new Set(own.map(itemKind)), [own]);
 
   const filtered = useMemo(() => {
-    return items.filter((item) => {
-      if (genreFilter === 'favorites' && !item.isFavorite) return false;
-      if (
-        genreFilter !== 'all' &&
-        genreFilter !== 'favorites' &&
-        item.genre !== genreFilter
-      ) {
-        return false;
-      }
-      if (query.trim()) {
-        const q = query.toLowerCase();
-        return (
-          item.promptNo.toLowerCase().includes(q) ||
-          item.title.toLowerCase().includes(q) ||
-          GENRES[item.genre].label.toLowerCase().includes(q)
-        );
-      }
-      return true;
+    const q = query.trim().toLowerCase();
+    return visible.filter((item) => {
+      if (filter === 'favorites' && !item.isFavorite) return false;
+      if (filter !== 'all' && filter !== 'favorites' && itemKind(item) !== filter) return false;
+      return (
+        !q ||
+        item.promptNo.toLowerCase().includes(q) ||
+        item.title.toLowerCase().includes(q) ||
+        GENRES[item.genre].label.toLowerCase().includes(q)
+      );
     });
-  }, [items, genreFilter, query]);
+  }, [visible, filter, query]);
 
   return (
     <div className="max-w-[1440px] mx-auto p-4 lg:p-6 space-y-6">
@@ -71,7 +82,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
           </p>
           <div>
             <div className="relative order-first lg:order-none w-full lg:w-64">
-              <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 placeholder="Søk i bildene"
@@ -83,42 +94,17 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
           </div>
         </div>
 
-        {/* Sjanger-piller */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-          <button
-            onClick={() => setGenreFilter('all')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition ${
-              genreFilter === 'all'
-                ? 'bg-indigo-500/25 text-white ring-1 ring-indigo-400/40'
-                : 'bg-[#0C0F18] text-zinc-400 hover:text-zinc-200'
-            }`}
-          >
-            Alle ({items.length})
+        <div role="group" aria-label="Vis" className="flex items-center gap-2 overflow-x-auto pb-1">
+          <button type="button" aria-pressed={filter === 'all'} onClick={() => setFilter('all')} className={pillClass(filter === 'all')}>
+            Alle ({visible.length})
           </button>
-
-          <button
-            onClick={() => setGenreFilter('favorites')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap flex items-center gap-1 transition ${
-              genreFilter === 'favorites'
-                ? 'bg-rose-500/25 text-rose-200 ring-1 ring-rose-400/40'
-                : 'bg-[#0C0F18] text-zinc-400 hover:text-zinc-200'
-            }`}
-          >
-            <Heart className="w-3 h-3 fill-current" />
-            <span>Favoritter</span>
+          <button type="button" aria-pressed={filter === 'favorites'} onClick={() => setFilter('favorites')} className={`${pillClass(filter === 'favorites')} flex items-center gap-1.5`}>
+            <Heart aria-hidden className="h-3.5 w-3.5 fill-current" />
+            Favoritter
           </button>
-
-          {(Object.keys(GENRES) as GenreId[]).map((gId) => (
-            <button
-              key={gId}
-              onClick={() => setGenreFilter(gId)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition ${
-                genreFilter === gId
-                  ? 'bg-indigo-500/25 text-white ring-1 ring-indigo-400/40'
-                  : 'bg-[#0C0F18] text-zinc-400 hover:text-zinc-200'
-              }`}
-            >
-              {GENRES[gId].shortLabel}
+          {KIND_FILTERS.filter(({ id }) => kinds.has(id) || filter === id).map(({ id, label }) => (
+            <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)} className={pillClass(filter === id)}>
+              {label}
             </button>
           ))}
         </div>
@@ -127,10 +113,10 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
       {/* Bildegitter */}
       {filtered.length === 0 ? (
         <div className="studio-surface rounded-2xl p-12 text-center">
-          <p className="text-sm text-zinc-300">Ingen bilder matchet filteret ditt.</p>
+          <p className="text-sm text-zinc-300">Fant ingen bilder her.</p>
           <button
             onClick={() => {
-              setGenreFilter('all');
+              setFilter('all');
               setQuery('');
             }}
             className="mt-3 px-4 py-2 rounded-xl bg-indigo-600 text-xs font-medium text-white"
@@ -231,6 +217,12 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
             );
           })}
         </div>
+      )}
+
+      {own.length > 0 && (
+        <button type="button" onClick={() => setShowExamples((v) => !v)} className="mx-auto block min-h-11 px-4 text-sm text-indigo-300 underline underline-offset-4 hover:text-white">
+          {showExamples ? 'Skjul eksemplene' : 'Vis eksemplene'}
+        </button>
       )}
     </div>
   );

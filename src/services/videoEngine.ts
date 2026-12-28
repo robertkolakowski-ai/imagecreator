@@ -1,6 +1,6 @@
 import { requestHeaders } from './accountKeys';
+import { UserError } from './errors';
 import { formatOre } from '@agents/studio-graph/imageModels';
-import { Client } from '@gradio/client';
 import { ProviderApiKeys } from '../types/studio';
 
 export type VideoMotionPresetId =
@@ -302,6 +302,7 @@ async function tryBrowserFreeLtxVideo(
   const imgRes = await fetch(imageDataUrl);
   const blob = await imgRes.blob();
 
+  const { Client } = await import('@gradio/client');
   const client = await Client.connect(
     'Lightricks/ltx-video-distilled',
     validToken ? { token: validToken } : undefined
@@ -400,7 +401,7 @@ export async function generateStudioVideo(params: {
     );
     const res = await fetch('/api/video', {
       method: 'POST',
-      headers: await requestHeaders(apiKeys),
+      headers: await requestHeaders(),
       body: JSON.stringify({
         imageDataUrl: jpegDataUrl,
         motionPrompt: customMotionPromptNo,
@@ -438,7 +439,7 @@ export async function generateStudioVideo(params: {
     // Gå videre til gratis nettleser-LTX eller Kino-motor
   }
 
-  if (keyProblem) throw new Error(keyProblem);
+  if (keyProblem) throw new UserError(keyProblem);
 
   // Prøv gratis LTX-Video ZeroGPU direkte fra brukerens nettleser
   if (engine === 'ltx_free' || !apiKeys.falKey.trim()) {

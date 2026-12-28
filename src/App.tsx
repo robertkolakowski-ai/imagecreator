@@ -1,5 +1,5 @@
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { getImageModelBlock, imageModelsFor, tierForImageModel } from '@agents/studio-graph/imageModels';
+import { getImageModelBlock, imageModelsFor, isImageModelId, tierForImageModel } from '@agents/studio-graph/imageModels';
 import { StudioGenerationRequest } from '@agents/types';
 import type { DarkroomToolTab } from './components/DarkroomView';
 import { AccountMenu, AccountStatusBar } from './components/AccountMenu';
@@ -7,9 +7,7 @@ import { AuthProvider, useAuth } from './components/AuthProvider';
 import { GuestLibraryBanner } from './components/GuestLibraryBanner';
 import { createPriceLabel, editPriceLabel, hasOtherPaidKey, orderPriceLabel } from './components/ImageModelPicker';
 import { type ImageModelChoice, ImageModelStep } from './components/ImageModelStep';
-import { StudioFormState, StudioView } from './components/StudioView';
-import { HelpView } from './components/HelpView';
-import { MeView } from './components/MeView';
+import type { StudioFormState } from './components/StudioView';
 import { MobileNav } from './components/MobileNav';
 import { StartView } from './components/StartView';
 import { TopNav } from './components/TopNav';
@@ -23,10 +21,7 @@ import { createUploadedItem } from './services/uploadedItem';
 import { useTabHistory } from './services/useTabHistory';
 import { SHOWCASE_PRESETS } from './data/presets';
 import { BUILT_IN_PRO_RECIPES } from './data/recipes';
-import {
-  runStudioImageSynthesis,
-  SynthesisProgressEvent,
-} from './services/imageEngine';
+import type { SynthesisOutput, SynthesisProgressEvent } from './services/imageEngine';
 import { moveGuestLibrary, STORAGE_KEYS_KEY, STORAGE_SPENT_KEY } from './services/guestLibrary';
 import {
   deleteInteriorProject,
@@ -42,9 +37,13 @@ import {
   fetchAccountKeys,
   type KeySaveResult,
   keysToUpload,
+  requestHeaders,
+  restoreKeys,
   saveAccountKeys,
   setAccountTokenSource,
 } from './services/accountKeys';
+import { deleteLocalDrafts, useDraft } from './services/drafts';
+import { CANCELLED_PAID, errorText, mayCost } from './services/errors';
 import type { AccountKeyField } from '@agents/accountKeys';
 import { supabase } from './services/supabase';
 import { useLibrarySync } from './services/useLibrarySync';
@@ -67,6 +66,15 @@ import {
 } from './types/studio';
 
 // Tunge visninger lastes for seg (code-splitting) slik at første last er rask.
+const StudioView = lazyView(() =>
+  import('./components/StudioView').then((m) => ({ default: m.StudioView }))
+);
+const HelpView = lazyView(() =>
+  import('./components/HelpView').then((m) => ({ default: m.HelpView }))
+);
+const MeView = lazyView(() =>
+  import('./components/MeView').then((m) => ({ default: m.MeView }))
+);
 const ApiKeySetupGuide = lazyView(() =>
   import('./components/ApiKeySetupGuide').then((m) => ({ default: m.ApiKeySetupGuide }))
 );
@@ -106,14 +114,6 @@ const VideoStudioView = lazyView(() =>
 
 const STORAGE_ITEMS_KEY = 'imagecreator_user_items_v1';
 
-/** Nettleserne melder nettverksfeil på engelsk («Failed to fetch», «Load failed»). */
-function errorText(err: unknown): string {
-  if (err instanceof TypeError && /fetch|load failed|network/i.test(err.message)) {
-    return 'Fikk ikke kontakt med bildetjenesten. Sjekk nettet, og prøv igjen.';
-  }
-  return err instanceof Error ? err.message : 'Prøv igjen.';
-}
-
 setAccountTokenSource(async () => (await supabase?.auth.getSession())?.data.session?.access_token ?? null);
 
 /** Nøkler som ble endret mens kontoen ikke svarte. De lastes opp ved neste anledning. */
@@ -134,7 +134,7 @@ const byNewest = (a: StudioImageItem, b: StudioImageItem) =>
 
 /** Sletter kopien av kontoens innhold i denne nettleseren. API-nøklene blir liggende. */
 async function forgetLocalCopy(userId: string): Promise<void> {
-  await Promise.all([deleteLocalLibrary(userId), deleteLocalInteriorProjects(userId), clearSyncState(userId)]);
+  await Promise.all([deleteLocalLibrary(userId), deleteLocalInteriorProjects(userId), clearSyncState(userId), deleteLocalDrafts(userId)]);
 }
 
 interface WorkspaceProps {
@@ -175,9 +175,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
   const [apiKeys, setApiKeys] = useState<ProviderApiKeys>(() => {
     try {
       const raw = localStorage.getItem(scopedName(STORAGE_KEYS_KEY, userId));
-      return raw
-        ? { ...DEFAULT_API_KEYS, ...(JSON.parse(raw) as Partial<ProviderApiKeys>) }
-        : DEFAULT_API_KEYS;
+      return raw ? restoreKeys(raw, DEFAULT_API_KEYS) : DEFAULT_API_KEYS;
     } catch {
       return DEFAULT_API_KEYS;
     }
@@ -291,7 +289,6 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
   const syncStatus = !cloudReady ? 'off'
     : syncs.some((s) => s.status === 'error') ? 'error'
       : syncs.every((s) => s.status === 'synced') ? 'synced' : 'syncing';
-  const syncError = syncs.find((s) => s.error)?.error ?? null;
 
   // 2e. API-nøkler på kontoen. Nettleseren har bare et merke som serveren bytter med den ekte nøkkelen.
   const [keysOnAccount, setKeysOnAccount] = useState(false);
@@ -372,7 +369,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
     await forgetLocalCopy(userId);
   };
 
-  // 3. Sjekk serverens PIN-status (/api/health) når nøkler/PIN endres
+  // 3. Sjekk hvilke av serverens nøkler brukeren har lov til å bruke
   useEffect(() => {
     try {
       localStorage.setItem(scopedName(STORAGE_KEYS_KEY, userId), JSON.stringify(apiKeys));
@@ -380,11 +377,12 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
       // Ignorer
     }
 
-    fetch('/api/health', {
-      headers: apiKeys.accessPin
-        ? { 'x-studio-pin': apiKeys.accessPin }
-        : undefined,
-    })
+    requestHeaders()
+      .then((headers) =>
+        fetch('/api/health', {
+          headers: apiKeys.accessPin ? { ...headers, 'x-studio-pin': apiKeys.accessPin } : headers,
+        })
+      )
       .then((r) => (r.ok ? r.json() : null))
       .then((data: { pinProtected?: boolean; pinAuthorized?: boolean; serverKeysConfigured?: { fal?: boolean } } | null) => {
         if (data) {
@@ -394,7 +392,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
         }
       })
       .catch(() => {});
-  }, [apiKeys]);
+  }, [apiKeys, approved]);
 
   useEffect(() => {
     try {
@@ -434,6 +432,15 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
     referenceImageDataUrl: null,
   });
 
+  useDraft('lag', userId, studioForm, (saved) =>
+    setStudioForm((prev) => ({
+      ...prev,
+      ...saved,
+      imageModel: saved.imageModel && isImageModelId(saved.imageModel) ? saved.imageModel : 'auto',
+    }))
+  );
+  useDraft('valgt-bilde', userId, { selectedId }, (saved) => saved.selectedId && setSelectedId(saved.selectedId));
+
   const [keyGuideOpen, setKeyGuideOpen] = useState(false);
   const [uploadPromptBanner, setUploadPromptBanner] = useState(false);
 
@@ -447,13 +454,20 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
     setFailure(message ? { message, tab: activeTab } : null);
   const [lastEngineNotice, setLastEngineNotice] = useState<string | null>(null);
 
+  const abortRef = useRef<AbortController | null>(null);
+  const handleCancelGeneration = () => abortRef.current?.abort();
+
   const handleGenerate = async (
-    request: StudioGenerationRequest
+    request: StudioGenerationRequest,
+    isPortrait = false
   ): Promise<StudioImageItem | null> => {
+    const abort = new AbortController();
+    abortRef.current = abort;
     setIsGenerating(true);
     setGenerationError(null);
     setLastEngineNotice(null);
     try {
+      const { runStudioImageSynthesis } = await import('./services/imageEngine');
       const count = Math.max(1, Math.min(2, request.batchCount || 1));
       let latestCreated: StudioImageItem | null = null;
       const createdBatch: StudioImageItem[] = [];
@@ -467,16 +481,18 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
               ? request.seed + i
               : null;
 
-        let result: Awaited<ReturnType<typeof runStudioImageSynthesis>>;
+        let result: SynthesisOutput;
         try {
           result = await runStudioImageSynthesis(
             { ...request, seed: seedForThis, batchCount: 1 },
             apiKeys,
-            (ev) => setProgressEvent(ev)
+            (ev) => setProgressEvent(ev),
+            abort.signal
           );
         } catch (err) {
           // Behold bildene som alt er laget og kanskje betalt.
           if (createdBatch.length === 0) throw err;
+          if (abort.signal.aborted) break;
           setGenerationError(
             `Bilde ${i + 1} av ${count} ble ikke laget. ${errorText(err)}`
           );
@@ -518,6 +534,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
           providerUsed: result.providerUsed,
           createdAt: new Date().toISOString(),
           isFavorite: false,
+          isPortrait,
           graphTrace: result.trace,
         };
 
@@ -542,9 +559,8 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
       }
       return latestCreated;
     } catch (err) {
-      setGenerationError(
-        errorText(err)
-      );
+      if (!abort.signal.aborted) setGenerationError(errorText(err));
+      else if (mayCost(request)) setGenerationError(CANCELLED_PAID);
       return null;
     } finally {
       setIsGenerating(false);
@@ -746,20 +762,20 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
       imageModel,
       imageModelVariant: imageModel === 'auto' ? undefined : studioForm.imageModelVariant,
       qualityTier: tierForImageModel(imageModel, studioForm.qualityTier),
+      priceText:
+        orderPriceLabel(imageModel, studioForm.imageModelVariant, 1) ??
+        (hasOwnPhoto ? editPriceLabel(studioForm.qualityTier) : createPriceLabel(studioForm.qualityTier)),
       blocked: Boolean(getImageModelBlock(imageModel, { hasFalKey, hasOwnPhoto })),
     };
   };
   const renderModelStep = (hasOwnPhoto: boolean) => {
-    const { imageModel, imageModelVariant } = modelChoiceFor(hasOwnPhoto);
+    const { imageModel, imageModelVariant, priceText } = modelChoiceFor(hasOwnPhoto);
     return (
       <ImageModelStep
         value={imageModel}
         variantId={imageModelVariant}
         qualityTier={studioForm.qualityTier}
-        priceText={
-          orderPriceLabel(imageModel, imageModelVariant, 1) ??
-          (hasOwnPhoto ? editPriceLabel(studioForm.qualityTier) : createPriceLabel(studioForm.qualityTier))
-        }
+        priceText={priceText}
         hasFalKey={hasFalKey}
         hasPaidKey={hasFalKey || hasOtherPaidKey(apiKeys)}
         hasOwnPhoto={hasOwnPhoto}
@@ -803,7 +819,6 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
             open={accountOpen}
             onOpenChange={setAccountOpen}
             syncStatus={syncStatus}
-            syncError={syncError}
             onRetrySync={() => syncs.forEach((s) => void s.syncNow())}
             onSignOut={handleSignOut}
             onDeleteAccount={handleDeleteAccount}
@@ -857,6 +872,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
             onGenerate={handleGenerate}
             isGenerating={isGenerating}
             progressEvent={progressEvent}
+            onCancel={handleCancelGeneration}
             generationError={generationError}
             onClearError={() => setGenerationError(null)}
             lastEngineNotice={lastEngineNotice}
@@ -881,9 +897,11 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
             modelChoiceFor={modelChoiceFor}
             renderModelStep={renderModelStep}
             onOpenKeyGuide={() => setKeyGuideOpen(true)}
+            userId={userId}
             onGeneratePortrait={handleGenerate}
             isGenerating={isGenerating}
             progressMessage={progressEvent?.message}
+            onCancel={handleCancelGeneration}
             generationError={generationError}
             onClearError={() => setGenerationError(null)}
             lastEngineNotice={lastEngineNotice}
@@ -980,6 +998,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
 
         {activeTab === 'darkroom' && (
           <DarkroomView
+            userId={userId}
             item={selectedItem}
             items={allItems}
             picking={pickingImage}
@@ -988,9 +1007,11 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
             onAddPhoto={handleAddPhoto}
             onEditWithWords={handleEditWithWords}
             modelChoice={modelChoiceFor(true)}
+            cutoutPrice={hasFalKey ? 'ca. 2 øre' : 'Gratis'}
             modelStep={renderModelStep(true)}
             isGenerating={isGenerating}
             progressMessage={progressEvent?.message}
+            onCancel={handleCancelGeneration}
             generationError={generationError}
             onClearError={() => setGenerationError(null)}
             onOpenInStudio={(it) => {
@@ -1096,14 +1117,14 @@ const ScopedWorkspace: React.FC = () => {
     try {
       await moveGuestLibrary(userId);
     } catch (err) {
-      setMoveError(err instanceof Error ? err.message : 'Kunne ikke flytte bildene.');
+      setMoveError(errorText(err, 'Bildene ble ikke flyttet. Prøv igjen.'));
     } finally {
       setMoving(false);
     }
   };
 
   if (moving) {
-    return <div className="min-h-screen bg-[#07080C] text-zinc-500 text-sm flex items-center justify-center">Flytter bildene dine…</div>;
+    return <div className="min-h-screen bg-[#07080C] text-zinc-400 text-sm flex items-center justify-center">Flytter bildene dine…</div>;
   }
   if (enabled && !userId && !asGuest) {
     return (

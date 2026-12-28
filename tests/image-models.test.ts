@@ -181,7 +181,7 @@ test('valgt modell som feiler, byttes ikke ut', async () => {
     [422, { detail: [{ type: 'content_policy_violation', msg: 'x' }] }, /innholdsfilter/],
     [403, { detail: 'User is locked. Reason: Exhausted balance.' }, /er tom/],
     [401, { detail: 'Invalid key' }, /nøkkelen/],
-    [500, { detail: 'boom' }, /feil 500/],
+    [500, { detail: 'boom' }, /klarte ikke å lage bildet/],
   ];
   for (const [status, body, message] of cases) {
     calls = [];
@@ -222,6 +222,15 @@ test('gratis bruker aldri den betalte nøkkelen', async () => {
   assert.equal(out.ok, true);
   assert.equal(out.paidUsed, false);
   assert.equal(falCalls().length, 0);
+});
+
+test('OpenAI- og Google-nøkler brukes ikke til å lage bilder', async () => {
+  mockFetch(() => jpeg());
+  const input = serverInput({ apiKeys: { openaiKey: 'sk-test', geminiKey: 'AIza-test' } as ServerGenerateInput['apiKeys'] });
+  const out = await executeServerImageSynthesis(input);
+  assert.equal(out.ok, false);
+  assert.match(out.errorMessage ?? '', /trenger en nøkkel/);
+  assert.deepEqual(out.attempts, []);
 });
 
 test('automatisk faller tilbake til FLUX med riktig navn og pris', async () => {

@@ -1,5 +1,5 @@
 import { requestHeaders } from './accountKeys';
-import { Client } from '@gradio/client';
+import { untilAborted, UserError } from './errors';
 import {
   detectPromptLanguage,
   enrichNorwegianLandmarks,
@@ -20,7 +20,8 @@ import {
 import { applyPortraitSkinRetouch } from './portraitRetouch';
 
 const FREE_EDIT_BUSY_NO =
-  'Bildet er ikke endret. Gratistjenestene for redigering svarer ikke akkurat nå, eller gratiskvoten din er brukt opp. Prøv igjen om litt, eller velg en annen modell.';
+  'Bildet er ikke endret. Gratistjenestene er opptatt, eller gratiskvoten din er brukt opp. Prøv igjen om litt, eller velg en annen modell.';
+const FREE_BUSY_NO = 'Gratistjenestene er opptatt akkurat nå. Prøv igjen om litt.';
 
 export interface SynthesisProgressEvent {
   stepIndex: number; // 0..5 matching the 6 Agent Graph nodes
@@ -87,7 +88,8 @@ async function translateBrowserFallback(rawPrompt: string): Promise<string | und
 
 export async function planWithAgentGraph(
   request: StudioGenerationRequest,
-  apiKeys?: ProviderApiKeys
+  apiKeys?: ProviderApiKeys,
+  signal?: AbortSignal
 ): Promise<StudioGraphExecutionResult> {
   const lightReq: StudioGenerationRequest = {
     ...request,
@@ -97,8 +99,9 @@ export async function planWithAgentGraph(
   let serverPlan: StudioGraphExecutionResult | undefined;
   try {
     const res = await fetch('/api/agent-graph/plan', {
+      signal,
       method: 'POST',
-      headers: await requestHeaders(apiKeys),
+      headers: await requestHeaders(),
       body: JSON.stringify({
         ...lightReq,
         accessPin: apiKeys?.accessPin,
@@ -121,6 +124,7 @@ export async function planWithAgentGraph(
       serverPlan = plan;
     }
   } catch {
+    signal?.throwIfAborted();
     // Fallback til lokal semantisk tolk + nettleser-oversettelse
   }
   const combinedNo = [
@@ -201,6 +205,7 @@ async function browserSmartGradioImageEdit(
   const imgRes = await fetch(referenceImageDataUrl);
   const imageBlob = await imgRes.blob();
 
+  const { Client } = await import('@gradio/client');
   const client = await Client.connect(
     spaceId,
     validToken ? { token: validToken } : undefined
@@ -369,7 +374,8 @@ async function browserDirectQwenOfficialEdit(
 export async function editImageWithFreeModels(
   instruction: EditInstruction,
   imageDataUrl: string,
-  hfToken?: string
+  hfToken?: string,
+  signal?: AbortSignal
 ): Promise<{ imageUrl: string; providerUsed: string }> {
   const attempts = [
     { run: browserDirectQwenFastEdit, label: 'Qwen Image Edit (gratis)' },
@@ -378,12 +384,13 @@ export async function editImageWithFreeModels(
   ];
   for (const { run, label } of attempts) {
     try {
-      return { imageUrl: await run(instruction, imageDataUrl, hfToken), providerUsed: label };
+      return { imageUrl: await untilAborted(run(instruction, imageDataUrl, hfToken), signal), providerUsed: label };
     } catch {
+      signal?.throwIfAborted();
       // Prøv neste gratistjeneste.
     }
   }
-  throw new Error('Gratistjenestene svarer ikke akkurat nå. Prøv igjen om litt.');
+  throw new UserError(FREE_BUSY_NO);
 }
 
 function loadImgElement(src: string): Promise<HTMLImageElement> {
@@ -416,6 +423,7 @@ async function browserDirectGradioFlux(
       ? (hfToken.trim() as `hf_${string}`)
       : undefined;
 
+  const { Client } = await import('@gradio/client');
   const client = await Client.connect(
     spaceId,
     validToken ? { token: validToken } : undefined
@@ -629,14 +637,15 @@ export async function inlineRemoteImage(url: string): Promise<string> {
 export async function runStudioImageSynthesis(
   request: StudioGenerationRequest,
   apiKeys: ProviderApiKeys,
-  onProgress?: (ev: SynthesisProgressEvent) => void
+  onProgress?: (ev: SynthesisProgressEvent) => void,
+  signal?: AbortSignal
 ): Promise<SynthesisOutput> {
   onProgress?.({
     stepIndex: 0,
     nodeId: 'intent_analyst',
-    message: 'Tolker beskjeden din med norsk AI-språkanalyse...',
+    message: 'Leser beskjeden din…',
   });
-  const trace = await planWithAgentGraph(request, apiKeys);
+  const trace = await planWithAgentGraph(request, apiKeys, signal);
 
   await delay(120);
   onProgress?.({
@@ -644,21 +653,21 @@ export async function runStudioImageSynthesis(
     nodeId: 'prompt_director',
     message:
       trace.parsedIntent?.understoodSummaryNo ||
-      'Oversetter norsk motiv til strukturert engelsk studio-regi...',
+      'Gjør teksten klar…',
   });
 
   await delay(120);
   onProgress?.({
     stepIndex: 2,
     nodeId: 'optics_engineer',
-    message: 'Kalibrerer virtuell kameraoptikk, lys og negativt skjold...',
+    message: 'Velger lys og utsnitt…',
   });
 
   await delay(100);
   onProgress?.({
     stepIndex: 3,
     nodeId: 'cost_model_router',
-    message: `Ruter til ${trace.selectedModelLabel} (${trace.resolvedWidth}×${trace.resolvedHeight}px)...`,
+    message: 'Finner en modell…',
   });
 
   const synthesisPlanned = trace.nodes.find((n) => n.nodeId === 'synthesis_worker');
@@ -672,9 +681,10 @@ export async function runStudioImageSynthesis(
     nodeId: 'synthesis_worker',
     message: trace.catalogModel
       ? `${trace.selectedModelLabel} lager bildet. Det kan ta opptil ett minutt.`
-      : 'Genererer ekte AI-bilde med FLUX (tar vanligvis 3–12 sek)...',
+      : 'Lager bildet. Det tar vanligvis under et halvt minutt.',
   });
 
+  signal?.throwIfAborted();
   // 1. Kjør via Node/Vercel-backend (/api/generate) med sikker JSON-lesing
   let serverHttpOk = false;
   let serverData: ServerGenerateResponse = {
@@ -696,8 +706,9 @@ export async function runStudioImageSynthesis(
 
   try {
     const serverRes = await fetch('/api/generate', {
+      signal,
       method: 'POST',
-      headers: await requestHeaders(apiKeys),
+      headers: await requestHeaders(),
       body: JSON.stringify({
         masterPrompt: trace.masterPrompt,
         negativePrompt: trace.compiledNegativePrompt,
@@ -716,8 +727,6 @@ export async function runStudioImageSynthesis(
           falKey: apiKeys.falKey,
           hfToken: apiKeys.hfToken,
           togetherKey: apiKeys.togetherKey,
-          openaiKey: apiKeys.openaiKey,
-          geminiKey: apiKeys.geminiKey,
         },
       }),
     });
@@ -736,6 +745,7 @@ export async function runStudioImageSynthesis(
       };
     }
   } catch {
+    signal?.throwIfAborted();
     serverData = {
       ok: false,
       allowBrowserFallback: true,
@@ -753,7 +763,7 @@ export async function runStudioImageSynthesis(
     paidUsed = Boolean(serverData.paidUsed);
   } else if (serverData.keyProblem || isPaidImageModel(request.imageModel)) {
     // Brukeren valgte modellen selv. Da bytter vi ikke til en annen uten å spørre.
-    throw new Error(
+    throw new UserError(
       serverHttpOk && serverData.errorMessage
         ? serverData.errorMessage
         : `${trace.selectedModelLabel} svarte ikke. Prøv igjen, eller velg en annen modell. fal.ai kan ha tatt betalt.`
@@ -770,48 +780,51 @@ export async function runStudioImageSynthesis(
           stepIndex: 4,
           nodeId: 'synthesis_worker',
           message:
-            'Redigerer ditt foto med Qwen-Image-Edit Lightning (8-stegs ansiktsbevarende AI)...',
+            'Endrer bildet. Det kan være litt kø.',
         });
-        imageUrl = await browserDirectQwenFastEdit(
+        imageUrl = await untilAborted(browserDirectQwenFastEdit(
           trace,
           request.referenceImageDataUrl,
           apiKeys.hfToken
-        );
+        ), signal);
         providerUsed =
           'Qwen-Image-Edit Lightning · Ansikts- & Bilderedigering (Gratis)';
       } catch {
+        signal?.throwIfAborted();
         try {
           onProgress?.({
             stepIndex: 4,
             nodeId: 'synthesis_worker',
             message:
-              'Prøver FLUX.1 Kontext [Dev] ZeroGPU (ansiktsbevarende bilderedigering)...',
+              'Det er kø. Prøver en annen gratistjeneste…',
           });
-          imageUrl = await browserDirectKontextEdit(
+          imageUrl = await untilAborted(browserDirectKontextEdit(
             trace,
             request.referenceImageDataUrl,
             apiKeys.hfToken
-          );
+          ), signal);
           providerUsed =
             'FLUX.1 Kontext [Dev] · Ansikts- & Bilderedigering (Gratis)';
         } catch {
+          signal?.throwIfAborted();
           try {
             onProgress?.({
               stepIndex: 4,
               nodeId: 'synthesis_worker',
               message:
-                'Prøver sekundær Qwen-Image-Edit ZeroGPU-klynge...',
+                'Fortsatt kø. Prøver den siste gratistjenesten…',
             });
-            imageUrl = await browserDirectQwenOfficialEdit(
+            imageUrl = await untilAborted(browserDirectQwenOfficialEdit(
               trace,
               request.referenceImageDataUrl,
               apiKeys.hfToken
-            );
+            ), signal);
             providerUsed =
               'Qwen-Image-Edit · Ansikts- & Bilderedigering (Gratis)';
           } catch {
+            signal?.throwIfAborted();
             // Lag aldri et annet bilde enn det brukeren ba om. Si fra i stedet.
-            throw new Error(FREE_EDIT_BUSY_NO);
+            throw new UserError(FREE_EDIT_BUSY_NO);
           }
         }
       }
@@ -819,49 +832,50 @@ export async function runStudioImageSynthesis(
       onProgress?.({
         stepIndex: 4,
         nodeId: 'synthesis_worker',
-        message: 'Kobler direkte til FLUX.1 [schnell] ZeroGPU...',
+        message: 'Lager bildet. Det kan være litt kø.',
       });
 
       try {
-        imageUrl = await browserDirectGradioFlux(
+        imageUrl = await untilAborted(browserDirectGradioFlux(
           trace,
           apiKeys.hfToken,
           'black-forest-labs/FLUX.1-schnell'
-        );
+        ), signal);
         providerUsed = 'FLUX.1 [schnell] · ZeroGPU (Gratis)';
       } catch {
+        signal?.throwIfAborted();
         try {
           onProgress?.({
             stepIndex: 4,
             nodeId: 'synthesis_worker',
-            message: 'Prøver sekundær FLUX.1 ZeroGPU-klynge...',
+            message: 'Det er kø. Prøver en annen gratistjeneste…',
           });
-          imageUrl = await browserDirectGradioFlux(
+          imageUrl = await untilAborted(browserDirectGradioFlux(
             trace,
             apiKeys.hfToken,
             'multimodalart/FLUX.1-merged'
-          );
+          ), signal);
           providerUsed = 'FLUX.1 Merged · ZeroGPU (Gratis)';
         } catch {
+          signal?.throwIfAborted();
           onProgress?.({
             stepIndex: 4,
             nodeId: 'synthesis_worker',
-            message: 'ZeroGPU opptatt – genererer med FLUX/SDXL på AI Horde...',
+            message: 'Fortsatt kø. Dette kan ta opptil ett minutt…',
           });
-          imageUrl = await browserDirectAiHorde(trace);
+          try {
+            imageUrl = await untilAborted(browserDirectAiHorde(trace), signal);
+          } catch {
+            signal?.throwIfAborted();
+            throw new UserError(FREE_BUSY_NO);
+          }
           providerUsed = 'AI Horde · FLUX/SDXL GPU (Gratis)';
         }
       }
     }
   } else {
-    const details = (serverData.attempts || [])
-      .map((a) => `${a.provider}: ${a.error || 'feilet'}`)
-      .join(' | ');
-    throw new Error(
-      serverData.errorMessage
-        ? `${serverData.errorMessage}${details ? ` (${details})` : ''}`
-        : `Kunne ikke generere bilde akkurat nå. ${details}`
-    );
+    console.error('Bildetjenesten:', serverData.attempts);
+    throw new UserError(serverData.errorMessage || 'Bildetjenesten svarte ikke. Prøv igjen.');
   }
 
   // Hvis brukeren eksplisitt ba om rynke-/under-øyne-retusj, legg på kalibrert etter-polering!
@@ -887,7 +901,7 @@ export async function runStudioImageSynthesis(
   onProgress?.({
     stepIndex: 5,
     nodeId: 'quality_critic',
-    message: 'Kvalitetskritiker verifiserer at bildet er skarpt …',
+    message: 'Snart ferdig…',
   });
   await delay(100);
 

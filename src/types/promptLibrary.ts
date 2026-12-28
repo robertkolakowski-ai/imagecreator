@@ -56,5 +56,7 @@ export interface PromptCategoryMeta {
   id: string;
   labelNo: string;
   labelEn: string;
-  mediaType: PromptMediaType | 'all';
+  mediaType: PromptMediaType;
+  /** Antall ideer i kategorien. */
+  count: number;
 }

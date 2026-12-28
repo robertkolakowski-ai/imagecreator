@@ -80,7 +80,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 
   if (!ready) {
-    return <div className="min-h-screen bg-[#07080C] text-zinc-500 text-sm flex items-center justify-center">Åpner kontoen din…</div>;
+    return <div className="min-h-screen bg-[#07080C] text-zinc-400 text-sm flex items-center justify-center">Åpner kontoen din…</div>;
   }
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

@@ -1,5 +1,6 @@
 import { ImagePlus } from 'lucide-react';
 import React, { useRef, useState } from 'react';
+import { errorText } from '../services/errors';
 import type { StudioImageItem } from '../types/studio';
 
 const PAGE_SIZE = 12;
@@ -23,7 +24,7 @@ export const ImageChooser: React.FC<ImageChooserProps> = ({ items, onSelect, onU
     try {
       await onUpload(file);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Kunne ikke lese bildet. Prøv et annet.');
+      setError(errorText(err, 'Kunne ikke lese bildet. Prøv et annet.'));
     } finally {
       setBusy(false);
     }

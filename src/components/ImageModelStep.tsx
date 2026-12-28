@@ -58,6 +58,8 @@ export interface ImageModelChoice {
   imageModel: ImageModelId;
   imageModelVariant?: string;
   qualityTier: QualityTierId;
+  /** Prisen for ett bilde, slik den vises til brukeren. */
+  priceText: string;
   /** Sant når modellen ikke kan brukes ennå, for eksempel fordi nøkkelen mangler. */
   blocked: boolean;
 }

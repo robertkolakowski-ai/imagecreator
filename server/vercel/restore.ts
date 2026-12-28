@@ -1,4 +1,5 @@
-import { runWithAccountKeys } from '../accountKeys';
+import { publicErrorMessage, runWithAccountKeys } from '../accountKeys';
+import { mayUseServerKeys } from '../auth';
 import { restorePriceOre } from '../jobPrices';
 import { executePhotoRestore, type PhotoRestoreInput } from '../photoRestore';
 import { type NodeReq, type NodeRes, readJsonBody, sendJson } from './httpUtil';
@@ -9,12 +10,13 @@ export default async function handler(req: NodeReq, res: NodeRes) {
     return;
   }
   try {
-    const body = await readJsonBody<PhotoRestoreInput>(req);
-    sendJson(res, 200, await runWithAccountKeys(req.headers, body as PhotoRestoreInput, restorePriceOre(body), executePhotoRestore));
+    const body = await readJsonBody<PhotoRestoreInput & { accessPin?: string }>(req);
+    const useServerKeys = await mayUseServerKeys(req.headers, body.accessPin);
+    sendJson(res, 200, await runWithAccountKeys(req.headers, body as PhotoRestoreInput, restorePriceOre(body), (ready) => executePhotoRestore(ready, useServerKeys)));
   } catch (error) {
     sendJson(res, 200, {
       ok: false,
-      errorMessage: error instanceof Error ? error.message : 'Bildet ble ikke reparert. Prøv igjen.',
+      errorMessage: publicErrorMessage(error, 'Bildet ble ikke reparert. Prøv igjen.'),
     });
   }
 }

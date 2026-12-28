@@ -1,6 +1,7 @@
 import { ASPECT_RATIOS } from '@agents/studio-graph/catalog';
 import { executeStudioGraph } from '@agents/studio-graph/executeStudioGraph';
 import type { AspectRatioId } from '@agents/types';
+import { UserError } from './errors';
 import { DEFAULT_DARKROOM, type StudioImageItem } from '../types/studio';
 
 /** Største side på bildet som lagres. Stort nok til utskrift, lite nok til å lagres i nettleseren. */
@@ -21,7 +22,7 @@ async function readImage(file: File): Promise<{ dataUrl: string; width: number; 
     const img = new Image();
     await new Promise<void>((resolve, reject) => {
       img.onload = () => resolve();
-      img.onerror = () => reject(new Error('Kunne ikke lese bildet. Prøv en JPG- eller PNG-fil.'));
+      img.onerror = () => reject(new UserError('Kunne ikke lese bildet. Prøv en JPG- eller PNG-fil.'));
       img.src = url;
     });
     const scale = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));

@@ -9,16 +9,59 @@ var MARK = "konto:";
 var isSavedKey = (value) => typeof value === "string" && value.startsWith(MARK);
 var SHARED_KEY = `${MARK}*delt`;
 
+// server/auth.ts
+function accountServer() {
+  const url = process.env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, "");
+  const publicKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
+  return url && publicKey ? { url, publicKey } : null;
+}
+var bearer = (headers) => headers.authorization?.startsWith("Bearer ") ? headers.authorization : null;
+function isServerPinConfigured() {
+  return Boolean(process.env.STUDIO_ACCESS_CODE?.trim());
+}
+var isPinCorrect = (pin) => isServerPinConfigured() && typeof pin === "string" && pin.trim() === process.env.STUDIO_ACCESS_CODE.trim();
+async function isApprovedMember(authorization) {
+  const server = accountServer();
+  if (!server) return false;
+  try {
+    const res = await fetch(`${server.url}/rest/v1/rpc/is_approved_member`, {
+      method: "POST",
+      headers: { apikey: server.publicKey, Authorization: authorization, "Content-Type": "application/json" },
+      body: "{}",
+      signal: AbortSignal.timeout(4e3)
+    });
+    return res.ok && await res.json() === true;
+  } catch (error) {
+    console.error("Godkjenning:", error instanceof Error ? error.message : error);
+    return false;
+  }
+}
+async function mayUseServerKeys(headers, pin) {
+  if (!Object.values(getServerKeyConfig()).some(Boolean) && !process.env.HORDE_API_KEY?.trim()) return false;
+  if (isPinCorrect(pin)) return true;
+  if (!accountServer()) return !isServerPinConfigured();
+  const authorization = bearer(headers);
+  return authorization ? isApprovedMember(authorization) : false;
+}
+function getServerKeyConfig() {
+  return {
+    fal: Boolean(process.env.FAL_KEY),
+    hf: Boolean(process.env.HF_TOKEN),
+    together: Boolean(process.env.TOGETHER_API_KEY),
+    openai: Boolean(process.env.OPENAI_API_KEY),
+    gemini: Boolean(process.env.GEMINI_API_KEY)
+  };
+}
+
 // server/accountKeys.ts
 var KeyError = class extends Error {
 };
 var FETCH_FAILED = "Fikk ikke hentet n\xF8kkelen fra kontoen din. Last siden p\xE5 nytt, og pr\xF8v igjen.";
 function getConfig() {
   const secret = process.env.API_KEY_ENCRYPTION_SECRET?.trim();
-  const url = process.env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, "");
-  const publicKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
-  if (!secret || secret.length < 32 || !url || !publicKey) return null;
-  return { cipherKey: createHash("sha256").update(secret).digest(), url, publicKey };
+  const server = accountServer();
+  if (!secret || secret.length < 32 || !server) return null;
+  return { cipherKey: createHash("sha256").update(secret).digest(), ...server };
 }
 var aad = (userId, field) => Buffer.from(`${userId}:${field}`);
 function decryptKey(cipherKey, userId, field, stored) {
@@ -43,7 +86,6 @@ async function rest(config, authorization, path, init = {}) {
   if (!res.ok) throw new Error(`N\xF8kkellageret svarte ${res.status}`);
   return res;
 }
-var bearer = (headers) => headers.authorization?.startsWith("Bearer ") ? headers.authorization : null;
 async function withAccountKeys(headers, body) {
   const top = body;
   const nested = top.apiKeys && typeof top.apiKeys === "object" ? top.apiKeys : {};
@@ -79,14 +121,6 @@ function replaceMarks(body, valueFor) {
     ...swap(top),
     ...nested && typeof nested === "object" ? { apiKeys: swap(nested) } : {}
   };
-}
-
-// server/auth.ts
-function isRequestPinAuthorized(providedPin) {
-  const required = process.env.STUDIO_ACCESS_CODE?.trim();
-  if (!required) return true;
-  if (!providedPin) return false;
-  return providedPin.trim() === required;
 }
 
 // agents/studio-graph/dictionary.ts
@@ -476,10 +510,9 @@ function parseImageDataUrl(dataUrl) {
   const buf = Buffer.from(b64, "base64");
   return { blob: new Blob([buf], { type: mime }), mime, b64 };
 }
-async function executeVisionPhotoCritic(input) {
-  const pinOk = isRequestPinAuthorized(input.accessPin);
-  const geminiKey = input.geminiKey?.trim() || (pinOk ? process.env.GEMINI_API_KEY?.trim() : "") || "";
-  const openaiKey = input.openaiKey?.trim() || (pinOk ? process.env.OPENAI_API_KEY?.trim() : "") || "";
+async function executeVisionPhotoCritic(input, useServerKeys = false) {
+  const geminiKey = input.geminiKey?.trim() || (useServerKeys ? process.env.GEMINI_API_KEY?.trim() : "") || "";
+  const openaiKey = input.openaiKey?.trim() || (useServerKeys ? process.env.OPENAI_API_KEY?.trim() : "") || "";
   const systemPrompt = `Du er en prisvinnende norsk fotograf og AI-bilderegiss\xF8r. Vurder dette bildet opp mot brukerens intensjon: "${input.originalPrompt}" (Sjanger: ${input.genre}).
 Svar KUN med gyldig JSON p\xE5 denne formen:
 {
@@ -606,9 +639,8 @@ async function handler(req, res) {
       originalPrompt: String(body.originalPrompt || ""),
       genre: String(body.genre || "photorealism"),
       geminiKey: body.geminiKey,
-      openaiKey: body.openaiKey,
-      accessPin: body.accessPin
-    });
+      openaiKey: body.openaiKey
+    }, await mayUseServerKeys(req.headers, body.accessPin));
     sendJson(res, 200, out);
   } catch {
     sendJson(res, 200, { ok: false, usedVisionLlm: false });

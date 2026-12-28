@@ -55,7 +55,8 @@ import {
 } from 'lucide-react';
 import { saveMedia } from '../services/saveImage';
 import { MoreOptions } from './MoreOptions';
-import { createPriceLabel, editPriceLabel, hasOtherPaidKey, orderPriceLabel } from './ImageModelPicker';
+import { CancelButton, ErrorNotice } from './JobStatus';
+import { createPriceLabel, editPriceLabel, hasOtherPaidKey, orderPriceLabel, withPrice } from './ImageModelPicker';
 import { ImageModelStep } from './ImageModelStep';
 import { StepHeading } from './ModelDropdown';
 import { QUICK_PROMPT_IDEAS } from '../data/presets';
@@ -113,6 +114,7 @@ interface StudioViewProps {
   onGenerate: (req: StudioGenerationRequest) => Promise<unknown>;
   isGenerating: boolean;
   progressEvent: SynthesisProgressEvent | null;
+  onCancel: () => void;
   generationError?: string | null;
   onClearError?: () => void;
   lastEngineNotice?: string | null;
@@ -176,6 +178,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
   onGenerate,
   isGenerating,
   progressEvent,
+  onCancel,
   generationError,
   onClearError,
   lastEngineNotice,
@@ -343,6 +346,12 @@ export const StudioView: React.FC<StudioViewProps> = ({
         ? editPriceLabel(studioForm.qualityTier)
         : createPriceLabel(studioForm.qualityTier));
 
+  // Prisen på Automatisk gjelder ett bilde, mens en valgt modell er regnet ut for hele bestillingen.
+  const buttonPrice =
+    orderPrice || studioForm.batchCount === 1 || priceText === 'Gratis' || priceText.endsWith('per bilde')
+      ? priceText
+      : `${priceText} per bilde`;
+
   const chooseModel = (imageModel: ImageModelId, imageModelVariant?: string) =>
     setStudioForm((prev) => ({
       ...prev,
@@ -351,8 +360,11 @@ export const StudioView: React.FC<StudioViewProps> = ({
       specialistModel: 'auto',
     }));
 
+  /** «Prøv igjen» skal gjenta det samme, også når bestillingen kom fra «Forbedre bildet». */
+  const lastOverrideRef = useRef<Partial<StudioGenerationRequest> | undefined>(undefined);
   const triggerGenerate = async (override?: Partial<StudioGenerationRequest>) => {
     if (isGenerating || (modelBlock && !override)) return;
+    lastOverrideRef.current = override;
     await onGenerate({
       prompt: studioForm.prompt,
       negativePrompt: studioForm.negativePrompt,
@@ -485,7 +497,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
             <span className="text-sm font-semibold text-zinc-200">
               Bilde å starte fra
             </span>
-            <span className="text-[10px] text-zinc-500">Valgfritt</span>
+            <span className="text-2xs text-zinc-400">Valgfritt</span>
           </div>
 
           <input
@@ -508,7 +520,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   <p className="text-xs font-semibold text-indigo-100">
                     Du endrer dette bildet
                   </p>
-                  <p className="text-[10px] text-indigo-200/80 leading-snug">
+                  <p className="text-2xs text-indigo-200/80 leading-snug">
                     Beholder motivet og endrer det du beskriver i tekstboksen.
                   </p>
                 </div>
@@ -524,7 +536,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigateTab('linkedin')}
-                className="w-full py-1.5 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-[11px] text-zinc-200 flex items-center justify-center gap-1.5 transition"
+                className="w-full py-1.5 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-2xs text-zinc-200 flex items-center justify-center gap-1.5 transition"
               >
                 <Briefcase className="w-3 h-3 text-indigo-300" />
                 <span>Skal det bli et profilbilde?</span>
@@ -545,7 +557,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 <span className="text-xs font-medium block">
                   Last opp bilde du vil endre
                 </span>
-                <span className="text-[10px] text-zinc-500 block">
+                <span className="text-2xs text-zinc-400 block">
                   Eller la stå tom for å skape helt nytt bilde
                 </span>
               </div>
@@ -559,11 +571,11 @@ export const StudioView: React.FC<StudioViewProps> = ({
             <span className="text-sm font-semibold text-zinc-200">
               Stil
             </span>
-            <span className="text-[11px] text-zinc-500 truncate max-w-[140px]">
+            <span className="text-2xs text-zinc-400 truncate max-w-[140px]">
               {currentGenre.shortLabel}
             </span>
           </div>
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className="grid grid-cols-2 gap-1.5">
             {(Object.keys(GENRES) as GenreId[]).map((gId) => {
               const g = GENRES[gId];
               const active = studioForm.genre === gId;
@@ -588,7 +600,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       className="w-1.5 h-1.5 rounded-full shrink-0"
                       style={{ backgroundColor: g.accentColor }}
                     />
-                    <span className="text-[11px] font-medium truncate">
+                    <span className="text-2xs font-medium truncate">
                       {g.shortLabel}
                     </span>
                   </div>
@@ -604,7 +616,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
             <span className="text-sm font-semibold text-zinc-200">
               Format
             </span>
-            <span className="text-[11px] font-mono text-zinc-500">
+            <span className="text-2xs font-mono text-zinc-400">
               {currentAspect.width}×{currentAspect.height}
             </span>
           </div>
@@ -626,7 +638,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   }`}
                 >
                   <div className="text-xs font-mono font-medium">{ar.label}</div>
-                  <div className="text-[10px] text-zinc-500 truncate">
+                  <div className="text-2xs leading-tight text-zinc-400">
                     {ar.useCase.split('·')[0]}
                   </div>
                 </button>
@@ -637,11 +649,12 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
         <MoreOptions title="Kamera og lys" hint={studioForm.lens === 'auto' && studioForm.lighting === 'auto' ? 'Automatisk' : 'Valgt'}>
           <div>
-            <label className="flex items-center gap-1.5 text-[11px] text-zinc-400 mb-1">
-              <Camera className="w-3.5 h-3.5 text-zinc-500" />
+            <label className="flex items-center gap-1.5 text-2xs text-zinc-400 mb-1">
+              <Camera className="w-3.5 h-3.5 text-zinc-400" />
               <span>Linse</span>
             </label>
             <select
+              aria-label="Linse"
               value={studioForm.lens}
               onChange={(e) =>
                 setStudioForm((prev) => ({
@@ -655,22 +668,23 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 const l = LENSES[lId];
                 return (
                   <option key={lId} value={lId} className="bg-[#10131D]">
-                    {l.label} ({l.focalBadge})
+                    {l.id === 'auto' ? l.label : `${l.label} (${l.focalBadge})`}
                   </option>
                 );
               })}
             </select>
-            <p className="text-[10px] text-zinc-500 mt-1 leading-snug">
+            <p className="text-2xs text-zinc-400 mt-1 leading-snug">
               {currentLens.description}
             </p>
           </div>
 
           <div>
-            <label className="flex items-center gap-1.5 text-[11px] text-zinc-400 mb-1">
-              <SunMedium className="w-3.5 h-3.5 text-zinc-500" />
+            <label className="flex items-center gap-1.5 text-2xs text-zinc-400 mb-1">
+              <SunMedium className="w-3.5 h-3.5 text-zinc-400" />
               <span>Lys</span>
             </label>
             <select
+              aria-label="Lys"
               value={studioForm.lighting}
               onChange={(e) =>
                 setStudioForm((prev) => ({
@@ -691,7 +705,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 }
               )}
             </select>
-            <p className="text-[10px] text-zinc-500 mt-1 leading-snug">
+            <p className="text-2xs text-zinc-400 mt-1 leading-snug">
               {currentLighting.description}
             </p>
           </div>
@@ -699,13 +713,14 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
         <MoreOptions title="Avansert" hint="Antall, seed, utelat">
               <div>
-                <div className="flex justify-between text-[11px] mb-1">
+                <div className="flex justify-between text-2xs mb-1">
                   <span className="text-zinc-400">Hvor nøye teksten følges</span>
                   <span className="font-mono text-zinc-300">
                     {studioForm.creativity.toFixed(1)}
                   </span>
                 </div>
                 <input
+                  aria-label="Hvor nøye teksten følges"
                   type="range"
                   min={2}
                   max={9}
@@ -721,7 +736,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 />
               </div>
 
-              <div className="flex items-center justify-between text-[11px]">
+              <div className="flex items-center justify-between text-2xs">
                 <span className="text-zinc-400">Antall bilder</span>
                 <div className="flex items-center gap-1 bg-[#10131D] rounded-lg p-0.5 border border-white/[0.07]">
                   {[1, 2].map((count) => (
@@ -731,7 +746,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       onClick={() =>
                         setStudioForm((prev) => ({ ...prev, batchCount: count }))
                       }
-                      className={`px-2.5 py-0.5 rounded text-[11px] font-mono transition ${
+                      className={`px-2.5 py-0.5 rounded text-2xs font-mono transition ${
                         studioForm.batchCount === count
                           ? 'bg-indigo-500/30 text-white'
                           : 'text-zinc-400 hover:text-zinc-200'
@@ -744,7 +759,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
               </div>
 
               <div>
-                <div className="flex items-center justify-between text-[11px] mb-1">
+                <div className="flex items-center justify-between text-2xs mb-1">
                   <span className="text-zinc-400">Seed (gir samme oppbygning igjen)</span>
                   <button
                     type="button"
@@ -754,7 +769,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                         seedLocked: !prev.seedLocked,
                       }))
                     }
-                    className={`flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded ${
+                    className={`flex items-center gap-1 text-2xs font-mono px-1.5 py-0.5 rounded ${
                       studioForm.seedLocked
                         ? 'bg-indigo-500/25 text-indigo-200'
                         : 'bg-white/[0.05] text-zinc-400'
@@ -772,6 +787,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   </button>
                 </div>
                 <input
+                  aria-label="Seed"
                   type="number"
                   disabled={!studioForm.seedLocked}
                   value={studioForm.seedValue}
@@ -786,7 +802,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-[11px] text-zinc-400 mb-1">
+                <label className="block text-2xs text-zinc-400 mb-1">
                   Dette skal ikke være med
                 </label>
                 <input
@@ -799,7 +815,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       negativePrompt: e.target.value,
                     }))
                   }
-                  className="w-full bg-[#10131D] border border-white/[0.08] rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 placeholder:text-zinc-600"
+                  className="w-full bg-[#10131D] border border-white/[0.08] rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 placeholder:text-zinc-400"
                 />
               </div>
         </MoreOptions>
@@ -825,7 +841,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     setCopiedPrompt(true);
                     setTimeout(() => setCopiedPrompt(false), 1800);
                   }}
-                  className="text-[11px] flex items-center gap-1 px-2 py-1 rounded bg-white/[0.06] hover:bg-white/[0.12] text-zinc-300"
+                  className="text-2xs flex items-center gap-1 px-2 py-1 rounded bg-white/[0.06] hover:bg-white/[0.12] text-zinc-300"
                 >
                   {copiedPrompt ? (
                     <>
@@ -848,7 +864,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
               <div className="bg-[#090B11] rounded-xl p-3 border border-white/[0.06]">
-                <span className="text-[10px] font-mono uppercase text-zinc-500 block mb-1">
+                <span className="text-2xs font-mono uppercase text-zinc-400 block mb-1">
                   Din norske beskrivelse
                 </span>
                 <p className="text-zinc-200 leading-relaxed">
@@ -856,10 +872,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 </p>
               </div>
               <div className="bg-[#090B11] rounded-xl p-3 border border-indigo-500/20">
-                <span className="text-[10px] font-mono uppercase text-indigo-300 block mb-1">
+                <span className="text-2xs font-mono uppercase text-indigo-300 block mb-1">
                   Engelsk tekst ({selectedItem.modelLabel})
                 </span>
-                <p className="text-zinc-300 font-mono text-[11px] leading-relaxed">
+                <p className="text-zinc-300 font-mono text-2xs leading-relaxed">
                   {selectedItem.masterPrompt}
                 </p>
               </div>
@@ -914,7 +930,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     className="absolute top-0 bottom-0 w-0.5 bg-white shadow-[0_0_12px_rgba(255,255,255,0.9)] pointer-events-none"
                     style={{ left: `${splitPercent}%` }}
                   >
-                    <div className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-7 h-7 rounded-full bg-zinc-950/90 border border-white/40 flex items-center justify-center text-[10px] font-mono text-white">
+                    <div className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-7 h-7 rounded-full bg-zinc-950/90 border border-white/40 flex items-center justify-center text-2xs font-mono text-white">
                       ⇄
                     </div>
                   </div>
@@ -928,10 +944,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     aria-label="Før og etter sammenligning"
                     className="absolute inset-0 w-full h-full opacity-0 cursor-ew-resize"
                   />
-                  <span className="absolute top-3 left-3 px-2 py-0.5 rounded bg-black/70 text-[10px] font-mono text-zinc-300 border border-white/10">
+                  <span className="absolute top-3 left-3 px-2 py-0.5 rounded bg-black/70 text-2xs font-mono text-zinc-300 border border-white/10">
                     FØR
                   </span>
-                  <span className="absolute top-3 right-3 px-2 py-0.5 rounded bg-indigo-950/85 text-[10px] font-mono text-indigo-200 border border-indigo-400/30">
+                  <span className="absolute top-3 right-3 px-2 py-0.5 rounded bg-indigo-950/85 text-2xs font-mono text-indigo-200 border border-indigo-400/30">
                     ETTER
                   </span>
                 </>
@@ -948,6 +964,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   <p className="text-xs font-mono text-indigo-300 mt-1">
                     Steg {(progressEvent?.stepIndex ?? 0) + 1} av 6
                   </p>
+                  <CancelButton onClick={onCancel} />
                 </div>
               )}
             </div>
@@ -1125,7 +1142,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   {critiqueReport.headlineNo}
                 </p>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px]">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-2xs">
                   <div className="p-2.5 rounded-xl bg-emerald-500/[0.06] border border-emerald-500/20 space-y-1">
                     <span className="font-semibold text-emerald-300 block">
                       Sterke sider:
@@ -1163,7 +1180,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       }
                       setCritiqueReport(null);
                     }}
-                    className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5"
+                    className="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold flex items-center gap-1.5"
                   >
                     <SlidersHorizontal className="w-3.5 h-3.5" />
                     <span>
@@ -1189,29 +1206,17 @@ export const StudioView: React.FC<StudioViewProps> = ({
         {/* BUNN: REN, ROLIG TEKSTBOKS (Idéhjelp & Prompt-Coach åpnes kun ved klikk!) */}
         <div className="order-first lg:order-none max-w-4xl w-full mx-auto space-y-2.5">
           {generationError && (
-            <div ref={errorRef} role="alert" className="rounded-xl bg-rose-950/80 border border-rose-500/40 px-3.5 py-2.5 flex items-start justify-between gap-3 text-xs text-rose-200">
-              <div>
-                <span className="font-semibold text-rose-100 block">
-                  Bildet ble ikke laget
-                </span>
-                <span className="text-[11px] leading-relaxed">
-                  {generationError}
-                </span>
-              </div>
-              {onClearError && (
-                <button
-                  type="button"
-                  onClick={onClearError}
-                  className="p-1 text-rose-300 hover:text-white shrink-0"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
+            <ErrorNotice
+              ref={errorRef}
+              title="Bildet ble ikke laget"
+              message={generationError}
+              onRetry={() => void triggerGenerate(lastOverrideRef.current)}
+              onClose={onClearError}
+            />
           )}
 
           {lastEngineNotice && !generationError && (
-            <div className="rounded-xl bg-emerald-950/50 border border-emerald-500/25 px-3 py-1.5 flex items-center justify-between text-[11px] text-emerald-200">
+            <div className="rounded-xl bg-emerald-950/50 border border-emerald-500/25 px-3 py-1.5 flex items-center justify-between text-2xs text-emerald-200">
               <span className="flex items-center gap-1.5">
                 <Check className="w-3.5 h-3.5 text-emerald-400" />
                 {lastEngineNotice}
@@ -1258,7 +1263,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
               {coachTab === 'ideas' && (
                 <div className="space-y-2.5">
-                  <p className="text-[11px] text-zinc-400">
+                  <p className="text-2xs text-zinc-400">
                     {coach.coachAdvice}
                   </p>
                   <div className="flex flex-wrap gap-1.5">
@@ -1310,13 +1315,13 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       }}
                       className="rounded-xl bg-[#090B11] border border-white/[0.08] hover:border-indigo-400/50 p-3 text-left space-y-1.5 transition"
                     >
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 inline-block">
+                      <span className="text-2xs font-mono px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 inline-block">
                         {sug.styleBadge}
                       </span>
                       <p className="text-xs font-semibold text-white">
                         {sug.title}
                       </p>
-                      <p className="text-[11px] text-zinc-300 line-clamp-3">
+                      <p className="text-2xs text-zinc-300 line-clamp-3">
                         «{sug.promptNo}»
                       </p>
                     </button>
@@ -1332,7 +1337,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   value={recipeName}
                   onChange={(e) => setRecipeName(e.target.value)}
                   placeholder="Gi det du har nå et navn"
-                  className="flex-1 bg-[#10131D] border border-white/[0.08] rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-indigo-400"
+                  className="flex-1 bg-[#10131D] border border-white/[0.08] rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 placeholder:text-zinc-400 focus:outline-none focus:border-indigo-400"
                 />
                 <button
                   type="button"
@@ -1350,7 +1355,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-1">
                 {recipes.length === 0 && (
-                  <p className="text-[11px] text-zinc-500 col-span-full py-2">
+                  <p className="text-2xs text-zinc-400 col-span-full py-2">
                     Ingenting lagret ennå.
                   </p>
                 )}
@@ -1364,12 +1369,12 @@ export const StudioView: React.FC<StudioViewProps> = ({
                         {r.name}
                       </span>
                       {r.isBuiltIn && (
-                        <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 shrink-0">
+                        <span className="text-2xs font-mono px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 shrink-0">
                           PRO
                         </span>
                       )}
                     </div>
-                    <div className="flex flex-wrap gap-1 text-[10px] font-mono text-zinc-400">
+                    <div className="flex flex-wrap gap-1 text-2xs font-mono text-zinc-400">
                       <span className="px-1.5 py-0.5 rounded bg-white/[0.05] text-zinc-300">
                         {QUALITY_TIERS[r.qualityTier].badge}
                       </span>
@@ -1383,7 +1388,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                         {LENSES[r.lens].focalBadge}
                       </span>
                     </div>
-                    <p className="text-[11px] text-zinc-400 line-clamp-2 leading-snug">
+                    <p className="text-2xs text-zinc-400 line-clamp-2 leading-snug">
                       {r.prompt}
                     </p>
                     <div className="flex items-center gap-2 pt-0.5">
@@ -1393,7 +1398,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                           onApplyRecipe?.(r);
                           setCoachOpen(false);
                         }}
-                        className="flex-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-emerald-600 hover:bg-emerald-500 text-white transition"
+                        className="flex-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-emerald-700 hover:bg-emerald-600 text-white transition"
                       >
                         Bruk
                       </button>
@@ -1418,7 +1423,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
                   {STEP_BY_STEP_BUILDER.map((cat) => (
                     <div key={cat.id} className="space-y-1">
-                      <span className="text-[11px] font-semibold text-indigo-200 block">
+                      <span className="text-2xs font-semibold text-indigo-200 block">
                         {cat.stepTitle}
                       </span>
                       <div className="flex flex-wrap gap-1.5">
@@ -1427,7 +1432,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                             key={opt.label}
                             type="button"
                             onClick={() => appendChipToPrompt(opt.text)}
-                            className="text-[11px] px-2.5 py-1 rounded-lg bg-[#090B11] hover:bg-indigo-500/20 text-zinc-300 border border-white/[0.07] flex items-center gap-1"
+                            className="text-2xs px-2.5 py-1 rounded-lg bg-[#090B11] hover:bg-indigo-500/20 text-zinc-300 border border-white/[0.07] flex items-center gap-1"
                           >
                             <Plus className="w-3 h-3 text-indigo-400" />
                             <span>{opt.label}</span>
@@ -1486,7 +1491,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   ? 'For eksempel: gjør bakgrunnen roligere og lyset varmere'
                   : 'For eksempel: ung dame i beige ullkåpe foran Operaen i Oslo i skumringen'
               }
-              className="w-full bg-transparent text-sm text-zinc-100 placeholder:text-zinc-500 resize-none focus:outline-none leading-relaxed"
+              className="w-full bg-transparent text-sm text-zinc-100 placeholder:text-zinc-400 resize-none focus:outline-none leading-relaxed"
             />
 
             {!studioForm.prompt.trim() && !hasOwnPhoto && (
@@ -1512,19 +1517,19 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 const liveParsed = parseSemanticStudioIntent(studioForm.prompt);
                 return (
                   <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                    <span className="text-[10px] font-medium text-zinc-500">
+                    <span className="text-2xs font-medium text-zinc-400">
                       Forstått:
                     </span>
                     {liveParsed.detectedActionsNo.map((act) => (
                       <span
                         key={act}
-                        className="text-[10px] px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/25 text-emerald-300"
+                        className="text-2xs px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/25 text-emerald-300"
                       >
                         ✓ {act}
                       </span>
                     ))}
                     {liveParsed.extractedNegativesEn.length > 0 && (
-                      <span className="text-[10px] px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/25 text-amber-200">
+                      <span className="text-2xs px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/25 text-amber-200">
                         Utelater: {liveParsed.extractedNegativesEn.join(', ')}
                       </span>
                     )}
@@ -1608,9 +1613,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     <>
                       <Sparkles className="w-3.5 h-3.5" />
                       <span>
-                        {studioForm.referenceImageDataUrl
-                          ? 'Endre bildet'
-                          : 'Lag bilde'}
+                        {withPrice(studioForm.referenceImageDataUrl ? 'Endre bildet' : 'Lag bilde', buttonPrice)}
                       </span>
                     </>
                   )}
@@ -1630,7 +1633,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
           <button
             type="button"
             onClick={() => onNavigateTab('gallery')}
-            className="text-[11px] text-indigo-400 hover:text-indigo-300"
+            className="text-2xs text-indigo-400 hover:text-indigo-300"
           >
             Vis alle
           </button>
@@ -1659,10 +1662,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   />
                 </div>
                 <div className="p-2 bg-[#0F121B]">
-                  <span className="text-[10px] font-mono text-indigo-300 block">
+                  <span className="text-2xs font-mono text-indigo-300 block">
                     {GENRES[item.genre].shortLabel}
                   </span>
-                  <p className="text-[11px] text-zinc-300 truncate mt-0.5">
+                  <p className="text-2xs text-zinc-300 truncate mt-0.5">
                     {item.promptNo}
                   </p>
                 </div>

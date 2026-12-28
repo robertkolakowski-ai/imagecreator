@@ -10,6 +10,12 @@ export default {
         sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
         mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
       },
+      // Litt større enn standard, så teksten er lett å lese på telefon og PC.
+      fontSize: {
+        '2xs': ['13px', '1.4'],
+        xs: ['14px', '1.4'],
+        sm: ['15px', '1.45'],
+      },
       colors: {
         obsidian: {
           950: '#07080C',

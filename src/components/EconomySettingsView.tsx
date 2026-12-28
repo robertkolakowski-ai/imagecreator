@@ -80,13 +80,13 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
       {/* Økonomioversikt */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="studio-surface rounded-2xl p-5">
-          <span className="text-[11px] font-mono uppercase text-zinc-400">
+          <span className="text-2xs font-mono uppercase text-zinc-400">
             Ditt totale forbruk i appen
           </span>
           <div className="text-2xl font-mono font-semibold text-emerald-400 mt-1">
             {totalSpentNok.toFixed(2).replace('.', ',')} kr
           </div>
-          <div className="flex items-center justify-between mt-2 text-xs text-zinc-500">
+          <div className="flex items-center justify-between mt-2 text-xs text-zinc-400">
             <span>{sessionGenerations} genererte bilder</span>
             {totalSpentNok > 0 && (
               <button
@@ -100,25 +100,25 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
         </div>
 
         <div className="studio-surface rounded-2xl p-5">
-          <span className="text-[11px] font-mono uppercase text-zinc-400">
+          <span className="text-2xs font-mono uppercase text-zinc-400">
             Hurtigutkast (FLUX Schnell)
           </span>
           <div className="text-2xl font-mono font-semibold text-white mt-1">
             ~4 øre <span className="text-xs font-normal text-zinc-400">/ bilde</span>
           </div>
-          <p className="text-xs text-zinc-500 mt-2">
+          <p className="text-xs text-zinc-400 mt-2">
             25 raske komposisjonstester koster kun ~1 krone totalt.
           </p>
         </div>
 
         <div className="studio-surface rounded-2xl p-5">
-          <span className="text-[11px] font-mono uppercase text-zinc-400">
+          <span className="text-2xs font-mono uppercase text-zinc-400">
             Studio HD + 4K Oppskalering
           </span>
           <div className="text-2xl font-mono font-semibold text-indigo-300 mt-1">
             38–42 øre <span className="text-xs font-normal text-zinc-400">/ bilde</span>
           </div>
-          <p className="text-xs text-zinc-500 mt-2">
+          <p className="text-xs text-zinc-400 mt-2">
             Betal kun for blinkskuddene du faktisk vil beholde i toppkvalitet.
           </p>
         </div>
@@ -128,13 +128,13 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
       <div className="studio-surface rounded-2xl p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <TrendingDown className="w-5 h-5 text-emerald-400" />
+            <TrendingDown className="w-5 h-5 shrink-0 text-emerald-400" />
             <div>
               <h2 className="text-base font-semibold text-white">
-                Priskalkulator: Hvor mye sparer «Utkast → Studio HD»-arbeidsflyten?
+                Hva koster det i måneden?
               </h2>
               <p className="text-xs text-zinc-400">
-                Ingen fast månedsavgift – juster antall bilder under for å se reell månedskostnad i NOK
+                Appen har ingen fast avgift. Dra i linjene for å se omtrent hva du betaler.
               </p>
             </div>
           </div>
@@ -153,6 +153,7 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
                 </span>
               </div>
               <input
+                aria-label="Antall bilder per måned"
                 type="range"
                 min={20}
                 max={600}
@@ -173,6 +174,7 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
                 </span>
               </div>
               <input
+                aria-label="Andel i full Studio HD"
                 type="range"
                 min={10}
                 max={100}
@@ -274,7 +276,7 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
               </p>
             </div>
           </div>
-          <span className="flex items-center gap-1.5 text-[11px] text-zinc-400 font-mono">
+          <span className="flex items-center gap-1.5 text-2xs text-zinc-400 font-mono">
             <Lock className="w-3.5 h-3.5 text-emerald-400" />
             {savesToAccount ? 'Lagres kryptert på kontoen din' : 'Lagres bare på denne enheten'}
           </span>
@@ -285,14 +287,12 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
           <label className="block text-xs font-medium text-zinc-300 mb-2">
             Foretrukket Pro-leverandør når Kvalitet &gt; Gratis
           </label>
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             {(
               [
                 ['builtin_free', 'Gratis Innebygd'],
                 ['fal', 'fal.ai (FLUX Pro)'],
                 ['together', 'Together AI'],
-                ['openai', 'OpenAI HD'],
-                ['gemini', 'Google Imagen 3'],
               ] as Array<[ProviderId, string]>
             ).map(([id, label]) => (
               <button
@@ -317,7 +317,7 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
           <div className="md:col-span-2">
             <label className="block text-xs text-zinc-300 mb-1">
               Hugging Face Token (Valgfritt – 100 % gratis på huggingface.co/settings/tokens){' '}
-              <span className="text-emerald-400 font-mono text-[10px]">
+              <span className="text-emerald-400 font-mono text-2xs">
                 (Gir ekstra gratis ZeroGPU & FLUX.1 [schnell] kvote uten bankkort)
               </span>
             </label>
@@ -335,7 +335,7 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
           <div>
             <label className="block text-xs text-zinc-300 mb-1">
               fal.ai API-nøkkel{' '}
-              <span className="text-emerald-400 font-mono text-[10px]">
+              <span className="text-emerald-400 font-mono text-2xs">
                 (Anbefalt for FLUX Schnell 4 øre + FLUX 1.1 Pro 38 øre)
               </span>
             </label>
@@ -369,7 +369,7 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
 
           <div>
             <label className="block text-xs text-zinc-300 mb-1">
-              OpenAI API-nøkkel (DALL·E 3 / GPT Image)
+              OpenAI API-nøkkel (forstår teksten din og vurderer bilder)
             </label>
             <div className="relative">
               <KeyInput
@@ -385,7 +385,7 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
 
           <div>
             <label className="block text-xs text-zinc-300 mb-1">
-              Google Gemini API-nøkkel (Imagen 3 + Vision Foto-Regissør)
+              Google Gemini API-nøkkel (forstår teksten din og vurderer bilder)
             </label>
             <div className="relative">
               <KeyInput
@@ -409,7 +409,7 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
             </label>
             {serverPinProtected ? (
               <span
-                className={`text-[10px] font-mono px-2 py-0.5 rounded ${
+                className={`text-2xs font-mono px-2 py-0.5 rounded ${
                   serverPinUnlocked
                     ? 'bg-emerald-500/20 text-emerald-300'
                     : 'bg-amber-500/20 text-amber-300'
@@ -420,13 +420,13 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
                   : 'Server krever PIN for betalte nøkler'}
               </span>
             ) : (
-              <span className="text-[10px] font-mono text-zinc-500">
+              <span className="text-2xs font-mono text-zinc-400">
                 Valgfritt på Vercel
               </span>
             )}
           </div>
-          <p className="text-[11px] text-zinc-400 leading-relaxed">
-            Hvis du legger inn <code className="text-indigo-300">FAL_KEY</code> + <code className="text-indigo-300">STUDIO_ACCESS_CODE</code> inne på Vercel Dashboard, er dine betalte kreditter 100 % låst bak denne PIN-koden – mens gratismodus fortsatt fungerer åpent. Skriv inn samme kode her i nettleseren din:
+          <p className="text-2xs text-zinc-400 leading-relaxed">
+            Hvis du legger inn <code className="text-indigo-300">FAL_KEY</code> + <code className="text-indigo-300">STUDIO_ACCESS_CODE</code> inne på Vercel Dashboard, er dine betalte kreditter 100 % låst bak denne PIN-koden – mens gratismodus fortsatt fungerer åpent. Er du innlogget og godkjent, trenger du ikke koden. Ellers skriver du den inn her:
           </p>
           <input
             type="password"

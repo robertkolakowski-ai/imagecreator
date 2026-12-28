@@ -9,6 +9,7 @@ import {
   SHARED_KEY,
   type SharedKeyStatus,
 } from '../agents/accountKeys';
+import { accountServer, bearer } from './auth';
 
 type Row = { user_id: string; provider: AccountKeyField; ciphertext: string; hint: string };
 type Reply = { status: number; body: { ok: boolean; keys?: AccountKeys; errorMessage?: string } };
@@ -16,14 +17,20 @@ type Reply = { status: number; body: { ok: boolean; keys?: AccountKeys; errorMes
 /** Nøkkelen kunne ikke brukes. Brukeren skal få vite hvorfor, ikke få et gratisbilde i stedet. */
 export class KeyError extends Error {}
 
+/** Bare feil vi har skrevet selv, sendes til brukeren. Resten logges. */
+export function publicErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof KeyError) return error.message;
+  console.error(fallback, error);
+  return fallback;
+}
+
 const FETCH_FAILED = 'Fikk ikke hentet nøkkelen fra kontoen din. Last siden på nytt, og prøv igjen.';
 
 function getConfig() {
   const secret = process.env.API_KEY_ENCRYPTION_SECRET?.trim();
-  const url = process.env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, '');
-  const publicKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
-  if (!secret || secret.length < 32 || !url || !publicKey) return null;
-  return { cipherKey: createHash('sha256').update(secret).digest(), url, publicKey };
+  const server = accountServer();
+  if (!secret || secret.length < 32 || !server) return null;
+  return { cipherKey: createHash('sha256').update(secret).digest(), ...server };
 }
 
 /** Bruker og leverandør er bundet til chifferteksten, så den ikke kan flyttes til en annen rad. */
@@ -83,9 +90,6 @@ async function rest(
   if (!res.ok) throw new Error(`Nøkkellageret svarte ${res.status}`);
   return res;
 }
-
-const bearer = (headers: IncomingHttpHeaders) =>
-  headers.authorization?.startsWith('Bearer ') ? headers.authorization : null;
 
 /** Om eieren deler nøkkelen sin. Svarer ikke databasen på det, virker brukerens egne nøkler likevel. */
 async function canBorrowKey(config: Config, authorization: string): Promise<boolean> {

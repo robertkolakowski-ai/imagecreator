@@ -28,10 +28,9 @@ export function isUsableFrame(corners: Corners): boolean {
   });
 }
 
-/** Retter opp papiret til et rektangel (perspektiv og skjevhet). */
-export function straighten(pixels: Pixels, corners: Corners): Pixels {
-  if (isFullFrame(corners)) return pixels;
-  const { data, width, height } = pixels;
+/** Størrelsen på det opprettede bildet, og hvor hvert punkt i det ligger i originalen (i piksler). */
+export function straightFrame(width: number, height: number, corners: Corners) {
+  if (isFullFrame(corners)) return { w: width, h: height, source: (x: number, y: number): Point => ({ x, y }) };
   const p = corners.map((c) => ({ x: c.x * (width - 1), y: c.y * (height - 1) }));
   const side = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
   const w = Math.max(16, Math.round((side(p[0], p[1]) + side(p[3], p[2])) / 2));
@@ -49,15 +48,26 @@ export function straighten(pixels: Pixels, corners: Corners): Pixels {
   const g = (sx * dy2 - dx2 * sy) / det;
   const k = (dx1 * sy - sx * dy1) / det;
   const m = [b.x - a.x + g * b.x, d.x - a.x + k * d.x, a.x, b.y - a.y + g * b.y, d.y - a.y + k * d.y, a.y];
+  const source = (x: number, y: number): Point => {
+    const u = x / (w - 1);
+    const v = y / (h - 1);
+    const z = g * u + k * v + 1;
+    return { x: (m[0] * u + m[1] * v + m[2]) / z, y: (m[3] * u + m[4] * v + m[5]) / z };
+  };
+  return { w, h, source };
+}
 
+/** Retter opp papiret til et rektangel (perspektiv og skjevhet). */
+export function straighten(pixels: Pixels, corners: Corners): Pixels {
+  if (isFullFrame(corners)) return pixels;
+  const { data, width, height } = pixels;
+  const { w, h, source } = straightFrame(width, height, corners);
   const out = new Uint8ClampedArray(w * h * 4);
   for (let y = 0, o = 0; y < h; y++) {
-    const v = y / (h - 1);
     for (let x = 0; x < w; x++, o += 4) {
-      const u = x / (w - 1);
-      const z = g * u + k * v + 1;
-      const px = Math.min(width - 1, Math.max(0, (m[0] * u + m[1] * v + m[2]) / z));
-      const py = Math.min(height - 1, Math.max(0, (m[3] * u + m[4] * v + m[5]) / z));
+      const p = source(x, y);
+      const px = Math.min(width - 1, Math.max(0, p.x));
+      const py = Math.min(height - 1, Math.max(0, p.y));
       const x0 = Math.min(width - 2, px | 0);
       const y0 = Math.min(height - 2, py | 0);
       const fx = px - x0;

@@ -28,7 +28,7 @@ const Row: React.FC<{ label: string; hint?: string; onClick: () => void }> = ({ 
         <span className="block text-base font-medium text-white">{label}</span>
         {hint && <span className="block text-sm text-zinc-400">{hint}</span>}
       </span>
-      <ChevronRight aria-hidden className="w-5 h-5 shrink-0 text-zinc-500" />
+      <ChevronRight aria-hidden className="w-5 h-5 shrink-0 text-zinc-400" />
     </button>
   </li>
 );
@@ -58,7 +58,7 @@ export const MeView: React.FC<MeViewProps> = ({
             onClick={onOpenAccount}
           />
         )}
-        <Row label={TITLES.help} hint="Slik bruker du appen" onClick={() => onNavigateTab('help')} />
+        <Row label={TITLES.help} hint="Slik bruker du appen, og meld fra om feil" onClick={() => onNavigateTab('help')} />
         <Row
           label={TITLES.usage}
           hint={totalSpentNok > 0 ? `${totalSpentNok.toFixed(2).replace('.', ',')} kr brukt` : 'Ingenting brukt ennå'}

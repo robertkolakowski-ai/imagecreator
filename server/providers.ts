@@ -10,7 +10,6 @@ import {
   usdToOre,
 } from '../agents/studio-graph/imageModels';
 import { AspectRatioId, ImageModelId, QualityTierId } from '../agents/types';
-import { isRequestPinAuthorized } from './auth';
 
 export interface ServerGenerateInput {
   masterPrompt: string;
@@ -27,13 +26,10 @@ export interface ServerGenerateInput {
   aspectRatio?: AspectRatioId;
   referenceImageDataUrl?: string | null;
   activeProvider?: string;
-  accessPin?: string;
   apiKeys?: {
     falKey?: string;
     hfToken?: string;
     togetherKey?: string;
-    openaiKey?: string;
-    geminiKey?: string;
   };
 }
 
@@ -411,6 +407,7 @@ async function pickBestOnlineHordeModel(): Promise<{
 
 async function generateViaAiHorde(
   input: ServerGenerateInput,
+  apiKey: string,
   maxWaitMs = 52000
 ): Promise<string> {
   const chosen = await pickBestOnlineHordeModel();
@@ -426,7 +423,7 @@ async function generateViaAiHorde(
     : `${input.masterPrompt.slice(0, 550)} ### ${input.negativePrompt.slice(0, 240)}`;
 
   const headers = {
-    apikey: process.env.HORDE_API_KEY?.trim() || '0000000000',
+    apikey: apiKey || '0000000000',
     'Client-Agent': 'ImageCreatorStudio:1.3:github.com/robertkolakowski-ai/imagecreator',
     'Content-Type': 'application/json',
   };
@@ -832,11 +829,12 @@ function explainFalError(status: number, body: string, modelName: string): strin
     return 'Kontoen hos fal.ai er tom. Fyll på hos fal.ai, eller velg Gratis.';
   }
   if (status === 401 || status === 403) {
-    return `fal.ai godtok ikke nøkkelen for ${modelName}. Sjekk nøkkelen under Innstillinger & Nøkler.`;
+    return `fal.ai godtok ikke nøkkelen for ${modelName}. Sjekk den under «Nøkler og kode».`;
   }
   if (status === 429) return `${modelName} har for mange forespørsler akkurat nå. Prøv igjen om litt.`;
   if (status === 504) return `${modelName} brukte for lang tid. Prøv igjen, eller velg en raskere modell.`;
-  return `${modelName} svarte med feil ${status}: ${body.slice(0, 160)}`;
+  console.error(`${modelName} svarte ${status}:`, body.slice(0, 300));
+  return `${modelName} klarte ikke å lage bildet. Prøv igjen, eller velg en annen modell.`;
 }
 
 /** Vercel avviser svar over 4,5 MB. Større bilder sendes som lenke og hentes av nettleseren. */
@@ -946,81 +944,6 @@ async function generateViaTogetherServer(
   throw new Error('Tomt svar fra Together AI');
 }
 
-async function generateViaOpenAIServer(
-  input: ServerGenerateInput,
-  openaiKey: string
-): Promise<string> {
-  const size =
-    input.width > input.height
-      ? '1792x1024'
-      : input.height > input.width
-        ? '1024x1792'
-        : '1024x1024';
-
-  const res = await fetchWithTimeout(
-    'https://api.openai.com/v1/images/generations',
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${openaiKey.trim()}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: 'dall-e-3',
-        prompt: input.masterPrompt.slice(0, 3800),
-        n: 1,
-        size,
-        quality: 'hd',
-        response_format: 'b64_json',
-      }),
-    },
-    45000
-  );
-
-  if (!res.ok) {
-    throw new Error(`OpenAI HTTP ${res.status}`);
-  }
-  const data = (await res.json()) as {
-    data?: Array<{ b64_json?: string; url?: string }>;
-  };
-  const b64 = data?.data?.[0]?.b64_json;
-  if (b64) return `data:image/png;base64,${b64}`;
-  const url = data?.data?.[0]?.url;
-  if (url) return await fetchImageAsDataUrl(url, {}, 20000);
-  throw new Error('Tomt svar fra OpenAI');
-}
-
-async function generateViaGeminiServer(
-  input: ServerGenerateInput,
-  geminiKey: string
-): Promise<string> {
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${encodeURIComponent(
-    geminiKey.trim()
-  )}`;
-  const res = await fetchWithTimeout(
-    endpoint,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        instances: [{ prompt: input.masterPrompt }],
-        parameters: { sampleCount: 1 },
-      }),
-    },
-    40000
-  );
-
-  if (!res.ok) {
-    throw new Error(`Gemini Imagen HTTP ${res.status}`);
-  }
-  const data = (await res.json()) as {
-    predictions?: Array<{ bytesBase64Encoded?: string }>;
-  };
-  const b64 = data?.predictions?.[0]?.bytesBase64Encoded;
-  if (!b64) throw new Error('Tomt svar fra Gemini Imagen');
-  return `data:image/png;base64,${b64}`;
-}
-
 function isNetworkSandboxBlockedError(msg: string): boolean {
   return /Space metadata could not be loaded|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|fetch failed|Failed to fetch/i.test(
     msg
@@ -1056,28 +979,20 @@ function computeTierCost(qualityTier: QualityTierId): { nok: number; ore: number
  * - Betalte nivåer bruker betalte nøkler når de er tilgjengelige.
  */
 export async function executeServerImageSynthesis(
-  input: ServerGenerateInput
+  input: ServerGenerateInput,
+  useServerKeys = false
 ): Promise<ServerGenerateOutput> {
   const attempts: ProviderAttempt[] = [];
   const rawKeys = input.apiKeys || {};
-  const pinOk = isRequestPinAuthorized(input.accessPin);
 
   const keys = {
-    falKey: rawKeys.falKey?.trim() || (pinOk ? process.env.FAL_KEY?.trim() : '') || '',
+    falKey: rawKeys.falKey?.trim() || (useServerKeys ? process.env.FAL_KEY?.trim() : '') || '',
     // HF-token er gratis-kvote (ikke betalt per generering), men serverens env-token
-    // låses bak PIN når STUDIO_ACCESS_CODE er aktivert.
-    hfToken: rawKeys.hfToken?.trim() || (pinOk ? process.env.HF_TOKEN?.trim() : '') || '',
+    // gjelder bare den som har lov til å bruke serverens nøkler.
+    hfToken: rawKeys.hfToken?.trim() || (useServerKeys ? process.env.HF_TOKEN?.trim() : '') || '',
     togetherKey:
       rawKeys.togetherKey?.trim() ||
-      (pinOk ? process.env.TOGETHER_API_KEY?.trim() : '') ||
-      '',
-    openaiKey:
-      rawKeys.openaiKey?.trim() ||
-      (pinOk ? process.env.OPENAI_API_KEY?.trim() : '') ||
-      '',
-    geminiKey:
-      rawKeys.geminiKey?.trim() ||
-      (pinOk ? process.env.GEMINI_API_KEY?.trim() : '') ||
+      (useServerKeys ? process.env.TOGETHER_API_KEY?.trim() : '') ||
       '',
   };
 
@@ -1099,7 +1014,7 @@ export async function executeServerImageSynthesis(
       hasOwnPhoto: Boolean(input.referenceImageDataUrl),
     });
     if (block === 'needs_key') {
-      return fail(`${name} trenger en nøkkel fra fal.ai. Legg den inn under Innstillinger & Nøkler, eller velg Gratis.`);
+      return fail(`${name} trenger en nøkkel fra fal.ai. Legg den inn under «Nøkler og kode», eller velg Gratis.`);
     }
     const t0 = Date.now();
     try {
@@ -1122,9 +1037,7 @@ export async function executeServerImageSynthesis(
   const tierCost = computeTierCost(input.qualityTier);
   // Gratis er gratis, også når brukeren har lagret en betalt nøkkel.
   const wantsPaid = input.qualityTier !== 'free' && input.imageModel !== 'flux_free';
-  const hasPaidKey = Boolean(
-    keys.falKey || keys.togetherKey || keys.openaiKey || keys.geminiKey
-  );
+  const hasPaidKey = Boolean(keys.falKey || keys.togetherKey);
 
   if (await isServerOutboundSandboxed()) {
     return {
@@ -1266,20 +1179,6 @@ export async function executeServerImageSynthesis(
     if (hit) return hit;
   }
 
-  if (wantsPaid && keys.openaiKey?.trim()) {
-    const hit = await runStep('OpenAI · DALL·E 3 HD', true, () =>
-      generateViaOpenAIServer(input, keys.openaiKey!)
-    );
-    if (hit) return hit;
-  }
-
-  if (wantsPaid && keys.geminiKey?.trim()) {
-    const hit = await runStep('Google Imagen 3', true, () =>
-      generateViaGeminiServer(input, keys.geminiKey!)
-    );
-    if (hit) return hit;
-  }
-
   // Hvis bruker har gratis Hugging Face Token (hf_...) eller server har PIN-autorisert HF-token.
   if (keys.hfToken?.trim()) {
     const hit = await runStep('Hugging Face · FLUX.1 [schnell]', false, () =>
@@ -1298,7 +1197,7 @@ export async function executeServerImageSynthesis(
       actualCostOre: 0,
       attempts,
       errorMessage:
-        'Betalt nivå er valgt, men ingen gyldig betalt API-nøkkel er tilgjengelig. Legg inn nøkkel under Innstillinger & Nøkler, eller bytt til Gratis Studio.',
+        'Betalt kvalitet trenger en nøkkel. Legg den inn under «Nøkler og kode», eller velg Gratis.',
     };
   }
 
@@ -1366,7 +1265,7 @@ export async function executeServerImageSynthesis(
   if (remainingMs() > 14000) {
     const hordeBudget = Math.min(isVercel ? 22000 : 52000, remainingMs() - 2000);
     const hitHorde = await runStep('AI Horde · FLUX/SDXL GPU (Gratis)', false, () =>
-      generateViaAiHorde(input, hordeBudget)
+      generateViaAiHorde(input, (useServerKeys && process.env.HORDE_API_KEY?.trim()) || '', hordeBudget)
     );
     if (hitHorde) return hitHorde;
   }

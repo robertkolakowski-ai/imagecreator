@@ -68,7 +68,7 @@ function opening(src: Float32Array, w: number, h: number, r: number): Float32Arr
   return slidingExtreme(slidingExtreme(eroded, w, h, r, -1, false), w, h, r, -1, true);
 }
 
-function boxBlur(src: Float32Array, w: number, h: number, r: number): Float32Array {
+export function boxBlur(src: Float32Array, w: number, h: number, r: number): Float32Array {
   if (r < 1) return src;
   const pass = (input: Float32Array, vertical: boolean) => {
     const out = new Float32Array(input.length);
@@ -243,7 +243,7 @@ export function suggestSettings(analysis: PhotoAnalysis): CleanSettings {
 }
 
 /** Løser et lite likningssett (Gauss med pivotering). */
-function solve(matrix: number[][], rhs: number[]): number[] {
+export function solve(matrix: number[][], rhs: number[]): number[] {
   const n = rhs.length;
   const m = matrix.map((row, i) => [...row, rhs[i]]);
   for (let c = 0; c < n; c++) {
@@ -296,6 +296,54 @@ function paperLight(y: Float32Array, w: number, h: number): Float32Array {
   return out;
 }
 
+/**
+ * Skygge langs kanten av papiret: mørkest ytterst, og borte et stykke inn.
+ * Gir hvor mye hvert punkt skal lysnes. Der motivet går helt ut, røres ingenting.
+ */
+function edgeGain(y: Float32Array, w: number, h: number, paper: number): Float32Array {
+  const gain = new Float32Array(w * h).fill(1);
+  const depth = Math.round(Math.min(w, h) * 0.04);
+  if (depth < 4) return gain;
+  for (let side = 0; side < 4; side++) {
+    const vertical = side < 2;
+    const along = vertical ? h : w;
+    const at = (d: number, k: number) => {
+      const inward = side % 2 === 0 ? d : (vertical ? w : h) - 1 - d;
+      return vertical ? k * w + inward : inward * w + k;
+    };
+    const segments = 12;
+    const curves = Array.from({ length: segments }, (_, s) => {
+      const from = Math.floor((s * along) / segments);
+      const to = Math.floor(((s + 1) * along) / segments);
+      const step = Math.max(1, Math.floor((to - from) / 60));
+      const line = Float32Array.from({ length: depth }, (_, d) => {
+        const values: number[] = [];
+        for (let k = from; k < to; k += step) values.push(y[at(d, k)]);
+        return values.sort((a, b) => a - b)[Math.floor(values.length * 0.7)];
+      });
+      const peak = line.reduce((best, v, d) => (v > line[best] ? d : best), 0);
+      const curve = new Float32Array(depth).fill(1);
+      if (line[peak] < paper * 0.75) return curve;
+      let last = 1;
+      for (let d = peak; d >= 0; d--) {
+        last = Math.min(2.2, Math.max(last, line[peak] / Math.max(1, line[d])));
+        curve[d] = last;
+      }
+      return curve;
+    });
+    for (let k = 0; k < along; k++) {
+      const s = Math.min(segments - 1, Math.max(0, ((k + 0.5) * segments) / along - 0.5));
+      const s0 = Math.floor(s);
+      const s1 = Math.min(segments - 1, s0 + 1);
+      for (let d = 0; d < depth; d++) {
+        const i = at(d, k);
+        gain[i] = Math.max(gain[i], curves[s0][d] * (1 - (s - s0)) + curves[s1][d] * (s - s0));
+      }
+    }
+  }
+  return gain;
+}
+
 /** Uten papirkant: det brede lyset i selve bildet. Motivet har også lys og skygge, så dette brukes forsiktig. */
 function broadLight(y: Float32Array, w: number, h: number): Float32Array {
   const r = Math.round(Math.max(w, h) / 8);
@@ -323,6 +371,10 @@ export function cleanPhoto(pixels: Pixels, settings: CleanSettings, analysis = a
     const target = analysis.hasPaperBorder ? 246 : light.reduce((a, b) => a + b, 0) / light.length;
     const power = analysis.hasPaperBorder ? amount : amount * 0.6;
     y = y.map((v, i) => v * Math.pow(target / Math.max(12, light[i]), power));
+    if (analysis.hasPaperBorder) {
+      const edges = edgeGain(y, w, h, target);
+      y = y.map((v, i) => v * Math.pow(edges[i], amount));
+    }
   }
 
   if (settings.contrast > 0) {

@@ -24,16 +24,19 @@ import {
   noteOverrides,
   PortraitChoice,
 } from '../services/portraitChoices';
+import { useDraft } from '../services/drafts';
 import { saveMedia } from '../services/saveImage';
 import { applyPortraitSkinRetouch } from '../services/portraitRetouch';
 import { ProviderApiKeys, StudioImageItem } from '../types/studio';
 import { ImageChooser } from './ImageChooser';
-import { createPriceLabel } from './ImageModelPicker';
+import { CancelButton, ErrorNotice } from './JobStatus';
+import { createPriceLabel, withPrice } from './ImageModelPicker';
 import type { ImageModelChoice } from './ImageModelStep';
 import { StepHeading } from './ModelDropdown';
 import { MoreOptions } from './MoreOptions';
 
 interface LinkedInStudioViewProps {
+  userId: string | null;
   items: StudioImageItem[];
   selectedItem: StudioImageItem;
   apiKeys: ProviderApiKeys;
@@ -41,10 +44,12 @@ interface LinkedInStudioViewProps {
   renderModelStep: (hasOwnPhoto: boolean) => React.ReactNode;
   onOpenKeyGuide: () => void;
   onGeneratePortrait: (
-    req: StudioGenerationRequest
+    req: StudioGenerationRequest,
+    isPortrait?: boolean
   ) => Promise<StudioImageItem | null>;
   isGenerating: boolean;
   progressMessage?: string;
+  onCancel: () => void;
   generationError?: string | null;
   onClearError?: () => void;
   lastEngineNotice?: string | null;
@@ -181,6 +186,7 @@ const ChoiceRow: React.FC<{
 };
 
 export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
+  userId,
   items,
   selectedItem,
   apiKeys,
@@ -190,6 +196,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
   onGeneratePortrait,
   isGenerating,
   progressMessage,
+  onCancel,
   generationError,
   onClearError,
   lastEngineNotice,
@@ -216,6 +223,14 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
     eye_catchlight: true,
   });
   const [extraNote, setExtraNote] = useState('');
+  useDraft('profilbilde', userId, { uploadedSelfie, clothesId, customClothes, backgroundId, activeMicroIds, extraNote }, (saved) => {
+    setUploadedSelfie(saved.uploadedSelfie ?? null);
+    if (CLOTHES_CHOICES.some((c) => c.id === saved.clothesId)) setClothesId(saved.clothesId!);
+    if (BACKGROUND_CHOICES.some((b) => b.id === saved.backgroundId)) setBackgroundId(saved.backgroundId!);
+    setCustomClothes(saved.customClothes ?? '');
+    setActiveMicroIds(saved.activeMicroIds ?? {});
+    setExtraNote(saved.extraNote ?? '');
+  });
 
   // Sanntids portrett-retusj (4 uavhengige studio-spaker!)
   const [skinRetouchPct, setSkinRetouchPct] = useState(0);
@@ -246,12 +261,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
       ? headshotHistory[activeHistoryIdx]
       : null;
 
-  const hasPaidKey = Boolean(
-    apiKeys.falKey.trim() ||
-      apiKeys.togetherKey.trim() ||
-      apiKeys.openaiKey.trim() ||
-      apiKeys.geminiKey.trim()
-  );
+  const hasPaidKey = Boolean(apiKeys.falKey.trim() || apiKeys.togetherKey.trim());
   const hasAnyUserKey = Boolean(hasPaidKey || apiKeys.hfToken.trim());
 
   // ORIGINALBILDET til venstre i Side-ved-Side-arbeidsbenken – endres ALDRI underveis!
@@ -364,8 +374,10 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
   const model = modelChoiceFor(Boolean(uploadedSelfie));
   const bannerTier = model.qualityTier === 'free' ? 'free' : 'draft';
 
+  const retryRef = useRef<(() => Promise<void>) | null>(null);
   const runHeadshotGeneration = async () => {
     if (model.blocked) return;
+    retryRef.current = runHeadshotGeneration;
     onClearError?.();
     if (window.matchMedia('(max-width: 1023px)').matches) resultRef.current?.scrollIntoView({ block: 'start' });
     const { prompt, priorityNote } = buildPortraitPrompt({
@@ -403,7 +415,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
       batchCount: 1,
       hasReferenceImage: Boolean(sourceDataUrl),
       referenceImageDataUrl: sourceDataUrl,
-    });
+    }, true);
 
     if (created) {
       setHeadshotHistory((prev) => {
@@ -416,6 +428,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
   };
 
   const handleGenerateBanner = async (presetPrompt: string) => {
+    retryRef.current = () => handleGenerateBanner(presetPrompt);
     setGeneratingBanner(true);
     onClearError?.();
     try {
@@ -506,6 +519,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
     <div className="absolute inset-0 z-20 bg-[#070910]/80 backdrop-blur-sm flex flex-col items-center justify-center p-5 text-center">
       <Loader2 className="w-8 h-8 text-indigo-400 animate-spin mb-3" />
       <p className="text-sm font-semibold text-white">{progressMessage || 'Lager profilbildet…'}</p>
+      <CancelButton onClick={onCancel} />
     </div>
   );
 
@@ -583,7 +597,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                 onChange={(e) => setCustomClothes(e.target.value)}
                 aria-label="Beskriv klærne"
                 placeholder="For eksempel: grønn strikkegenser"
-                className="w-full bg-[#10131D] border border-white/10 focus:border-indigo-400 focus:outline-none rounded-xl px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500"
+                className="w-full bg-[#10131D] border border-white/10 focus:border-indigo-400 focus:outline-none rounded-xl px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-400"
               />
             )}
           </div>
@@ -604,7 +618,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
               value={extraNote}
               onChange={(e) => setExtraNote(e.target.value)}
               placeholder="For eksempel: litt varmere smil, uten slips"
-              className="w-full bg-[#10131D] border border-white/10 focus:border-indigo-400 focus:outline-none rounded-xl px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 resize-none"
+              className="w-full bg-[#10131D] border border-white/10 focus:border-indigo-400 focus:outline-none rounded-xl px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-400 resize-none"
             />
           </label>
 
@@ -617,7 +631,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                     key={m.id}
                     type="button"
                     onClick={() => toggleMicro(m.id)}
-                    className={`text-[11px] px-2.5 py-1 rounded-lg border transition flex items-center gap-1 ${
+                    className={`text-2xs px-2.5 py-1 rounded-lg border transition flex items-center gap-1 ${
                       active
                         ? 'bg-indigo-500/25 border-indigo-400 text-white'
                         : 'bg-[#090B11] border-white/[0.07] text-zinc-400 hover:text-zinc-200'
@@ -634,14 +648,14 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
             {(extraNote.trim().length > 0 ||
               Object.values(activeMicroIds).some(Boolean)) && (
               <div className="rounded-xl bg-indigo-500/[0.08] border border-indigo-400/25 px-3 py-2 space-y-1.5">
-                <span className="block text-[11px] font-semibold text-indigo-200">
+                <span className="block text-2xs font-semibold text-indigo-200">
                   Slik forstås beskjeden din:
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   {liveIntentPreview.detectedActionsNo.map((act) => (
                     <span
                       key={act}
-                      className="text-[10px] px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/30 text-emerald-200"
+                      className="text-2xs px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/30 text-emerald-200"
                     >
                       ✓ {act}
                     </span>
@@ -684,33 +698,18 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
             disabled={isGenerating || model.blocked}
             className="w-full min-h-12 rounded-xl bg-indigo-600 px-4 py-3 text-base font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
           >
-            {isGenerating ? 'Lager profilbildet…' : headshotHistory.length > 0 ? 'Lag et nytt utkast' : 'Lag profilbilde'}
+            {isGenerating ? 'Lager profilbildet…' : withPrice(headshotHistory.length > 0 ? 'Lag et nytt utkast' : 'Lag profilbilde', model.priceText)}
           </button>
         </div>
 
         <div ref={resultRef} className="scroll-mt-20 space-y-4">
-          {/* Feilmelding */}
           {generationError && (
-            <div className="rounded-xl bg-rose-950/85 border border-rose-500/45 px-4 py-3 flex items-start justify-between gap-3 text-xs text-rose-200">
-              <div className="flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-                <div>
-                  <span className="font-semibold text-white block">
-                    Kunne ikke fullføre genereringen:
-                  </span>
-                  <span>{generationError}</span>
-                </div>
-              </div>
-              {onClearError && (
-                <button
-                  type="button"
-                  onClick={onClearError}
-                  className="text-rose-300 hover:text-white p-1"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
-            </div>
+            <ErrorNotice
+              title="Bildet ble ikke laget"
+              message={generationError}
+              onRetry={() => void retryRef.current?.()}
+              onClose={onClearError}
+            />
           )}
           {!hasResult ? (
             <div className="relative flex min-h-48 lg:min-h-[420px] items-center justify-center overflow-hidden rounded-2xl bg-[#10131D] p-6 text-center text-sm text-zinc-400">
@@ -763,14 +762,14 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
               {headshotHistory.length > 0 && (
                 <div className="pt-2 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[11px] text-zinc-400 flex items-center gap-1 mr-1">
+                    <span className="text-2xs text-zinc-400 flex items-center gap-1 mr-1">
                       <Layers className="w-3.5 h-3.5 text-indigo-400" />
                       Dine utkast:
                     </span>
                     <button
                       type="button"
                       onClick={() => setActiveHistoryIdx(-1)}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] border transition ${
+                      className={`px-2.5 py-1 rounded-lg text-2xs border transition ${
                         activeHistoryIdx === -1
                           ? 'bg-zinc-700 border-zinc-400 text-white'
                           : 'bg-[#080A11] border-white/10 text-zinc-400 hover:text-white'
@@ -783,7 +782,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                         key={h.id}
                         type="button"
                         onClick={() => setActiveHistoryIdx(idx)}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] border transition ${
+                        className={`px-2.5 py-1 rounded-lg text-2xs border transition ${
                           activeHistoryIdx === idx
                             ? 'bg-indigo-600 border-indigo-400 text-white font-semibold'
                             : 'bg-[#080A11] border-white/10 text-zinc-300 hover:text-white'
@@ -797,7 +796,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
               )}
 
               <MoreOptions title="Juster hud og blikk" hint="Virker med en gang">
-                  <div className="flex items-center gap-2 text-[11px]">
+                  <div className="flex items-center gap-2 text-2xs">
                     <button
                       type="button"
                       onClick={() => {
@@ -810,7 +809,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                     >
                       Naturlig
                     </button>
-                    <span className="text-zinc-600">·</span>
+                    <span className="text-zinc-400">·</span>
                     <button
                       type="button"
                       onClick={() => {
@@ -825,7 +824,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                     </button>
                     {hasLiveSliderAdjustment && (
                       <>
-                        <span className="text-zinc-600">·</span>
+                        <span className="text-zinc-400">·</span>
                         <button
                           type="button"
                           onClick={resetLiveSliders}
@@ -839,7 +838,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                   </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                   <div>
-                    <div className="flex justify-between mb-1 text-[11px] text-zinc-300">
+                    <div className="flex justify-between mb-1 text-2xs text-zinc-300">
                       <span>Rynkedemping</span>
                       <span className="font-mono text-indigo-200">
                         {skinRetouchPct}%
@@ -857,7 +856,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                   </div>
 
                   <div>
-                    <div className="flex justify-between mb-1 text-[11px] text-zinc-300">
+                    <div className="flex justify-between mb-1 text-2xs text-zinc-300">
                       <span>Lysne under øyne</span>
                       <span className="font-mono text-indigo-200">
                         {underEyePct}%
@@ -875,7 +874,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                   </div>
 
                   <div>
-                    <div className="flex justify-between mb-1 text-[11px] text-zinc-300">
+                    <div className="flex justify-between mb-1 text-2xs text-zinc-300">
                       <span>Hudglød / Rødhet</span>
                       <span className="font-mono text-indigo-200">
                         {skinGlowWarmth > 0
@@ -895,7 +894,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                   </div>
 
                   <div>
-                    <div className="flex justify-between mb-1 text-[11px] text-zinc-300">
+                    <div className="flex justify-between mb-1 text-2xs text-zinc-300">
                       <span>Øyeskarphet</span>
                       <span className="font-mono text-indigo-200">
                         {eyeClarityPct}%
@@ -926,7 +925,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                     />
                   )}
                   <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
-                    <span className="px-2 py-0.5 rounded bg-black/60 backdrop-blur text-[10px] font-mono text-zinc-300">
+                    <span className="px-2 py-0.5 rounded bg-black/60 backdrop-blur text-2xs font-mono text-zinc-300">
                       Slik ser det ut på LinkedIn
                     </span>
                   </div>
@@ -1004,7 +1003,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                       onChange={(e) => setPreviewHeadline(e.target.value)}
                       className="bg-transparent text-xs text-zinc-300 focus:outline-none focus:border-b border-indigo-400 w-full"
                     />
-                    <p className="text-[11px] text-zinc-500">
+                    <p className="text-2xs text-zinc-400">
                       Norge · 500+ forbindelser · Trykk på navnet eller tittelen for å skrive din egen
                     </p>
                   </div>
@@ -1024,7 +1023,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                       setPanX(0);
                       setPanY(0);
                     }}
-                    className="text-[11px] text-zinc-400 hover:text-white"
+                    className="text-2xs text-zinc-400 hover:text-white"
                   >
                     Nullstill utsnitt
                   </button>
@@ -1032,7 +1031,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                   <div>
-                    <div className="flex justify-between mb-1 text-[11px] text-zinc-400">
+                    <div className="flex justify-between mb-1 text-2xs text-zinc-400">
                       <span>Zoom</span>
                       <span className="font-mono text-zinc-200">
                         {zoom.toFixed(2)}x
@@ -1050,7 +1049,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                   </div>
 
                   <div>
-                    <div className="flex justify-between mb-1 text-[11px] text-zinc-400">
+                    <div className="flex justify-between mb-1 text-2xs text-zinc-400">
                       <span>Sideveis</span>
                       <span className="font-mono text-zinc-200">{panX}%</span>
                     </div>
@@ -1066,7 +1065,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                   </div>
 
                   <div>
-                    <div className="flex justify-between mb-1 text-[11px] text-zinc-400">
+                    <div className="flex justify-between mb-1 text-2xs text-zinc-400">
                       <span>Høyde</span>
                       <span className="font-mono text-zinc-200">{panY}%</span>
                     </div>
@@ -1096,7 +1095,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                       <ImagePlus className="w-4 h-4 text-indigo-400" />
                       Velg et motiv
                     </span>
-                    <p className="text-[11px] text-zinc-400">
+                    <p className="text-2xs text-zinc-400">
                       Venstre side holdes rolig, så profilbildet får plass.
                     </p>
                   </div>
@@ -1126,7 +1125,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                       <span className="text-xs font-medium text-white block">
                         {bp.label}
                       </span>
-                      <span className="text-[10px] text-indigo-300 mt-1 block">
+                      <span className="text-2xs text-indigo-300 mt-1 block">
                         Lag banner, {createPriceLabel(bannerTier).toLowerCase()}
                       </span>
                     </button>

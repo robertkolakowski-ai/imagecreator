@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { executePhotoRestore } from '../server/photoRestore';
 import { analyzePhoto, cleanPhoto, luminance, suggestSettings, type Pixels } from '../src/services/photoRestore/clean';
+import { alignPhoto } from '../src/services/photoRestore/align';
+import { layerOver, mergeLayers } from '../src/services/photoRestore/merge';
 import { healSpot } from '../src/services/photoRestore/heal';
-import { FULL_FRAME, isUsableFrame, straighten, type Corners } from '../src/services/photoRestore/straighten';
+import { FULL_FRAME, isUsableFrame, straightFrame, straighten, type Corners } from '../src/services/photoRestore/straighten';
 
 function paint(width: number, height: number, color: (x: number, y: number) => [number, number, number]): Pixels {
   const data = new Uint8ClampedArray(width * height * 4);
@@ -54,6 +56,49 @@ test('oppretting henter ut papiret mellom hjørnene', () => {
   assert.ok(luminance(out).every((v) => v > 190));
   assert.equal(straighten(photo, FULL_FRAME), photo);
   assert.equal(isUsableFrame([corners[2], corners[1], corners[0], corners[3]]), false);
+});
+
+/** Et motiv med nok former til at to bilder av det kan legges oppå hverandre. */
+const motif = (x: number, y: number) =>
+  120 + 40 * Math.sin(x / 13 + Math.sin(y / 31) * 2) + 40 * Math.cos(y / 17 + Math.sin(x / 23) * 2) + 12 * Math.sin(x / 2.7 + y / 5) * Math.cos(y / 3.1);
+const grey = (v: number): [number, number, number] => [v, v, v];
+const glare = (x: number, y: number, cx: number, cy: number) => 170 * Math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / 900);
+
+test('to bilder med gjenskinn på ulike steder blir ett uten gjenskinn', () => {
+  const w = 360;
+  const h = 300;
+  const first = paint(w, h, (x, y) => grey(motif(x, y) + glare(x, y, 90, 90)));
+  // Tatt litt fra siden, nærmere, dreid og mørkere.
+  const other = paint(w, h, (x, y) => {
+    const z = 1 + 0.00025 * (x - 180);
+    const u = 180 + (0.93 * (x - 180) + 0.09 * (y - 150) + 14) / z;
+    const v = 150 + (-0.09 * (x - 180) + 0.93 * (y - 150) - 9) / z;
+    return grey(0.85 * (motif(u, v) + glare(u, v, 260, 210)));
+  });
+  const match = alignPhoto(first, other);
+  assert.ok(match);
+  const { source } = straightFrame(w, h, FULL_FRAME);
+  const out = mergeLayers(first, [layerOver(first, other, match, w, h, source)]);
+  let worst = 0;
+  for (let y = 40; y < h - 40; y += 5) for (let x = 40; x < w - 40; x += 5) worst = Math.max(worst, Math.abs(at(out, x, y) - motif(x, y)));
+  assert.ok(worst < 25, `største avvik er ${worst}`);
+});
+
+test('et bilde av noe annet legges ikke oppå', () => {
+  const first = paint(300, 260, (x, y) => grey(motif(x, y)));
+  const other = paint(300, 260, (x, y) => grey(((Math.floor(x / 37) + Math.floor(y / 29)) % 2) * 120 + 60 + 20 * Math.sin(x * y)));
+  assert.equal(alignPhoto(first, other), null);
+});
+
+test('skygge langs kanten av papiret fjernes', () => {
+  const photo = paint(400, 400, (x, y) => {
+    const inside = x > 60 && x < 340 && y > 60 && y < 340;
+    return grey((inside ? 90 : 215) * (x < 10 ? 0.6 + x / 25 : 1));
+  });
+  const analysis = analyzePhoto(photo);
+  const out = cleanPhoto(photo, { texture: 0, light: 100, contrast: 0, blackAndWhite: true }, analysis);
+  assert.ok(at(out, 2, 200) > at(out, 30, 200) - 15, `${at(out, 2, 200)} mot ${at(out, 30, 200)}`);
+  assert.ok(at(out, 200, 200) < 130);
 });
 
 test('flekkpenselen fyller med det som er rundt', () => {

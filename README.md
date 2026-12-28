@@ -14,7 +14,7 @@ Prosjektet er ferdig konfigurert med `vercel.json` og Serverless Functions i `ap
    - `FAL_KEY` = nøkkel fra [fal.ai](https://fal.ai) *(Pay-as-you-go: brukes kun når du velger betalt nivå/modell i appen)*
 3. Klikk **Deploy** – både frontend og `/api/*`-backend er live på eget domene i løpet av ~45 sekunder!
 
-**Kostnadssikkerhet:** Gratis-nivået (`0 kr`) bruker gratis motorer. Serverens betalte nøkler brukes ikke automatisk bare fordi de er konfigurert; de brukes når du velger et betalt kvalitetsnivå/leverandør. Hvis du setter `STUDIO_ACCESS_CODE`, låses serverens env-nøkler bak PIN.
+**Kostnadssikkerhet:** Gratis-nivået (`0 kr`) bruker gratis motorer. Serverens betalte nøkler brukes ikke automatisk bare fordi de er konfigurert; de brukes når du velger et betalt kvalitetsnivå/leverandør. Er innlogging satt opp, kan bare godkjente brukere bruke serverens env-nøkler. `STUDIO_ACCESS_CODE` er en felles PIN som åpner dem uten konto.
 
 ---
 
@@ -57,3 +57,4 @@ Med Supabase får hver bruker sitt eget bibliotek på alle enheter. Se [docs/inn
   - `npm test` (node:test for intent/ruting/plan-kontrakt)
   - `npm run agents:verify` (builder-graph sanity check)
   - `npm run build` (bundler `server/vercel/*` til `api/*` + bygger Vite-frontend)
+  - `npm run test:e2e` (Playwright i mobilstørrelse mot den ferdigbygde appen, med etterlignet bildetjeneste; kjør `npm run build` først)

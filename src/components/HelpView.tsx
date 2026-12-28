@@ -1,5 +1,7 @@
 import React from 'react';
 import type { MainTabId } from '../types/studio';
+import { IphoneInstallSteps } from './InstallHelp';
+import { ReportProblem } from './ReportProblem';
 
 interface HelpTask {
   tab: MainTabId;
@@ -40,7 +42,22 @@ const HELP_TASKS: HelpTask[] = [
   },
 ];
 
-const QUESTIONS: Array<{ q: string; a: string }> = [
+const QUESTIONS: Array<{ q: string; a: React.ReactNode }> = [
+  { q: 'Hvordan får jeg appen på iPhone?', a: <IphoneInstallSteps /> },
+  {
+    q: 'Hvordan restaurerer jeg et gammelt papirbilde?',
+    a: (
+      <ol className="list-decimal space-y-2 pl-5">
+        <li>Legg bildet flatt ved et vindu. Slå av blits og taklampe, og hold mobilen rett over.</li>
+        <li>Er papiret blankt, ta to til fire bilder fra litt ulik vinkel, så gjenskinnet flytter seg.</li>
+        <li>Velg «Restaurer et gammelt bilde», og last opp det beste. Dra hjørnene til kanten av papiret.</li>
+        <li>Trykk «Legg til bilder» for å ta med de andre. Appen bruker delene uten gjenskinn.</li>
+        <li>Trykk «Rens bildet». Det er gratis, og ansiktene tegnes ikke på nytt.</li>
+        <li>Fjern flekker som står igjen med «Fjern flekker». Bruk AI bare når noe mangler, for den kan gjette feil på ansikter.</li>
+        <li>Trykk «Lagre», eller «Lagre før og etter i ett bilde» for å dele begge.</li>
+      </ol>
+    ),
+  },
   { q: 'Hvor lagres bildene mine?', a: 'I kontoen din når du er logget inn og godkjent. Ellers bare i nettleseren du bruker, og da kan de forsvinne hvis du sletter nettleserdata.' },
   { q: 'Kan andre se bildene mine?', a: 'Andre brukere av appen kan ikke se dem. Når du lager eller endrer bilder, sendes teksten og bildet til tjenesten som lager bildet.' },
   { q: 'Koster det noe?', a: 'Uten nøkkel eller kode er alt gratis. Med en betalt nøkkel koster de fleste bilder under én krone, og video mer. Du ser hva du har brukt under Meg og Forbruk.' },
@@ -76,10 +93,11 @@ export const HelpView: React.FC<{ onNavigateTab: (tab: MainTabId) => void }> = (
         {QUESTIONS.map(({ q, a }) => (
           <details key={q} className="px-4">
             <summary className="cursor-pointer py-3.5 text-base text-white">{q}</summary>
-            <p className="pb-4 text-sm leading-relaxed text-zinc-300">{a}</p>
+            <div className="pb-4 text-sm leading-relaxed text-zinc-300">{a}</div>
           </details>
         ))}
       </div>
     </section>
+    <ReportProblem />
   </main>
 );

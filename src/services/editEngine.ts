@@ -1,5 +1,5 @@
 import { requestHeaders } from './accountKeys';
-import { Client } from '@gradio/client';
+import { UserError } from './errors';
 import { GenreId, StudioGenerationRequest } from '@agents/types';
 import { ProviderApiKeys } from '../types/studio';
 import { runStudioImageSynthesis } from './imageEngine';
@@ -18,28 +18,28 @@ export const STUDIO_BACKDROPS: Array<{
 }> = [
   {
     id: 'transparent',
-    label: 'Gjennomsiktig (PNG)',
+    label: 'Gjennomsiktig',
     previewCss:
       'repeating-conic-gradient(#1f2433 0% 25%, #121520 0% 50%) 50% / 14px 14px',
   },
   {
     id: 'pure_white',
-    label: 'Ren Hvit (Nettbutikk)',
+    label: 'Hvit',
     previewCss: 'linear-gradient(180deg, #FFFFFF 0%, #F4F5F7 100%)',
   },
   {
     id: 'linkedin_warm_gray',
-    label: 'Grå studiobakgrunn',
+    label: 'Grå',
     previewCss: 'radial-gradient(circle at 50% 35%, #E5E7EB 0%, #9CA3AF 100%)',
   },
   {
     id: 'nordic_navy',
-    label: 'Nordisk Executive Blå',
+    label: 'Blå',
     previewCss: 'radial-gradient(circle at 50% 30%, #1E3A5F 0%, #0B1628 100%)',
   },
   {
     id: 'scandi_sand',
-    label: 'Skandinavisk Varm Sand',
+    label: 'Varm sand',
     previewCss: 'radial-gradient(circle at 50% 35%, #F3EDE2 0%, #D6C9B4 100%)',
   },
 ];
@@ -81,7 +81,7 @@ export async function removeBackgroundSmart(
   try {
     const res = await fetch('/api/remove-bg', {
       method: 'POST',
-      headers: await requestHeaders(apiKeys),
+      headers: await requestHeaders(),
       body: JSON.stringify({
         imageDataUrl: dataUrl,
         falKey: apiKeys.falKey,
@@ -117,6 +117,7 @@ export async function removeBackgroundSmart(
   const blobRes = await fetch(dataUrl);
   const imageBlob = await blobRes.blob();
 
+  const { Client } = await import('@gradio/client');
   const client = await Client.connect(
     'not-lain/background-removal',
     validToken ? { token: validToken } : undefined
@@ -273,7 +274,8 @@ export async function runFeatheredBrushInpaint(
   genre: GenreId,
   model: Pick<StudioGenerationRequest, 'qualityTier' | 'imageModel' | 'imageModelVariant'>,
   apiKeys: ProviderApiKeys,
-  onStatus?: (msg: string) => void
+  onStatus?: (msg: string) => void,
+  signal?: AbortSignal
 ): Promise<{
   compositedDataUrl: string;
   width: number;
@@ -283,7 +285,7 @@ export async function runFeatheredBrushInpaint(
 }> {
   const { hasPaint, spatialHintEn } = describeMaskRegionEnglish(maskCanvas);
   if (!hasPaint) {
-    throw new Error('Mal over området du vil endre med penselen først.');
+    throw new UserError('Mal over området du vil endre med penselen først.');
   }
 
   onStatus?.('Klargjør bildet…');
@@ -314,7 +316,8 @@ export async function runFeatheredBrushInpaint(
       referenceImageDataUrl: baseDataUrl,
     },
     apiKeys,
-    (ev) => onStatus?.(ev.message)
+    (ev) => onStatus?.(ev.message),
+    signal
   );
 
   onStatus?.('Smelter endringen sømløst sammen med originalbildet (piksel-lås utenfor pensel)...');
