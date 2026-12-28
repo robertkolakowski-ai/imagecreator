@@ -25,6 +25,7 @@ export type MainTabId =
   | 'graph'
   | 'darkroom'
   | 'restore'
+  | 'trial'
   | 'gallery'
   | 'economy';
 

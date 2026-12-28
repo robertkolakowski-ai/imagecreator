@@ -108,6 +108,9 @@ const InteriorView = lazyView(() =>
 const PromptLibraryView = lazyView(() =>
   import('./components/PromptLibraryView').then((m) => ({ default: m.PromptLibraryView }))
 );
+const TrialView = lazyView(() =>
+  import('./components/TrialView').then((m) => ({ default: m.TrialView }))
+);
 const VideoStudioView = lazyView(() =>
   import('./components/VideoStudioView').then((m) => ({ default: m.VideoStudioView }))
 );
@@ -1039,6 +1042,18 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
             hasFalKey={hasFalKey}
             onAddKey={() => setKeyGuideOpen(true)}
             onSave={handleSaveDarkroomCopy}
+            onRecordCostNok={(nok) =>
+              setTotalSpentNok((prev) => Number((prev + nok).toFixed(2)))
+            }
+          />
+        )}
+
+        {activeTab === 'trial' && (
+          <TrialView
+            userId={userId}
+            apiKeys={apiKeys}
+            hasFalKey={hasFalKey}
+            onAddKey={() => setKeyGuideOpen(true)}
             onRecordCostNok={(nok) =>
               setTotalSpentNok((prev) => Number((prev + nok).toFixed(2)))
             }
