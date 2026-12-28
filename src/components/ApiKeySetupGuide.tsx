@@ -119,15 +119,15 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
       <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] pb-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <span className="w-8 h-8 rounded-xl bg-indigo-500/20 border border-indigo-400/40 flex items-center justify-center">
+            <span className="w-8 h-8 shrink-0 rounded-xl bg-indigo-500/20 border border-indigo-400/40 flex items-center justify-center">
               <KeyRound className="w-4 h-4 text-indigo-300" />
             </span>
             <h2 className="text-base lg:text-lg font-bold text-white">
-               Komplett Nøkkel-Guide: Slik lager og legger du inn API-nøkler
+              Slik lager og legger du inn en nøkkel
             </h2>
           </div>
           <p className="text-xs text-zinc-300 leading-relaxed max-w-3xl">
-            Du kan bruke appen gratis uten nøkler, men en egen nøkkel fjerner all ventekø og låser opp verdens råeste portrett- og bilderedigeringsmodeller. Under ser du <strong>nøyaktig steg-for-steg oppskrift</strong> og kan lime nøkkelen rett inn!
+            Appen er gratis uten nøkkel. Med en egen nøkkel får du kortere kø og flere modeller, og du betaler for hvert bilde. Følg stegene under, og lim nøkkelen inn.
           </p>
         </div>
 

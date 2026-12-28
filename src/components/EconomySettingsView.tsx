@@ -128,13 +128,13 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
       <div className="studio-surface rounded-2xl p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <TrendingDown className="w-5 h-5 text-emerald-400" />
+            <TrendingDown className="w-5 h-5 shrink-0 text-emerald-400" />
             <div>
               <h2 className="text-base font-semibold text-white">
-                Priskalkulator: Hvor mye sparer «Utkast → Studio HD»-arbeidsflyten?
+                Hva koster det i måneden?
               </h2>
               <p className="text-xs text-zinc-400">
-                Ingen fast månedsavgift – juster antall bilder under for å se reell månedskostnad i NOK
+                Appen har ingen fast avgift. Dra i linjene for å se omtrent hva du betaler.
               </p>
             </div>
           </div>

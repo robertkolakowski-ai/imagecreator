@@ -260,9 +260,9 @@ export interface LensSpec {
 export const LENSES: Record<LensPresetId, LensSpec> = {
   auto: {
     id: 'auto',
-    label: 'AI-Regissør Auto',
+    label: 'Automatisk',
     focalBadge: 'AUTO',
-    description: 'Agenten velger optimal optikk for motivet',
+    description: 'Appen velger det som passer motivet',
     promptFragment: 'optimal focal length and balanced composition',
   },
   '85mm-f1.4': {

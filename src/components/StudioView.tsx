@@ -668,7 +668,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 const l = LENSES[lId];
                 return (
                   <option key={lId} value={lId} className="bg-[#10131D]">
-                    {l.label} ({l.focalBadge})
+                    {l.id === 'auto' ? l.label : `${l.label} (${l.focalBadge})`}
                   </option>
                 );
               })}

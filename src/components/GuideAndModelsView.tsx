@@ -67,15 +67,14 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
         <div className="space-y-1.5 max-w-3xl">
           <div className="inline-flex items-center gap-2 text-2xs font-mono uppercase tracking-wider px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
             <BookOpen className="w-3.5 h-3.5" />
-            <span>Kunnskapsbase & Studio-Veileder (2026)</span>
+            <span>AI-modellene</span>
           </div>
           <h1 className="text-xl sm:text-2xl font-semibold text-white tracking-tight">
-            Velg riktig AI-modell – og skriv prompts som treffer på første forsøk
+            Hvilken modell passer til bildet ditt?
           </h1>
           <p className="text-sm text-zinc-400 leading-relaxed">
-            Ulike bildegeneratorer er trent for helt ulike oppgaver: én modell er suveren på å tilpasse
-            ditt eget ansikt til LinkedIn, en annen staver tekst feilfritt på logoer, og noen har langt
-            strengere regler enn andre. Klikk på enhver oppskrift under for å sende oppsettet rett til Lag et nytt bilde.
+            Noen modeller er best på ansikter, andre på tekst i bildet, og noen har strengere regler enn
+            andre. Trykk «Bruk oppsettet» for å starte i Lag et nytt bilde.
           </p>
         </div>
 

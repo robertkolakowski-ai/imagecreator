@@ -232,9 +232,9 @@ var GENRES = {
 var LENSES = {
   auto: {
     id: "auto",
-    label: "AI-Regiss\xF8r Auto",
+    label: "Automatisk",
     focalBadge: "AUTO",
-    description: "Agenten velger optimal optikk for motivet",
+    description: "Appen velger det som passer motivet",
     promptFragment: "optimal focal length and balanced composition"
   },
   "85mm-f1.4": {

@@ -159,7 +159,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
             </label>
             <textarea
               aria-label="Beskriv bevegelsen"
-              rows={2}
+              rows={3}
               value={motionPromptNo}
               onChange={(e) => setMotionPromptNo(e.target.value)}
               className="w-full bg-[#090B11] border border-white/[0.08] rounded-xl p-2.5 text-xs text-zinc-100 resize-none"
