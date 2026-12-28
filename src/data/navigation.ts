@@ -36,10 +36,11 @@ export const TITLES: Record<MainTabId, string> = {
   guide: 'AI-modellene',
   overview: 'Full veiledning',
   graph: 'Slik virker appen',
+  trial: 'Prøven',
 };
 
-/** Sidene under «Meg». De fire siste er for viderekomne. */
-export const ME_PAGES: MainTabId[] = ['help', 'usage', 'economy', 'guide', 'overview', 'graph'];
+/** Sidene under «Meg». De fem siste er for viderekomne. */
+export const ME_PAGES: MainTabId[] = ['help', 'usage', 'economy', 'guide', 'overview', 'graph', 'trial'];
 
 export const SECTIONS: Array<{ id: Section; label: string; home: MainTabId }> = [
   { id: 'create', label: 'Lag', home: 'start' },

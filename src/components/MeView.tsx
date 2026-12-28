@@ -111,6 +111,7 @@ export const MeView: React.FC<MeViewProps> = ({
           <Row label={TITLES.guide} hint="Hva hver modell er god til" onClick={() => onNavigateTab('guide')} />
           <Row label={TITLES.overview} hint="Alle funksjonene, steg for steg" onClick={() => onNavigateTab('overview')} />
           <Row label={TITLES.graph} hint="Hva som skjer med teksten din" onClick={() => onNavigateTab('graph')} />
+          <Row label={TITLES.trial} hint="Se hvor ofte appen gjør det du ber om" onClick={() => onNavigateTab('trial')} />
         </ul>
       </section>
     </main>
