@@ -130,7 +130,7 @@ export const ImageModelFacts: React.FC<{ spec: ImageModelSpec }> = ({ spec }) =>
           href={s.url}
           target="_blank"
           rel="noreferrer"
-          className="text-indigo-300 underline underline-offset-2 hover:text-indigo-200"
+          className="inline-flex min-h-11 items-center text-indigo-300 underline underline-offset-2 hover:text-indigo-200 lg:min-h-0"
         >
           {s.label}
         </a>
@@ -150,7 +150,7 @@ export function imageModelPriceLabel(spec: ImageModelSpec): string {
 }
 
 export const PriceNote: React.FC = () => (
-  <p className="text-[11px] text-zinc-400 leading-relaxed">
+  <p className="text-2xs text-zinc-400 leading-relaxed">
     Prisene er per bilde, regnet om med 10 kr per dollar og sjekket {CHECKED_DATE}. fal.ai trekker beløpet fra
     kontoen nøkkelen hører til. Vi har ikke funnet ut om et bilde som stoppes av filteret, også koster penger.
   </p>
@@ -216,7 +216,7 @@ export const ImageModelPicker: React.FC<ImageModelPickerProps> = ({
             <Cpu aria-hidden className="w-3.5 h-3.5 text-indigo-400" />
             <span className="sr-only">Velg modell. Valgt: </span>
             {imageModelName(value)}
-            <ChevronDown aria-hidden className="w-3.5 h-3.5 text-zinc-500" />
+            <ChevronDown aria-hidden className="w-3.5 h-3.5 text-zinc-400" />
           </>
         )}
       </button>
@@ -312,7 +312,7 @@ export const ImageModelPicker: React.FC<ImageModelPickerProps> = ({
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <h3 className="text-sm font-semibold text-white">{spec.name}</h3>
-                        <p className="text-[11px] text-zinc-400">{modelSourceLabel(spec)}</p>
+                        <p className="text-2xs text-zinc-400">{modelSourceLabel(spec)}</p>
                       </div>
                       <span className="shrink-0 text-sm font-semibold text-indigo-200">
                         {imageModelPriceLabel(spec)}

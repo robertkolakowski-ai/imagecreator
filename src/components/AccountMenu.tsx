@@ -174,7 +174,7 @@ const SignedIn: React.FC<AccountMenuProps & { email: string }> = ({ email, syncS
   return (
     <>
       <div>
-        <p className="text-xs text-zinc-500">Innlogget som</p>
+        <p className="text-xs text-zinc-400">Innlogget som</p>
         <p className="text-white break-all">{email}</p>
       </div>
 
@@ -198,7 +198,7 @@ const SignedIn: React.FC<AccountMenuProps & { email: string }> = ({ email, syncS
 
       <div className="space-y-2">
         <button type="button" disabled={busy !== null} onClick={() => void run('out', onSignOut)} className={`${buttonClass} bg-white/10 text-white hover:bg-white/15`}>{busy === 'out' ? 'Logger ut…' : 'Logg ut'}</button>
-        <p className="text-[11px] text-zinc-500">{keysOnAccount
+        <p className="text-2xs text-zinc-400">{keysOnAccount
           ? 'API-nøklene dine ligger kryptert på kontoen. Hugging Face-token og PIN-kode ligger i denne nettleseren, også etter at du har logget ut.'
           : 'API-nøklene dine lagres bare i denne nettleseren, og ligger her også etter at du har logget ut.'}</p>
       </div>

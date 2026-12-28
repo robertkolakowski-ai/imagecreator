@@ -63,9 +63,9 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
   return (
     <div className="max-w-7xl mx-auto px-4 lg:px-8 py-6 space-y-6">
       {/* Toppbanner */}
-      <div className="rounded-2xl border border-white/[0.08] bg-gradient-to-br from-[#101423] via-[#0D101B] to-[#090B12] p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div className="rounded-2xl border border-white/[0.08] bg-gradient-to-br from-[#101423] via-[#0D101B] to-[#090B12] p-6 flex flex-col gap-4">
         <div className="space-y-1.5 max-w-3xl">
-          <div className="inline-flex items-center gap-2 text-[11px] font-mono uppercase tracking-wider px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+          <div className="inline-flex items-center gap-2 text-2xs font-mono uppercase tracking-wider px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
             <BookOpen className="w-3.5 h-3.5" />
             <span>Kunnskapsbase & Studio-Veileder (2026)</span>
           </div>
@@ -131,10 +131,10 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
                 >
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">
+                      <span className="text-2xs font-mono px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">
                         {uc.badge}
                       </span>
-                      <span className="text-[11px] font-mono text-emerald-400">
+                      <span className="text-2xs font-mono text-emerald-400">
                         {uc.aspectRatio} · {uc.lens}
                       </span>
                     </div>
@@ -266,12 +266,12 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
                       <span className="text-sm font-semibold text-white">
                         {lp.label}
                       </span>
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300">
+                      <span className="text-2xs font-mono px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300">
                         {lp.mode === 'edit_uploaded' ? 'Eget foto (Kontext)' : 'Fra tekst'}
                       </span>
                     </div>
                     <p className="text-xs text-zinc-400">{lp.description}</p>
-                    <p className="text-[11px] text-zinc-300 bg-[#090B11] p-2.5 rounded-xl border border-white/[0.05] italic">
+                    <p className="text-2xs text-zinc-300 bg-[#090B11] p-2.5 rounded-xl border border-white/[0.05] italic">
                       «{lp.promptNo}»
                     </p>
                   </div>
@@ -342,17 +342,17 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-sm font-semibold text-white">{vid.name}</h3>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white/[0.06] text-zinc-300">
+                    <span className="text-2xs font-mono px-2 py-0.5 rounded bg-white/[0.06] text-zinc-300">
                       Lyd: {vid.audioSupport}
                     </span>
                   </div>
-                  <p className="text-[11px] text-zinc-500">
+                  <p className="text-2xs text-zinc-400">
                     {vid.maker} · Moderering: {vid.censorship}
                   </p>
                   <p className="text-xs text-zinc-300 leading-relaxed">
                     {vid.specialty}
                   </p>
-                  <p className="text-[11px] text-indigo-300/90 pt-1 border-t border-white/[0.05]">
+                  <p className="text-2xs text-indigo-300/90 pt-1 border-t border-white/[0.05]">
                     💡 {vid.tipFromImageCreator}
                   </p>
                 </div>
@@ -409,11 +409,11 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
                   key={step.nr}
                   className="p-3 rounded-xl bg-[#090B11] border border-indigo-500/20 space-y-1"
                 >
-                  <span className="text-[11px] font-mono text-indigo-300 block">
+                  <span className="text-2xs font-mono text-indigo-300 block">
                     {step.nr}
                   </span>
                   <p className="font-medium text-white">«{step.ex}»</p>
-                  <p className="text-[11px] text-zinc-500">{step.desc}</p>
+                  <p className="text-2xs text-zinc-400">{step.desc}</p>
                 </div>
               ))}
             </div>
@@ -454,13 +454,13 @@ export const GuideAndModelsView: React.FC<GuideAndModelsViewProps> = ({
                   </span>
                 </div>
                 <div className="p-2.5 rounded-lg bg-rose-950/30 border border-rose-500/20 text-xs">
-                  <span className="text-rose-300 font-mono text-[10px] uppercase block">
+                  <span className="text-rose-300 font-mono text-2xs uppercase block">
                     Svak prompt (for vag – AI må gjette alt):
                   </span>
                   <span className="text-zinc-300">«{item.weak}»</span>
                 </div>
                 <div className="p-3 rounded-lg bg-emerald-950/30 border border-emerald-500/25 text-xs space-y-1">
-                  <span className="text-emerald-300 font-mono text-[10px] uppercase block">
+                  <span className="text-emerald-300 font-mono text-2xs uppercase block">
                     Mester-prompt (tydelig motiv, lys, miljø og utsnitt):
                   </span>
                   <p className="text-zinc-100 leading-relaxed">«{item.strong}»</p>

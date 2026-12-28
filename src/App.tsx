@@ -1104,7 +1104,7 @@ const ScopedWorkspace: React.FC = () => {
   };
 
   if (moving) {
-    return <div className="min-h-screen bg-[#07080C] text-zinc-500 text-sm flex items-center justify-center">Flytter bildene dine…</div>;
+    return <div className="min-h-screen bg-[#07080C] text-zinc-400 text-sm flex items-center justify-center">Flytter bildene dine…</div>;
   }
   if (enabled && !userId && !asGuest) {
     return (

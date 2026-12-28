@@ -28,7 +28,7 @@ const Row: React.FC<{ label: string; hint?: string; onClick: () => void }> = ({ 
         <span className="block text-base font-medium text-white">{label}</span>
         {hint && <span className="block text-sm text-zinc-400">{hint}</span>}
       </span>
-      <ChevronRight aria-hidden className="w-5 h-5 shrink-0 text-zinc-500" />
+      <ChevronRight aria-hidden className="w-5 h-5 shrink-0 text-zinc-400" />
     </button>
   </li>
 );

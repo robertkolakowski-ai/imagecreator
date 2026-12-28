@@ -71,7 +71,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
           </p>
           <div>
             <div className="relative order-first lg:order-none w-full lg:w-64">
-              <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 placeholder="Søk i bildene"

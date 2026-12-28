@@ -649,7 +649,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
                 value={wordsPrompt}
                 onChange={(e) => setWordsPrompt(e.target.value)}
                 placeholder="For eksempel: fjern bilen til venstre"
-                className="w-full bg-[#111420] border border-white/10 rounded-xl p-3 text-sm text-zinc-100 placeholder:text-zinc-500 resize-none"
+                className="w-full bg-[#111420] border border-white/10 rounded-xl p-3 text-sm text-zinc-100 placeholder:text-zinc-400 resize-none"
               />
             </label>
             <div className="flex flex-wrap gap-1.5">
@@ -749,11 +749,11 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
                 value={inpaintPromptNo}
                 onChange={(e) => setInpaintPromptNo(e.target.value)}
                 placeholder="F.eks. «Fjern dette objektet naturlig» eller «Bytt skjorten til en mørk dressjakke»..."
-                className="w-full bg-[#111420] border border-white/10 rounded-xl p-2.5 text-xs text-zinc-100 placeholder:text-zinc-500 resize-none"
+                className="w-full bg-[#111420] border border-white/10 rounded-xl p-2.5 text-xs text-zinc-100 placeholder:text-zinc-400 resize-none"
               />
 
               <div className="space-y-1">
-                <span className="text-[10px] text-zinc-500 block">
+                <span className="text-2xs text-zinc-400 block">
                   Hurtigvalg:
                 </span>
                 <div className="flex flex-wrap gap-1.5">
@@ -761,7 +761,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
                     <button
                       key={s}
                       onClick={() => setInpaintPromptNo(s)}
-                      className="text-[10px] px-2 py-1 rounded-lg bg-[#111420] hover:bg-indigo-500/20 border border-white/[0.07] text-zinc-300 text-left"
+                      className="text-2xs px-2 py-1 rounded-lg bg-[#111420] hover:bg-indigo-500/20 border border-white/[0.07] text-zinc-300 text-left"
                     >
                       {s}
                     </button>
@@ -805,7 +805,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
                 <Scissors className="w-4 h-4 text-indigo-400" />
                 <span>Fjern eller bytt bakgrunn</span>
               </div>
-              <p className="text-[11px] text-zinc-300 leading-relaxed">
+              <p className="text-2xs text-zinc-300 leading-relaxed">
                 Motivet klippes ut, og du kan velge en ny bakgrunn etterpå. Gratis, eller ca. 2 øre og raskere med fal.ai-nøkkel.
               </p>
             </div>
@@ -863,7 +863,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
                       e.preventDefault();
                       void saveMedia(e.currentTarget.href, `utklippet-${item.seed}.png`);
                     }}
-                    className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-2"
+                    className="w-full py-2.5 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold flex items-center justify-center gap-2"
                   >
                     <Download className="w-4 h-4" />
                     <span>Lagre bildet</span>
@@ -901,7 +901,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
 
             {/* 1. Film Stock LUTs */}
             <div>
-              <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-2">
+              <label className="block text-2xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
                 Fargestil
               </label>
               <div className="grid grid-cols-2 gap-1.5">
@@ -920,7 +920,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
                       <div className="text-xs font-medium truncate">
                         {lut.label}
                       </div>
-                      <div className="text-[10px] text-zinc-500 truncate">
+                      <div className="text-2xs text-zinc-400 truncate">
                         {lut.subtitle}
                       </div>
                     </button>
@@ -932,7 +932,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
             <MoreOptions title="Flere valg" hint="Lysstyrke, korn, tekst, 4K, filtype">
             {/* 2. Eksponering, Kontrast, Fargevarme & Skarphet */}
             <div className="space-y-3 pt-2 border-t border-white/[0.06]">
-              <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+              <label className="block text-2xs font-semibold uppercase tracking-wider text-zinc-400">
                 Tone, Skarphet & Filmtekstur
               </label>
 
@@ -974,7 +974,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
 
             {/* 3. Plakat-tekst / Typografi */}
             <div className="space-y-2 pt-2 border-t border-white/[0.06]">
-              <label className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+              <label className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-zinc-400">
                 <Type className="w-3.5 h-3.5 text-indigo-400" />
                 <span>Valgfri Plakat-tekst / Kampanjetittel</span>
               </label>
@@ -985,13 +985,13 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
                   setAdj((p) => ({ ...p, overlayText: e.target.value }))
                 }
                 placeholder="Skriv tekst som brennes inn ved eksport..."
-                className="w-full bg-[#10131D] border border-white/[0.08] rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-indigo-500/60"
+                className="w-full bg-[#10131D] border border-white/[0.08] rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:border-indigo-500/60"
               />
             </div>
 
             {/* 4. Super-Resolution Oppskalering & Format */}
             <div className="space-y-3 pt-2 border-t border-white/[0.06]">
-              <label className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+              <label className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-zinc-400">
                 <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
                 <span>Oppskalering & Filformat</span>
               </label>
@@ -1027,7 +1027,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
                   <button
                     key={f.mime}
                     onClick={() => setExportFormat(f.mime)}
-                    className={`py-1.5 px-2 rounded-lg text-[11px] font-mono border transition-all ${
+                    className={`py-1.5 px-2 rounded-lg text-2xs font-mono border transition-all ${
                       exportFormat === f.mime
                         ? 'bg-white/10 border-white/30 text-white'
                         : 'bg-[#10131D] border-white/[0.06] text-zinc-400'

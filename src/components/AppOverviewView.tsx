@@ -272,7 +272,7 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
         }`}
       >
         {/* Programvindu-topplinje (ekte skjermbilde-ramme) */}
-        <div className="h-8 px-3 bg-[#0E111B] border-b border-white/[0.08] flex items-center justify-between text-[10px]">
+        <div className="h-8 px-3 bg-[#0E111B] border-b border-white/[0.08] flex items-center justify-between text-2xs">
           <div className="flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-rose-500/75" />
             <span className="w-2.5 h-2.5 rounded-full bg-amber-400/75" />
@@ -305,7 +305,7 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
 
         {/* === SKJERMBILDE 1: SKAPERSTUDIO === */}
         {chapterId === 'studio' && (
-          <div className="p-3 grid grid-cols-12 gap-2.5 bg-[#07080C] text-[10px]">
+          <div className="p-3 grid grid-cols-12 gap-2.5 bg-[#07080C] text-2xs">
             {/* ① Venstre kamerapanel */}
             <div
               onClick={() => setPin('studio', 1)}
@@ -314,7 +314,7 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
               )}`}
             >
               <PinBadge n={1} className="absolute -top-2 -left-2" />
-              <div className="text-[9px] font-mono uppercase text-indigo-300">
+              <div className="text-2xs font-mono uppercase text-indigo-300">
                 Kamera & Sjanger
               </div>
               <div className="p-1.5 rounded-lg border border-dashed border-indigo-400/40 bg-indigo-500/10 text-indigo-200 flex items-center gap-1.5">
@@ -335,7 +335,7 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
                   • Kunst / 3D
                 </span>
               </div>
-              <div className="flex justify-between text-[9px] font-mono text-zinc-400 pt-1 border-t border-white/5">
+              <div className="flex justify-between text-2xs font-mono text-zinc-400 pt-1 border-t border-white/5">
                 <span>Format: 16:9 Kino</span>
                 <span className="text-emerald-400">0,00 kr</span>
               </div>
@@ -356,7 +356,7 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
                   alt="Lag et nytt bilde eksempelbilde fra Trollstigen"
                   className="w-full h-full object-cover"
                 />
-                <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/75 border border-white/15 font-mono text-[9px] text-zinc-200">
+                <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/75 border border-white/15 font-mono text-2xs text-zinc-200">
                   1344×768 · 35mm f/1.8 · FLUX
                 </div>
               </div>
@@ -401,10 +401,10 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
               >
                 <PinBadge n={4} className="absolute -top-2 -left-2" />
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-[9px] font-mono text-emerald-300">
+                  <span className="text-2xs font-mono text-emerald-300">
                     Prompt-Coach: 92/100 (Sterk beskrivelse)
                   </span>
-                  <span className="text-[9px] text-indigo-300">
+                  <span className="text-2xs text-indigo-300">
                     ✨ Forbedre automatisk
                   </span>
                 </div>
@@ -423,7 +423,7 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
 
         {/* === SKJERMBILDE 2: LINKEDIN STUDIO === */}
         {chapterId === 'linkedin' && (
-          <div className="p-3 grid grid-cols-12 gap-2.5 bg-[#07080C] text-[10px]">
+          <div className="p-3 grid grid-cols-12 gap-2.5 bg-[#07080C] text-2xs">
             <div className="col-span-12 sm:col-span-5 space-y-2">
               {/* ① Kildebilde */}
               <div
@@ -443,7 +443,7 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
                     <div className="font-semibold text-white">
                       Eget mobilfoto lastet opp
                     </div>
-                    <div className="text-[9px] text-emerald-300">
+                    <div className="text-2xs text-emerald-300">
                       ✓ Ansiktet ditt låses 100 % med FLUX Kontext
                     </div>
                   </div>
@@ -494,7 +494,7 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
                     alt="LinkedIn toppbanner 1584x396"
                     className="w-full h-full object-cover opacity-80"
                   />
-                  <span className="absolute bottom-1.5 right-2 px-1.5 py-0.5 rounded bg-black/70 text-[9px] font-mono text-zinc-200">
+                  <span className="absolute bottom-1.5 right-2 px-1.5 py-0.5 rounded bg-black/70 text-2xs font-mono text-zinc-200">
                     Toppbanner 1584×396 px
                   </span>
                 </div>
@@ -526,13 +526,13 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
                   <div className="font-bold text-white text-xs">
                     Kari Nordmann
                   </div>
-                  <div className="text-[9px] text-zinc-400">
+                  <div className="text-2xs text-zinc-400">
                     Produktleder · AI & Digitalisering · Oslo
                   </div>
                 </div>
               </div>
 
-              <div className="p-2 rounded-xl bg-[#0D101A] border border-white/5 flex items-center justify-between text-[9px] font-mono text-emerald-300">
+              <div className="p-2 rounded-xl bg-[#0D101A] border border-white/5 flex items-center justify-between text-2xs font-mono text-emerald-300">
                 <span>Øyelinje på 38 % (Optimal blikkontakt)</span>
                 <span>Zoom: 1.12x · Klar for LinkedIn</span>
               </div>
@@ -542,7 +542,7 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
 
         {/* === SKJERMBILDE 3: MØRKEROM, PENSEL & BAKGRUNNSFJERNER === */}
         {chapterId === 'darkroom' && (
-          <div className="p-3 space-y-2.5 bg-[#07080C] text-[10px]">
+          <div className="p-3 space-y-2.5 bg-[#07080C] text-2xs">
             {/* ① De 3 verktøyfanene øverst */}
             <div
               onClick={() => setPin('darkroom', 1)}
@@ -562,7 +562,7 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
                   ✂️ Fjern Bakgrunn
                 </span>
               </div>
-              <span className="text-[9px] font-mono text-indigo-300 pr-2">
+              <span className="text-2xs font-mono text-indigo-300 pr-2">
                 Piksel-lås utenfor penselen: PÅ
               </span>
             </div>
@@ -585,11 +585,11 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
                 <div
                   className="absolute bottom-3 left-1/4 right-1/4 h-14 rounded-full bg-violet-500/55 blur-[4px] border border-violet-300/70 flex items-center justify-center"
                 >
-                  <span className="text-[9px] font-mono font-semibold text-white drop-shadow">
+                  <span className="text-2xs font-mono font-semibold text-white drop-shadow">
                     Malt med pensel
                   </span>
                 </div>
-                <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-black/75 text-[8px] font-mono text-emerald-300">
+                <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-black/75 text-2xs font-mono text-emerald-300">
                   Ansikt 100 % urørt
                 </span>
               </div>
@@ -606,7 +606,7 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
                 }}
               >
                 <PinBadge n={3} className="absolute top-2 left-2" />
-                <div className="ml-auto px-1.5 py-0.5 rounded bg-black/80 text-[8px] font-mono text-indigo-200">
+                <div className="ml-auto px-1.5 py-0.5 rounded bg-black/80 text-2xs font-mono text-indigo-200">
                   BiRefNet Utklippet PNG
                 </div>
                 <img
@@ -615,10 +615,10 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
                   className="w-24 h-24 mx-auto rounded-2xl object-cover shadow-2xl border border-white/20"
                 />
                 <div className="flex justify-center gap-1">
-                  <span className="px-1.5 py-0.5 rounded bg-black/80 text-[8px] text-white border border-indigo-400">
+                  <span className="px-1.5 py-0.5 rounded bg-black/80 text-2xs text-white border border-indigo-400">
                     Gjennomsiktig
                   </span>
-                  <span className="px-1.5 py-0.5 rounded bg-white text-[8px] text-zinc-900 font-semibold">
+                  <span className="px-1.5 py-0.5 rounded bg-white text-2xs text-zinc-900 font-semibold">
                     Ren Hvit
                   </span>
                 </div>
@@ -634,14 +634,14 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
                 <PinBadge n={4} className="absolute -top-2 -left-2" />
                 <div className="space-y-1.5">
                   <div className="font-semibold text-white">Farge & 4K Print</div>
-                  <div className="p-1.5 rounded bg-indigo-500/20 border border-indigo-400/40 text-indigo-100 text-[9px]">
+                  <div className="p-1.5 rounded bg-indigo-500/20 border border-indigo-400/40 text-indigo-100 text-2xs">
                     LUT: Kodak Portra 400
                   </div>
-                  <div className="text-[9px] text-zinc-400 font-mono">
+                  <div className="text-2xs text-zinc-400 font-mono">
                     Eksponering: +8 · Skarphet: +24
                   </div>
                 </div>
-                <div className="mt-2 py-1.5 px-2 rounded-lg bg-gradient-to-r from-indigo-500 to-violet-600 text-white font-semibold text-center text-[9px]">
+                <div className="mt-2 py-1.5 px-2 rounded-lg bg-gradient-to-r from-indigo-500 to-violet-600 text-white font-semibold text-center text-2xs">
                   Last ned 4K (3840px)
                 </div>
               </div>
@@ -651,7 +651,7 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
 
         {/* === SKJERMBILDE 4: VIDEO STUDIO === */}
         {chapterId === 'video' && (
-          <div className="p-3 grid grid-cols-12 gap-2.5 bg-[#07080C] text-[10px]">
+          <div className="p-3 grid grid-cols-12 gap-2.5 bg-[#07080C] text-2xs">
             <div className="col-span-12 sm:col-span-5 space-y-2">
               {/* ① Videomotorer */}
               <div
@@ -664,17 +664,17 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
                 <div className="font-semibold text-white">1. Velg Videomotor</div>
                 <div className="p-1.5 rounded-lg bg-indigo-500/20 border border-indigo-400/50 flex items-center justify-between">
                   <span className="text-white font-medium">Kino-Kameramotor HD</span>
-                  <span className="text-[8px] font-mono bg-emerald-500/20 text-emerald-300 px-1.5 rounded">
+                  <span className="text-2xs font-mono bg-emerald-500/20 text-emerald-300 px-1.5 rounded">
                     0,00 kr
                   </span>
                 </div>
                 <div className="p-1.5 rounded-lg bg-[#090B11] flex items-center justify-between text-zinc-300">
                   <span>LTX-Video AI (ZeroGPU)</span>
-                  <span className="text-[8px] font-mono text-emerald-300">0,00 kr</span>
+                  <span className="text-2xs font-mono text-emerald-300">0,00 kr</span>
                 </div>
                 <div className="p-1.5 rounded-lg bg-[#090B11] flex items-center justify-between text-zinc-300">
                   <span>Kling 2.6 Pro (Ansikt/Mennesker)</span>
-                  <span className="text-[8px] font-mono text-indigo-300">~3,50 kr</span>
+                  <span className="text-2xs font-mono text-indigo-300">~3,50 kr</span>
                 </div>
               </div>
 
@@ -689,7 +689,7 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
                 <div className="font-semibold text-white">
                   2. Kamerabane & Atmosfære
                 </div>
-                <div className="text-[9px] text-indigo-200">
+                <div className="text-2xs text-indigo-200">
                   ✓ Rolig zoom inn · + Nordisk Snødrev
                 </div>
               </div>
@@ -718,7 +718,7 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
                       <div className="text-white font-semibold">
                         00:05 HD Loop · 30 fps
                       </div>
-                      <div className="text-[9px] text-emerald-300 font-mono">
+                      <div className="text-2xs text-emerald-300 font-mono">
                         Klar til nedlasting (.mp4 / .webm)
                       </div>
                     </div>
@@ -734,8 +734,8 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
 
         {/* === SKJERMBILDE 5: DE 6 AI-AGENTENE UNDER PANSERET === */}
         {chapterId === 'agents' && (
-          <div className="p-4 bg-[#07080C] space-y-3 text-[10px]">
-            <div className="text-[10px] font-mono text-zinc-400 flex items-center justify-between">
+          <div className="p-4 bg-[#07080C] space-y-3 text-2xs">
+            <div className="text-2xs font-mono text-zinc-400 flex items-center justify-between">
               <span>DIN NORSKE TEKST INN: «Portrett ved Operaen i Oslo i blåtime»</span>
               <span className="text-emerald-400">Behandlingstid: ~0,2 sek</span>
             </div>
@@ -748,11 +748,11 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
                 )}`}
               >
                 <PinBadge n={1} className="absolute -top-2 -left-2" />
-                <div className="font-mono text-[9px] text-indigo-300">
+                <div className="font-mono text-2xs text-indigo-300">
                   NODE 1–2 · SPRÅK & STED
                 </div>
                 <div className="font-semibold text-white">Norsk Stedsnavn-tolk</div>
-                <p className="text-[9px] text-zinc-400 leading-relaxed">
+                <p className="text-2xs text-zinc-400 leading-relaxed">
                   Oversetter norsk og vet at «Operaen i Oslo» har hvit skrå Carrara-marmor og glass ved vannkanten i Bjørvika.
                 </p>
               </div>
@@ -764,11 +764,11 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
                 )}`}
               >
                 <PinBadge n={2} className="absolute -top-2 -left-2" />
-                <div className="font-mono text-[9px] text-indigo-300">
+                <div className="font-mono text-2xs text-indigo-300">
                   NODE 3 · FOTO-REGISSØR
                 </div>
                 <div className="font-semibold text-white">Optikk & Lysfysikk</div>
-                <p className="text-[9px] text-zinc-400 leading-relaxed">
+                <p className="text-2xs text-zinc-400 leading-relaxed">
                   Velger 85mm f/1.4 portrettobjektiv, kremet bakgrunnsuskarphet, ekte hudporer og arktisk blåtime-lys.
                 </p>
               </div>
@@ -780,11 +780,11 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
                 )}`}
               >
                 <PinBadge n={3} className="absolute -top-2 -left-2" />
-                <div className="font-mono text-[9px] text-indigo-300">
+                <div className="font-mono text-2xs text-indigo-300">
                   NODE 4 · KVALITETSVAKT
                 </div>
                 <div className="font-semibold text-white">Anti-AI Sikkerhetsfilter</div>
-                <p className="text-[9px] text-zinc-400 leading-relaxed">
+                <p className="text-2xs text-zinc-400 leading-relaxed">
                   Blokkerer voks-aktig plastikkhud, feil på hender/fingre, rare artefakter og uønskede vannmerker.
                 </p>
               </div>
@@ -796,11 +796,11 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
                 )}`}
               >
                 <PinBadge n={4} className="absolute -top-2 -left-2" />
-                <div className="font-mono text-[9px] text-emerald-300">
+                <div className="font-mono text-2xs text-emerald-300">
                   NODE 5–6 · MODELL-RUTER
                 </div>
                 <div className="font-semibold text-white">Riktig AI-motor hver gang</div>
-                <p className="text-[9px] text-zinc-400 leading-relaxed">
+                <p className="text-2xs text-zinc-400 leading-relaxed">
                   Ruter automatisk til FLUX Pro/Schnell (foto), FLUX Kontext (eget bilde) eller Ideogram 4.6 (tekst/plakat).
                 </p>
               </div>
@@ -897,9 +897,9 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
                   <div>
                     <div className="text-xs font-semibold text-white flex items-center justify-between gap-1">
                       <span>{goal.title}</span>
-                      <ArrowRight className="w-3.5 h-3.5 text-zinc-500 group-hover:text-indigo-300 group-hover:translate-x-0.5 transition-all shrink-0" />
+                      <ArrowRight className="w-3.5 h-3.5 text-zinc-400 group-hover:text-indigo-300 group-hover:translate-x-0.5 transition-all shrink-0" />
                     </div>
-                    <p className="text-[11px] text-zinc-400 mt-0.5">{goal.how}</p>
+                    <p className="text-2xs text-zinc-400 mt-0.5">{goal.how}</p>
                   </div>
                 </button>
               );
@@ -944,10 +944,10 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[11px] font-mono uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-indigo-500/20 text-indigo-300">
+                    <span className="text-2xs font-mono uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-indigo-500/20 text-indigo-300">
                       {ch.badge}
                     </span>
-                    <span className="text-[11px] font-mono text-emerald-400">
+                    <span className="text-2xs font-mono text-emerald-400">
                       {ch.costNote}
                     </span>
                   </div>
@@ -978,7 +978,7 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
                           }`}
                         >
                           <span
-                            className={`w-5 h-5 rounded-full font-mono text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5 ${
+                            className={`w-5 h-5 rounded-full font-mono text-2xs font-bold flex items-center justify-center shrink-0 mt-0.5 ${
                               selected
                                 ? 'bg-indigo-500 text-white'
                                 : 'bg-white/10 text-zinc-300'
@@ -990,7 +990,7 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
                             <div className="text-xs font-semibold text-white">
                               {st.title}
                             </div>
-                            <p className="text-[11px] text-zinc-400 leading-relaxed mt-0.5">
+                            <p className="text-2xs text-zinc-400 leading-relaxed mt-0.5">
                               {st.desc}
                             </p>
                           </div>
@@ -1107,13 +1107,13 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
             <div className="rounded-2xl bg-[#080A11] border border-indigo-400/25 p-4 space-y-2">
-              <div className="font-mono text-[10px] text-indigo-300 uppercase">
+              <div className="font-mono text-2xs text-indigo-300 uppercase">
                 LAG 1 · DIN NETTLESER (src/)
               </div>
               <div className="font-bold text-white text-sm">
                 Brukergrensesnitt, Canvas & Lokal Database
               </div>
-              <ul className="space-y-1 text-[11px] text-zinc-400">
+              <ul className="space-y-1 text-2xs text-zinc-400">
                 <li className="flex items-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
                   <span>Norsk Prompt-Coach & optisk piksel-analyse i sanntid</span>
@@ -1130,13 +1130,13 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
             </div>
 
             <div className="rounded-2xl bg-[#080A11] border border-violet-400/25 p-4 space-y-2">
-              <div className="font-mono text-[10px] text-violet-300 uppercase">
+              <div className="font-mono text-2xs text-violet-300 uppercase">
                 LAG 2 · AGENT-HJERNE & API (agents/ + api/)
               </div>
               <div className="font-bold text-white text-sm">
                 6-Noders Multi-Agent Graf & 7 Serverless API-er
               </div>
-              <ul className="space-y-1 text-[11px] text-zinc-400">
+              <ul className="space-y-1 text-2xs text-zinc-400">
                 <li className="flex items-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-violet-400 shrink-0" />
                   <span>Norsk → Engelsk fagoversettelse + norske landemerker</span>
@@ -1153,13 +1153,13 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
             </div>
 
             <div className="rounded-2xl bg-[#080A11] border border-emerald-400/25 p-4 space-y-2">
-              <div className="font-mono text-[10px] text-emerald-300 uppercase">
+              <div className="font-mono text-2xs text-emerald-300 uppercase">
                 LAG 3 · SKY- & AI-MOTORER (Gratis + Pro)
               </div>
               <div className="font-bold text-white text-sm">
                 Automatisk fallback-kjede uten nedetid
               </div>
-              <ul className="space-y-1 text-[11px] text-zinc-400">
+              <ul className="space-y-1 text-2xs text-zinc-400">
                 <li className="flex items-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                   <span>Gratis (0 kr): FLUX Schnell, Kontext, BiRefNet & LTX ZeroGPU</span>
@@ -1183,7 +1183,7 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
             <h3 className="text-base font-bold text-white">
               Kart over appen – hvor finner jeg hva?
             </h3>
-            <span className="text-[11px] font-mono text-zinc-400">
+            <span className="text-2xs font-mono text-zinc-400">
               Trykk på et kort for å åpne siden
             </span>
           </div>
@@ -1257,9 +1257,9 @@ export const AppOverviewView: React.FC<AppOverviewViewProps> = ({
                       <Icon className="w-4 h-4 text-indigo-400" />
                       {card.name}
                     </span>
-                    <ArrowRight className="w-3.5 h-3.5 text-zinc-600 group-hover:text-indigo-300 transition" />
+                    <ArrowRight className="w-3.5 h-3.5 text-zinc-400 group-hover:text-indigo-300 transition" />
                   </div>
-                  <p className="text-[11px] text-zinc-400 leading-relaxed">
+                  <p className="text-2xs text-zinc-400 leading-relaxed">
                     {card.desc}
                   </p>
                 </button>

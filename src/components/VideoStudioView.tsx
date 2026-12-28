@@ -146,17 +146,18 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
                   }`}
                 >
                   <div className="text-xs font-medium">{mp.label}</div>
-                  <div className="text-[10px] text-zinc-400">{mp.subtitle}</div>
+                  <div className="text-2xs text-zinc-400">{mp.subtitle}</div>
                 </button>
               );
             })}
           </div>
 
           <div>
-            <label className="block text-[11px] text-zinc-400 mb-1">
+            <label className="block text-2xs text-zinc-400 mb-1">
               Beskriv bevegelsen (brukes av AI-video)
             </label>
             <textarea
+              aria-label="Beskriv bevegelsen"
               rows={2}
               value={motionPromptNo}
               onChange={(e) => setMotionPromptNo(e.target.value)}
@@ -166,7 +167,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
 
           {/* Atmosfære-effekter */}
           <div>
-            <label className="block text-[11px] text-zinc-400 mb-1.5">
+            <label className="block text-2xs text-zinc-400 mb-1.5">
               Vær i bildet (brukes av gratisvideoen)
             </label>
             <div className="grid grid-cols-4 gap-1.5">
@@ -181,7 +182,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
                   onClick={() =>
                     setAtmosphere(at.id as AtmosphereParticleEffect)
                   }
-                  className={`py-1.5 rounded-lg text-[11px] border transition ${
+                  className={`py-1.5 rounded-lg text-2xs border transition ${
                     atmosphere === at.id
                       ? 'bg-indigo-500/25 border-indigo-400 text-white'
                       : 'bg-[#090B11] border-white/[0.07] text-zinc-400'

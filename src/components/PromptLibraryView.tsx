@@ -217,7 +217,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
       <div className="rounded-2xl border border-white/[0.08] bg-gradient-to-br from-[#101423] via-[#0D101B] to-[#090B12] p-5 sm:p-6">
         <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
           <div className="max-lg:hidden space-y-2 max-w-3xl">
-            <div className="inline-flex items-center gap-2 text-[11px] font-mono uppercase tracking-wider px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+            <div className="inline-flex items-center gap-2 text-2xs font-mono uppercase tracking-wider px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
               <BookOpen className="w-3.5 h-3.5" />
               <span>{t('Finn en idé', 'Prompt library')}</span>
             </div>
@@ -234,16 +234,16 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
               )}
             </p>
             <div className="flex flex-wrap gap-2 pt-1">
-              <span className="text-[11px] font-mono px-2 py-1 rounded-lg bg-white/[0.05] border border-white/[0.08] text-zinc-300">
+              <span className="text-2xs font-mono px-2 py-1 rounded-lg bg-white/[0.05] border border-white/[0.08] text-zinc-300">
                 {PROMPT_LIBRARY_STATS.total} {t('prompter', 'prompts')}
               </span>
-              <span className="text-[11px] font-mono px-2 py-1 rounded-lg bg-white/[0.05] border border-white/[0.08] text-zinc-300">
+              <span className="text-2xs font-mono px-2 py-1 rounded-lg bg-white/[0.05] border border-white/[0.08] text-zinc-300">
                 {PROMPT_LIBRARY_STATS.image} {t('bilde', 'image')}
               </span>
-              <span className="text-[11px] font-mono px-2 py-1 rounded-lg bg-white/[0.05] border border-white/[0.08] text-zinc-300">
+              <span className="text-2xs font-mono px-2 py-1 rounded-lg bg-white/[0.05] border border-white/[0.08] text-zinc-300">
                 {PROMPT_LIBRARY_STATS.video} {t('video', 'video')}
               </span>
-              <span className="text-[11px] font-mono px-2 py-1 rounded-lg bg-white/[0.05] border border-white/[0.08] text-zinc-300">
+              <span className="text-2xs font-mono px-2 py-1 rounded-lg bg-white/[0.05] border border-white/[0.08] text-zinc-300">
                 {PROMPT_CATEGORIES.length} {t('kategorier', 'categories')}
               </span>
             </div>
@@ -260,7 +260,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
               <button
                 key={l.id}
                 onClick={() => setLang(l.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
+                className={`min-w-11 px-3 py-1.5 rounded-lg text-xs font-medium transition ${
                   lang === l.id
                     ? 'bg-indigo-500/25 text-white ring-1 ring-indigo-400/40'
                     : 'text-zinc-400 hover:text-zinc-200'
@@ -274,7 +274,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
 
         {/* Search */}
         <div className="mt-4 relative">
-          <Search className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             ref={searchRef}
             value={query}
@@ -283,12 +283,12 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
               'Søk på norsk eller engelsk … f.eks. «portrett», «headshot», «produktfoto», «drone»  ( / )',
               'Search in Norwegian or English … e.g. "portrett", "headshot", "produktfoto", "drone"  ( / )'
             )}
-            className="w-full bg-[#090B11] border border-white/[0.08] focus:border-indigo-400/60 rounded-xl pl-10 pr-10 py-3 text-sm text-zinc-100 placeholder:text-zinc-500 outline-none transition"
+            className="w-full bg-[#090B11] border border-white/[0.08] focus:border-indigo-400/60 rounded-xl pl-10 pr-10 py-3 text-sm text-zinc-100 placeholder:text-zinc-400 outline-none transition"
           />
           {query && (
             <button
               onClick={() => setQuery('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-zinc-500 hover:text-white hover:bg-white/[0.06] transition"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.06] transition"
               aria-label={t('Tøm søk', 'Clear search')}
             >
               <X className="w-4 h-4" />
@@ -341,7 +341,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
               >
                 <Icon className="w-3.5 h-3.5" />
                 <span>{m.label}</span>
-                <span className="font-mono text-[10px] opacity-70">
+                <span className="font-mono text-2xs opacity-90">
                   {m.count}
                 </span>
               </button>
@@ -389,7 +389,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                 }`}
               >
                 {lang === 'no' ? c.labelNo : c.labelEn}
-                <span className="ml-1.5 font-mono text-[10px] opacity-70">
+                <span className="ml-1.5 font-mono text-2xs opacity-90">
                   {count}
                 </span>
               </button>
@@ -401,6 +401,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <div className="relative">
             <select
+              aria-label={t('Sjanger', 'Genre')}
               value={genre}
               onChange={(e) => setGenre(e.target.value)}
               className="appearance-none bg-[#090B11] border border-white/[0.08] rounded-xl pl-3 pr-8 py-2 text-xs text-zinc-200 outline-none focus:border-indigo-400/60"
@@ -412,11 +413,12 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                 </option>
               ))}
             </select>
-            <ChevronDown className="w-3.5 h-3.5 text-zinc-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <ChevronDown className="w-3.5 h-3.5 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
 
           <div className="relative">
             <select
+              aria-label={t('Nivå', 'Level')}
               value={difficulty}
               onChange={(e) => setDifficulty(e.target.value)}
               className="appearance-none bg-[#090B11] border border-white/[0.08] rounded-xl pl-3 pr-8 py-2 text-xs text-zinc-200 outline-none focus:border-indigo-400/60"
@@ -428,11 +430,12 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                 {DIFFICULTY_LABEL.avansert[lang]}
               </option>
             </select>
-            <ChevronDown className="w-3.5 h-3.5 text-zinc-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <ChevronDown className="w-3.5 h-3.5 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
 
           <div className="relative">
             <select
+              aria-label={t('Sortering', 'Sort')}
               value={sort}
               onChange={(e) =>
                 setSort(e.target.value as 'relevance' | 'title' | 'difficulty')
@@ -447,7 +450,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                 {t('Sortering: Enkel → Avansert', 'Sort: Easy → Advanced')}
               </option>
             </select>
-            <ChevronDown className="w-3.5 h-3.5 text-zinc-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <ChevronDown className="w-3.5 h-3.5 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
 
           {hasActiveFilters && (
@@ -460,7 +463,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
             </button>
           )}
 
-          <span className="ml-auto text-xs text-zinc-500 font-mono">
+          <span className="ml-auto text-xs text-zinc-400 font-mono">
             {results.length} / {PROMPT_LIBRARY_STATS.total}
           </span>
         </div>
@@ -469,11 +472,11 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
       {/* Results */}
       {results.length === 0 ? (
         <div className="rounded-2xl border border-white/[0.08] bg-[#0D101A] p-10 text-center space-y-3">
-          <Search className="w-8 h-8 text-zinc-600 mx-auto" />
+          <Search className="w-8 h-8 text-zinc-400 mx-auto" />
           <p className="text-sm text-zinc-300 font-medium">
             {t('Ingen treff', 'No results')}
           </p>
-          <p className="text-xs text-zinc-500 max-w-md mx-auto leading-relaxed">
+          <p className="text-xs text-zinc-400 max-w-md mx-auto leading-relaxed">
             {t(
               'Prøv et annet søkeord (norsk eller engelsk), eller nullstill filtrene. Tips: «portrett», «produktfoto», «drone», «mat», «logo».',
               'Try another search term (Norwegian or English), or reset filters. Tip: "portrett", "produktfoto", "drone", "mat", "logo".'
@@ -526,7 +529,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                 <div className="p-4 flex-1 flex flex-col gap-3">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span
-                      className={`inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded border backdrop-blur-md ${
+                      className={`inline-flex items-center gap-1 text-2xs font-mono px-1.5 py-0.5 rounded border backdrop-blur-md ${
                         item.mediaType === 'image'
                           ? 'bg-sky-500/20 text-sky-200 border-sky-400/30'
                           : 'bg-violet-500/20 text-violet-200 border-violet-400/30'
@@ -538,11 +541,11 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                         : t('Video', 'Video')}
                     </span>
                     <span
-                      className={`text-[10px] font-mono px-1.5 py-0.5 rounded border backdrop-blur-md ${DIFFICULTY_STYLE[item.difficulty]}`}
+                      className={`text-2xs font-mono px-1.5 py-0.5 rounded border backdrop-blur-md ${DIFFICULTY_STYLE[item.difficulty]}`}
                     >
                       {DIFFICULTY_LABEL[item.difficulty][lang]}
                     </span>
-                  <span className="text-[10px] text-zinc-400">{hasIndividualPreview(item) ? t("Eksempelbilde", "Example image") : t("Kategoriillustrasjon", "Category illustration")}</span>
+                  <span className="text-2xs text-zinc-400">{hasIndividualPreview(item) ? t("Eksempelbilde", "Example image") : t("Kategoriillustrasjon", "Category illustration")}</span>
                   <button
                     type="button"
                     onClick={() => toggleFavorite(item.id)}
@@ -563,7 +566,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                   <h3 className="text-sm font-semibold text-white leading-snug group-hover:text-indigo-200 transition">
                     {title}
                   </h3>
-                  <p className="text-[11px] text-zinc-500">
+                  <p className="text-2xs text-zinc-400">
                     {lang === 'no' ? item.categoryNo : item.categoryEn} ·{' '}
                     {lang === 'no' ? item.subcategoryNo : item.subcategoryEn}
                   </p>
@@ -577,7 +580,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                     <button
                       key={tag}
                       onClick={() => setQuery(tag)}
-                      className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/[0.05] border border-white/[0.07] text-zinc-400 hover:text-white hover:border-indigo-400/40 transition"
+                      className="text-2xs font-mono px-1.5 py-0.5 rounded bg-white/[0.05] border border-white/[0.07] text-zinc-400 hover:text-white hover:border-indigo-400/40 transition"
                     >
                       #{tag}
                     </button>
@@ -642,7 +645,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
               <div className="space-y-1 min-w-0">
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <span
-                    className={`inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded border ${
+                    className={`inline-flex items-center gap-1 text-2xs font-mono px-1.5 py-0.5 rounded border ${
                       selected.mediaType === 'image'
                         ? 'bg-sky-500/15 text-sky-300 border-sky-500/25'
                         : 'bg-violet-500/15 text-violet-300 border-violet-500/25'
@@ -653,18 +656,18 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                       : t('Video', 'Video')}
                   </span>
                   <span
-                    className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${DIFFICULTY_STYLE[selected.difficulty]}`}
+                    className={`text-2xs font-mono px-1.5 py-0.5 rounded border ${DIFFICULTY_STYLE[selected.difficulty]}`}
                   >
                     {DIFFICULTY_LABEL[selected.difficulty][lang]}
                   </span>
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/[0.05] border border-white/[0.08] text-zinc-400">
+                  <span className="text-2xs font-mono px-1.5 py-0.5 rounded bg-white/[0.05] border border-white/[0.08] text-zinc-400">
                     {selected.id}
                   </span>
                 </div>
                 <h2 className="text-base font-semibold text-white leading-snug">
                   {lang === 'no' ? selected.titleNo : selected.titleEn}
                 </h2>
-                <p className="text-[11px] text-zinc-500">
+                <p className="text-2xs text-zinc-400">
                   {lang === 'no' ? selected.categoryNo : selected.categoryEn} ·{' '}
                   {lang === 'no'
                     ? selected.subcategoryNo
@@ -701,9 +704,9 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {(selected.variables || []).map((v) => (
                       <label key={v.key} className="space-y-1 block">
-                        <span className="text-[11px] text-zinc-400">
+                        <span className="text-2xs text-zinc-400">
                           {lang === 'no' ? v.labelNo : v.labelEn}
-                          <span className="font-mono text-zinc-600">
+                          <span className="font-mono text-zinc-400">
                             {' '}
                             [{v.key}]
                           </span>
@@ -719,7 +722,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                           placeholder={
                             lang === 'no' ? v.exampleNo : v.exampleEn
                           }
-                          className="w-full bg-[#090B11] border border-white/[0.08] focus:border-indigo-400/60 rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-600 outline-none transition"
+                          className="w-full bg-[#090B11] border border-white/[0.08] focus:border-indigo-400/60 rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-400 outline-none transition"
                         />
                       </label>
                     ))}
@@ -733,7 +736,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                   <h3 className="text-xs font-semibold text-white">
                     {t('Ferdig prompt (forhåndsvisning)', 'Finished prompt (preview)')}
                   </h3>
-                  <span className="text-[10px] font-mono text-zinc-500 uppercase">
+                  <span className="text-2xs font-mono text-zinc-400 uppercase">
                     {lang}
                   </span>
                 </div>
@@ -759,32 +762,32 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                 </h3>
                 <div className="flex flex-wrap gap-1.5">
                   {selected.genre && (
-                    <span className="text-[11px] font-mono px-2 py-1 rounded-lg bg-indigo-500/15 text-indigo-200 border border-indigo-500/25">
+                    <span className="text-2xs font-mono px-2 py-1 rounded-lg bg-indigo-500/15 text-indigo-200 border border-indigo-500/25">
                       {selected.genre}
                     </span>
                   )}
                   {selected.recommendedTier && (
-                    <span className="text-[11px] font-mono px-2 py-1 rounded-lg bg-white/[0.05] border border-white/[0.08] text-zinc-300">
+                    <span className="text-2xs font-mono px-2 py-1 rounded-lg bg-white/[0.05] border border-white/[0.08] text-zinc-300">
                       {selected.recommendedTier}
                     </span>
                   )}
                   {selected.aspectRatio && (
-                    <span className="text-[11px] font-mono px-2 py-1 rounded-lg bg-white/[0.05] border border-white/[0.08] text-zinc-300">
+                    <span className="text-2xs font-mono px-2 py-1 rounded-lg bg-white/[0.05] border border-white/[0.08] text-zinc-300">
                       {selected.aspectRatio}
                     </span>
                   )}
                   {selected.lens && (
-                    <span className="text-[11px] font-mono px-2 py-1 rounded-lg bg-white/[0.05] border border-white/[0.08] text-zinc-300">
+                    <span className="text-2xs font-mono px-2 py-1 rounded-lg bg-white/[0.05] border border-white/[0.08] text-zinc-300">
                       {selected.lens}
                     </span>
                   )}
                   {selected.lighting && (
-                    <span className="text-[11px] font-mono px-2 py-1 rounded-lg bg-white/[0.05] border border-white/[0.08] text-zinc-300">
+                    <span className="text-2xs font-mono px-2 py-1 rounded-lg bg-white/[0.05] border border-white/[0.08] text-zinc-300">
                       {selected.lighting}
                     </span>
                   )}
                   {selected.specialistModel && (
-                    <span className="text-[11px] font-mono px-2 py-1 rounded-lg bg-white/[0.05] border border-white/[0.08] text-zinc-300">
+                    <span className="text-2xs font-mono px-2 py-1 rounded-lg bg-white/[0.05] border border-white/[0.08] text-zinc-300">
                       {selected.specialistModel}
                     </span>
                   )}
@@ -803,7 +806,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                   ).map((u) => (
                     <span
                       key={u}
-                      className="text-[11px] px-2 py-1 rounded-lg bg-white/[0.05] border border-white/[0.08] text-zinc-300"
+                      className="text-2xs px-2 py-1 rounded-lg bg-white/[0.05] border border-white/[0.08] text-zinc-300"
                     >
                       {u}
                     </span>
@@ -818,7 +821,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                           setQuery(tag);
                           setSelected(null);
                         }}
-                        className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/[0.05] border border-white/[0.07] text-zinc-400 hover:text-white transition"
+                        className="text-2xs font-mono px-1.5 py-0.5 rounded bg-white/[0.05] border border-white/[0.07] text-zinc-400 hover:text-white transition"
                       >
                         #{tag}
                       </button>
@@ -826,7 +829,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                   )}
                 </div>
                 {(selected.notesNo || selected.notesEn) && (
-                  <p className="text-[11px] text-zinc-500 leading-relaxed pt-1">
+                  <p className="text-2xs text-zinc-400 leading-relaxed pt-1">
                     {lang === 'no' ? selected.notesNo : selected.notesEn}
                   </p>
                 )}

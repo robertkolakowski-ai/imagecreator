@@ -585,7 +585,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                 onChange={(e) => setCustomClothes(e.target.value)}
                 aria-label="Beskriv klærne"
                 placeholder="For eksempel: grønn strikkegenser"
-                className="w-full bg-[#10131D] border border-white/10 focus:border-indigo-400 focus:outline-none rounded-xl px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500"
+                className="w-full bg-[#10131D] border border-white/10 focus:border-indigo-400 focus:outline-none rounded-xl px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-400"
               />
             )}
           </div>
@@ -606,7 +606,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
               value={extraNote}
               onChange={(e) => setExtraNote(e.target.value)}
               placeholder="For eksempel: litt varmere smil, uten slips"
-              className="w-full bg-[#10131D] border border-white/10 focus:border-indigo-400 focus:outline-none rounded-xl px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 resize-none"
+              className="w-full bg-[#10131D] border border-white/10 focus:border-indigo-400 focus:outline-none rounded-xl px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-400 resize-none"
             />
           </label>
 
@@ -619,7 +619,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                     key={m.id}
                     type="button"
                     onClick={() => toggleMicro(m.id)}
-                    className={`text-[11px] px-2.5 py-1 rounded-lg border transition flex items-center gap-1 ${
+                    className={`text-2xs px-2.5 py-1 rounded-lg border transition flex items-center gap-1 ${
                       active
                         ? 'bg-indigo-500/25 border-indigo-400 text-white'
                         : 'bg-[#090B11] border-white/[0.07] text-zinc-400 hover:text-zinc-200'
@@ -636,14 +636,14 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
             {(extraNote.trim().length > 0 ||
               Object.values(activeMicroIds).some(Boolean)) && (
               <div className="rounded-xl bg-indigo-500/[0.08] border border-indigo-400/25 px-3 py-2 space-y-1.5">
-                <span className="block text-[11px] font-semibold text-indigo-200">
+                <span className="block text-2xs font-semibold text-indigo-200">
                   Slik forstås beskjeden din:
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   {liveIntentPreview.detectedActionsNo.map((act) => (
                     <span
                       key={act}
-                      className="text-[10px] px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/30 text-emerald-200"
+                      className="text-2xs px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/30 text-emerald-200"
                     >
                       ✓ {act}
                     </span>
@@ -750,14 +750,14 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
               {headshotHistory.length > 0 && (
                 <div className="pt-2 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[11px] text-zinc-400 flex items-center gap-1 mr-1">
+                    <span className="text-2xs text-zinc-400 flex items-center gap-1 mr-1">
                       <Layers className="w-3.5 h-3.5 text-indigo-400" />
                       Dine utkast:
                     </span>
                     <button
                       type="button"
                       onClick={() => setActiveHistoryIdx(-1)}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] border transition ${
+                      className={`px-2.5 py-1 rounded-lg text-2xs border transition ${
                         activeHistoryIdx === -1
                           ? 'bg-zinc-700 border-zinc-400 text-white'
                           : 'bg-[#080A11] border-white/10 text-zinc-400 hover:text-white'
@@ -770,7 +770,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                         key={h.id}
                         type="button"
                         onClick={() => setActiveHistoryIdx(idx)}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] border transition ${
+                        className={`px-2.5 py-1 rounded-lg text-2xs border transition ${
                           activeHistoryIdx === idx
                             ? 'bg-indigo-600 border-indigo-400 text-white font-semibold'
                             : 'bg-[#080A11] border-white/10 text-zinc-300 hover:text-white'
@@ -784,7 +784,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
               )}
 
               <MoreOptions title="Juster hud og blikk" hint="Virker med en gang">
-                  <div className="flex items-center gap-2 text-[11px]">
+                  <div className="flex items-center gap-2 text-2xs">
                     <button
                       type="button"
                       onClick={() => {
@@ -797,7 +797,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                     >
                       Naturlig
                     </button>
-                    <span className="text-zinc-600">·</span>
+                    <span className="text-zinc-400">·</span>
                     <button
                       type="button"
                       onClick={() => {
@@ -812,7 +812,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                     </button>
                     {hasLiveSliderAdjustment && (
                       <>
-                        <span className="text-zinc-600">·</span>
+                        <span className="text-zinc-400">·</span>
                         <button
                           type="button"
                           onClick={resetLiveSliders}
@@ -826,7 +826,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                   </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                   <div>
-                    <div className="flex justify-between mb-1 text-[11px] text-zinc-300">
+                    <div className="flex justify-between mb-1 text-2xs text-zinc-300">
                       <span>Rynkedemping</span>
                       <span className="font-mono text-indigo-200">
                         {skinRetouchPct}%
@@ -844,7 +844,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                   </div>
 
                   <div>
-                    <div className="flex justify-between mb-1 text-[11px] text-zinc-300">
+                    <div className="flex justify-between mb-1 text-2xs text-zinc-300">
                       <span>Lysne under øyne</span>
                       <span className="font-mono text-indigo-200">
                         {underEyePct}%
@@ -862,7 +862,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                   </div>
 
                   <div>
-                    <div className="flex justify-between mb-1 text-[11px] text-zinc-300">
+                    <div className="flex justify-between mb-1 text-2xs text-zinc-300">
                       <span>Hudglød / Rødhet</span>
                       <span className="font-mono text-indigo-200">
                         {skinGlowWarmth > 0
@@ -882,7 +882,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                   </div>
 
                   <div>
-                    <div className="flex justify-between mb-1 text-[11px] text-zinc-300">
+                    <div className="flex justify-between mb-1 text-2xs text-zinc-300">
                       <span>Øyeskarphet</span>
                       <span className="font-mono text-indigo-200">
                         {eyeClarityPct}%
@@ -913,7 +913,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                     />
                   )}
                   <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
-                    <span className="px-2 py-0.5 rounded bg-black/60 backdrop-blur text-[10px] font-mono text-zinc-300">
+                    <span className="px-2 py-0.5 rounded bg-black/60 backdrop-blur text-2xs font-mono text-zinc-300">
                       Slik ser det ut på LinkedIn
                     </span>
                   </div>
@@ -991,7 +991,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                       onChange={(e) => setPreviewHeadline(e.target.value)}
                       className="bg-transparent text-xs text-zinc-300 focus:outline-none focus:border-b border-indigo-400 w-full"
                     />
-                    <p className="text-[11px] text-zinc-500">
+                    <p className="text-2xs text-zinc-400">
                       Norge · 500+ forbindelser · Trykk på navnet eller tittelen for å skrive din egen
                     </p>
                   </div>
@@ -1011,7 +1011,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                       setPanX(0);
                       setPanY(0);
                     }}
-                    className="text-[11px] text-zinc-400 hover:text-white"
+                    className="text-2xs text-zinc-400 hover:text-white"
                   >
                     Nullstill utsnitt
                   </button>
@@ -1019,7 +1019,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                   <div>
-                    <div className="flex justify-between mb-1 text-[11px] text-zinc-400">
+                    <div className="flex justify-between mb-1 text-2xs text-zinc-400">
                       <span>Zoom</span>
                       <span className="font-mono text-zinc-200">
                         {zoom.toFixed(2)}x
@@ -1037,7 +1037,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                   </div>
 
                   <div>
-                    <div className="flex justify-between mb-1 text-[11px] text-zinc-400">
+                    <div className="flex justify-between mb-1 text-2xs text-zinc-400">
                       <span>Sideveis</span>
                       <span className="font-mono text-zinc-200">{panX}%</span>
                     </div>
@@ -1053,7 +1053,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                   </div>
 
                   <div>
-                    <div className="flex justify-between mb-1 text-[11px] text-zinc-400">
+                    <div className="flex justify-between mb-1 text-2xs text-zinc-400">
                       <span>Høyde</span>
                       <span className="font-mono text-zinc-200">{panY}%</span>
                     </div>
@@ -1083,7 +1083,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                       <ImagePlus className="w-4 h-4 text-indigo-400" />
                       Velg et motiv
                     </span>
-                    <p className="text-[11px] text-zinc-400">
+                    <p className="text-2xs text-zinc-400">
                       Venstre side holdes rolig, så profilbildet får plass.
                     </p>
                   </div>
@@ -1113,7 +1113,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
                       <span className="text-xs font-medium text-white block">
                         {bp.label}
                       </span>
-                      <span className="text-[10px] text-indigo-300 mt-1 block">
+                      <span className="text-2xs text-indigo-300 mt-1 block">
                         Lag banner, {createPriceLabel(bannerTier).toLowerCase()}
                       </span>
                     </button>
