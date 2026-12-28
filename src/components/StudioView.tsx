@@ -55,6 +55,7 @@ import {
 } from 'lucide-react';
 import { saveMedia } from '../services/saveImage';
 import { MoreOptions } from './MoreOptions';
+import { CancelButton, ErrorNotice } from './JobStatus';
 import { createPriceLabel, editPriceLabel, hasOtherPaidKey, orderPriceLabel } from './ImageModelPicker';
 import { ImageModelStep } from './ImageModelStep';
 import { StepHeading } from './ModelDropdown';
@@ -113,6 +114,7 @@ interface StudioViewProps {
   onGenerate: (req: StudioGenerationRequest) => Promise<unknown>;
   isGenerating: boolean;
   progressEvent: SynthesisProgressEvent | null;
+  onCancel: () => void;
   generationError?: string | null;
   onClearError?: () => void;
   lastEngineNotice?: string | null;
@@ -176,6 +178,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
   onGenerate,
   isGenerating,
   progressEvent,
+  onCancel,
   generationError,
   onClearError,
   lastEngineNotice,
@@ -351,8 +354,11 @@ export const StudioView: React.FC<StudioViewProps> = ({
       specialistModel: 'auto',
     }));
 
+  /** «Prøv igjen» skal gjenta det samme, også når bestillingen kom fra «Forbedre bildet». */
+  const lastOverrideRef = useRef<Partial<StudioGenerationRequest> | undefined>(undefined);
   const triggerGenerate = async (override?: Partial<StudioGenerationRequest>) => {
     if (isGenerating || (modelBlock && !override)) return;
+    lastOverrideRef.current = override;
     await onGenerate({
       prompt: studioForm.prompt,
       negativePrompt: studioForm.negativePrompt,
@@ -948,6 +954,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   <p className="text-xs font-mono text-indigo-300 mt-1">
                     Steg {(progressEvent?.stepIndex ?? 0) + 1} av 6
                   </p>
+                  <CancelButton onClick={onCancel} />
                 </div>
               )}
             </div>
@@ -1189,25 +1196,13 @@ export const StudioView: React.FC<StudioViewProps> = ({
         {/* BUNN: REN, ROLIG TEKSTBOKS (Idéhjelp & Prompt-Coach åpnes kun ved klikk!) */}
         <div className="order-first lg:order-none max-w-4xl w-full mx-auto space-y-2.5">
           {generationError && (
-            <div ref={errorRef} role="alert" className="rounded-xl bg-rose-950/80 border border-rose-500/40 px-3.5 py-2.5 flex items-start justify-between gap-3 text-xs text-rose-200">
-              <div>
-                <span className="font-semibold text-rose-100 block">
-                  Bildet ble ikke laget
-                </span>
-                <span className="text-[11px] leading-relaxed">
-                  {generationError}
-                </span>
-              </div>
-              {onClearError && (
-                <button
-                  type="button"
-                  onClick={onClearError}
-                  className="p-1 text-rose-300 hover:text-white shrink-0"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
+            <ErrorNotice
+              ref={errorRef}
+              title="Bildet ble ikke laget"
+              message={generationError}
+              onRetry={() => void triggerGenerate(lastOverrideRef.current)}
+              onClose={onClearError}
+            />
           )}
 
           {lastEngineNotice && !generationError && (

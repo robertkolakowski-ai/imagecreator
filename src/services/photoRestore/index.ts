@@ -1,4 +1,5 @@
 import { requestHeaders } from '../accountKeys';
+import { CONNECTION_ERROR, UserError } from '../errors';
 import type { ImageModelId } from '@agents/types';
 import type { ProviderApiKeys } from '../../types/studio';
 import { compressReferenceImageForServer, editImageWithFreeModels, inlineRemoteImage } from '../imageEngine';
@@ -22,7 +23,7 @@ async function readPixels(src: string): Promise<Pixels> {
   if (!src.startsWith('data:') && !src.startsWith('/')) img.crossOrigin = 'anonymous';
   await new Promise<void>((resolve, reject) => {
     img.onload = () => resolve();
-    img.onerror = () => reject(new Error('Kunne ikke lese bildet. Prøv et annet.'));
+    img.onerror = () => reject(new UserError('Kunne ikke lese bildet. Prøv et annet.'));
     img.src = src;
   });
   const scale = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
@@ -58,7 +59,7 @@ export async function cleanOnDevice(
   try {
     const result = await new Promise<CleanResponse>((resolve, reject) => {
       worker.onmessage = (event: MessageEvent<CleanResponse>) => resolve(event.data);
-      worker.onerror = () => reject(new Error('Rensingen stoppet. Prøv igjen, eller bruk et mindre bilde.'));
+      worker.onerror = () => reject(new UserError('Rensingen stoppet. Prøv igjen, eller bruk et mindre bilde.'));
       const request: CleanRequest = { pixels, corners, settings };
       worker.postMessage(request, [pixels.data.buffer] as Transferable[]);
     });
@@ -79,11 +80,13 @@ export async function restoreWithAi(
   src: string,
   task: RestoreTask,
   model: { id: ImageModelId; variantId?: string },
-  apiKeys: ProviderApiKeys
+  apiKeys: ProviderApiKeys,
+  signal?: AbortSignal
 ): Promise<Rendered & { costOre: number }> {
   const imageDataUrl = await compressReferenceImageForServer(src);
   const seed = Math.floor(Math.random() * 2147483647);
   const response = await fetch('/api/restore', {
+    signal,
     method: 'POST',
     headers: await requestHeaders(),
     body: JSON.stringify({
@@ -96,6 +99,7 @@ export async function restoreWithAi(
       accessPin: apiKeys.accessPin,
     }),
   }).catch(() => null);
+  signal?.throwIfAborted();
   const result = (await response?.json().catch(() => null)) as {
     ok: boolean;
     useFreeModels?: boolean;
@@ -113,11 +117,12 @@ export async function restoreWithAi(
     const free = await editImageWithFreeModels(
       { masterPrompt: RESTORE_PROMPTS[task], resolvedSeed: seed },
       imageDataUrl,
-      apiKeys.hfToken
+      apiKeys.hfToken,
+      signal
     );
     imageUrl = await inlineRemoteImage(free.imageUrl);
   } else {
-    throw new Error(result?.errorMessage || 'Fikk ikke kontakt med bildetjenesten. Prøv igjen.');
+    throw new UserError(result?.errorMessage || CONNECTION_ERROR);
   }
   return { ...toRendered(await readPixels(imageUrl)), costOre };
 }

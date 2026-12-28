@@ -5,6 +5,7 @@ import { cleanOnDevice, removeSpot, restoreWithAi, type Rendered } from '../serv
 import type { CleanSettings } from '../services/photoRestore/clean';
 import { RESTORE_MODEL, type RestoreTask } from '../services/photoRestore/prompts';
 import { FULL_FRAME, type Corners } from '../services/photoRestore/straighten';
+import { CANCELLED_PAID, errorText } from '../services/errors';
 import { saveMedia } from '../services/saveImage';
 import { createUploadedItem } from '../services/uploadedItem';
 import {
@@ -15,6 +16,7 @@ import {
 } from '../types/studio';
 import { CornerPicker } from './CornerPicker';
 import { ImageChooser } from './ImageChooser';
+import { CancelButton, ErrorNotice } from './JobStatus';
 import { orderPriceLabel } from './ImageModelPicker';
 import { ImageModelStep } from './ImageModelStep';
 import { StepHeading } from './ModelDropdown';
@@ -83,7 +85,8 @@ export const RestoreView: React.FC<RestoreViewProps> = ({ items, apiKeys, hasFal
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [active, setActive] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ message: string; retry?: () => void } | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
   const [showBefore, setShowBefore] = useState(false);
   const [pickedModel, setPickedModel] = useState<{ id: ImageModelId; variantId?: string } | null>(null);
   const [spotMode, setSpotMode] = useState(false);
@@ -113,14 +116,18 @@ export const RestoreView: React.FC<RestoreViewProps> = ({ items, apiKeys, hasFal
     setError(null);
   };
 
-  const run = async (message: string, job: () => Promise<void>) => {
+  const run = async (message: string, job: (signal: AbortSignal) => Promise<void>) => {
+    const abort = new AbortController();
+    abortRef.current = abort;
     setBusy(message);
     setError(null);
     const id = photoIdRef.current;
     try {
-      await job();
+      await job(abort.signal);
     } catch (err) {
-      if (photoIdRef.current === id) setError(err instanceof Error ? err.message : 'Noe gikk galt. Prøv igjen.');
+      if (photoIdRef.current !== id) return;
+      if (!abort.signal.aborted) setError({ message: errorText(err), retry: () => void run(message, job) });
+      else if (isPaidImageModel(model.id)) setError({ message: CANCELLED_PAID });
     } finally {
       if (photoIdRef.current === id) setBusy(null);
     }
@@ -153,11 +160,7 @@ export const RestoreView: React.FC<RestoreViewProps> = ({ items, apiKeys, hasFal
       topRef.current?.scrollIntoView({ block: 'start' });
     });
 
-  const errorBox = error && (
-    <p role="alert" className="rounded-xl bg-rose-950/85 px-4 py-3 text-sm text-rose-200">
-      {error}
-    </p>
-  );
+  const errorBox = error && <ErrorNotice message={error.message} onRetry={error.retry} onClose={() => setError(null)} />;
 
   const draft = drafts[active];
   if (!draft || !before || !settings) {
@@ -194,8 +197,8 @@ export const RestoreView: React.FC<RestoreViewProps> = ({ items, apiKeys, hasFal
   };
 
   const runAi = (task: RestoreTask) =>
-    run(TASK_TEXT[task].busy, async () => {
-      const result = await restoreWithAi(draft.dataUrl, task, model, apiKeys);
+    run(TASK_TEXT[task].busy, async (signal) => {
+      const result = await restoreWithAi(draft.dataUrl, task, model, apiKeys, signal);
       if (result.costOre > 0) onRecordCostNok(result.costOre / 100);
       const number = drafts.filter((d) => d.label.startsWith(TASK_TEXT[task].label)).length + 1;
       const label = `${TASK_TEXT[task].label} ${number}`;
@@ -249,8 +252,9 @@ export const RestoreView: React.FC<RestoreViewProps> = ({ items, apiKeys, hasFal
                   className={`max-h-[70vh] ${spotMode ? 'cursor-crosshair' : ''}`}
                 />
                 {busy && (
-                  <div role="status" className="absolute inset-0 flex items-center justify-center bg-[#07080C]/60 text-sm font-semibold text-white">
+                  <div role="status" className="absolute inset-0 flex flex-col items-center justify-center bg-[#07080C]/60 text-sm font-semibold text-white">
                     {busy}
+                    {Object.values(TASK_TEXT).some((t) => t.busy === busy) && <CancelButton onClick={() => abortRef.current?.abort()} />}
                   </div>
                 )}
               </div>

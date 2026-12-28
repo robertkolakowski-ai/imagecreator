@@ -47,6 +47,7 @@ import {
   saveAccountKeys,
   setAccountTokenSource,
 } from './services/accountKeys';
+import { CANCELLED_PAID, errorText, mayCost } from './services/errors';
 import type { AccountKeyField } from '@agents/accountKeys';
 import { supabase } from './services/supabase';
 import { useLibrarySync } from './services/useLibrarySync';
@@ -107,14 +108,6 @@ const VideoStudioView = lazyView(() =>
 );
 
 const STORAGE_ITEMS_KEY = 'imagecreator_user_items_v1';
-
-/** Nettleserne melder nettverksfeil på engelsk («Failed to fetch», «Load failed»). */
-function errorText(err: unknown): string {
-  if (err instanceof TypeError && /fetch|load failed|network/i.test(err.message)) {
-    return 'Fikk ikke kontakt med bildetjenesten. Sjekk nettet, og prøv igjen.';
-  }
-  return err instanceof Error ? err.message : 'Prøv igjen.';
-}
 
 setAccountTokenSource(async () => (await supabase?.auth.getSession())?.data.session?.access_token ?? null);
 
@@ -291,7 +284,6 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
   const syncStatus = !cloudReady ? 'off'
     : syncs.some((s) => s.status === 'error') ? 'error'
       : syncs.every((s) => s.status === 'synced') ? 'synced' : 'syncing';
-  const syncError = syncs.find((s) => s.error)?.error ?? null;
 
   // 2e. API-nøkler på kontoen. Nettleseren har bare et merke som serveren bytter med den ekte nøkkelen.
   const [keysOnAccount, setKeysOnAccount] = useState(false);
@@ -448,9 +440,14 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
     setFailure(message ? { message, tab: activeTab } : null);
   const [lastEngineNotice, setLastEngineNotice] = useState<string | null>(null);
 
+  const abortRef = useRef<AbortController | null>(null);
+  const handleCancelGeneration = () => abortRef.current?.abort();
+
   const handleGenerate = async (
     request: StudioGenerationRequest
   ): Promise<StudioImageItem | null> => {
+    const abort = new AbortController();
+    abortRef.current = abort;
     setIsGenerating(true);
     setGenerationError(null);
     setLastEngineNotice(null);
@@ -473,11 +470,13 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
           result = await runStudioImageSynthesis(
             { ...request, seed: seedForThis, batchCount: 1 },
             apiKeys,
-            (ev) => setProgressEvent(ev)
+            (ev) => setProgressEvent(ev),
+            abort.signal
           );
         } catch (err) {
           // Behold bildene som alt er laget og kanskje betalt.
           if (createdBatch.length === 0) throw err;
+          if (abort.signal.aborted) break;
           setGenerationError(
             `Bilde ${i + 1} av ${count} ble ikke laget. ${errorText(err)}`
           );
@@ -543,9 +542,8 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
       }
       return latestCreated;
     } catch (err) {
-      setGenerationError(
-        errorText(err)
-      );
+      if (!abort.signal.aborted) setGenerationError(errorText(err));
+      else if (mayCost(request)) setGenerationError(CANCELLED_PAID);
       return null;
     } finally {
       setIsGenerating(false);
@@ -804,7 +802,6 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
             open={accountOpen}
             onOpenChange={setAccountOpen}
             syncStatus={syncStatus}
-            syncError={syncError}
             onRetrySync={() => syncs.forEach((s) => void s.syncNow())}
             onSignOut={handleSignOut}
             onDeleteAccount={handleDeleteAccount}
@@ -858,6 +855,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
             onGenerate={handleGenerate}
             isGenerating={isGenerating}
             progressEvent={progressEvent}
+            onCancel={handleCancelGeneration}
             generationError={generationError}
             onClearError={() => setGenerationError(null)}
             lastEngineNotice={lastEngineNotice}
@@ -885,6 +883,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
             onGeneratePortrait={handleGenerate}
             isGenerating={isGenerating}
             progressMessage={progressEvent?.message}
+            onCancel={handleCancelGeneration}
             generationError={generationError}
             onClearError={() => setGenerationError(null)}
             lastEngineNotice={lastEngineNotice}
@@ -992,6 +991,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
             modelStep={renderModelStep(true)}
             isGenerating={isGenerating}
             progressMessage={progressEvent?.message}
+            onCancel={handleCancelGeneration}
             generationError={generationError}
             onClearError={() => setGenerationError(null)}
             onOpenInStudio={(it) => {
@@ -1097,7 +1097,7 @@ const ScopedWorkspace: React.FC = () => {
     try {
       await moveGuestLibrary(userId);
     } catch (err) {
-      setMoveError(err instanceof Error ? err.message : 'Kunne ikke flytte bildene.');
+      setMoveError(errorText(err, 'Bildene ble ikke flyttet. Prøv igjen.'));
     } finally {
       setMoving(false);
     }

@@ -56,6 +56,11 @@ function getServerKeyConfig() {
 // server/accountKeys.ts
 var KeyError = class extends Error {
 };
+function publicErrorMessage(error, fallback) {
+  if (error instanceof KeyError) return error.message;
+  console.error(fallback, error);
+  return fallback;
+}
 var FETCH_FAILED = "Fikk ikke hentet n\xF8kkelen fra kontoen din. Last siden p\xE5 nytt, og pr\xF8v igjen.";
 function getConfig() {
   const secret = process.env.API_KEY_ENCRYPTION_SECRET?.trim();
@@ -1066,7 +1071,7 @@ async function handler(req, res) {
       allowBrowserFallback: true,
       translatedMotionPrompt: "subtle cinematic camera movement",
       keyProblem: error instanceof KeyError,
-      errorMessage: error instanceof Error ? error.message : "Feil under videogenerering"
+      errorMessage: publicErrorMessage(error, "Videoen ble ikke laget. Pr\xF8v igjen.")
     });
   }
 }

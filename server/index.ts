@@ -9,7 +9,7 @@ import { STUDIO_RUNTIME_BLUEPRINT } from '../agents/studio-graph/executeStudioGr
 import { APP_BUILDER_BLUEPRINT } from '../agents/builder-graph/blueprint';
 import { runFilesystemBuilderVerification } from '../agents/builder-graph/runVerification';
 import { describeServerKeys, mayUseServerKeys } from './auth';
-import { handleAccountKeys, KeyError, runWithAccountKeys, withAccountKeys } from './accountKeys';
+import { handleAccountKeys, KeyError, publicErrorMessage, runWithAccountKeys, withAccountKeys } from './accountKeys';
 import { generatePriceOre, removeBgPriceOre, restorePriceOre, videoPriceOre } from './jobPrices';
 import { executeServerImageSynthesis, ServerGenerateInput } from './providers';
 import {
@@ -96,8 +96,7 @@ async function startServer() {
         actualCostNok: 0,
         actualCostOre: 0,
         keyProblem: error instanceof KeyError,
-        errorMessage:
-          error instanceof Error ? error.message : 'Uventet serverfeil under bildegenerering',
+        errorMessage: publicErrorMessage(error, 'Bildet ble ikke laget. Prøv igjen.'),
       });
     }
   });
@@ -112,7 +111,7 @@ async function startServer() {
       res.json({
         ok: false,
         allowBrowserFallback: true,
-        errorMessage: error instanceof Error ? error.message : 'Feil ved bakgrunnsfjerning',
+        errorMessage: publicErrorMessage(error, 'Bakgrunnen ble ikke fjernet. Prøv igjen.'),
       });
     }
   });
@@ -124,7 +123,7 @@ async function startServer() {
     } catch (error) {
       res.json({
         ok: false,
-        errorMessage: error instanceof Error ? error.message : 'Bildet ble ikke reparert. Prøv igjen.',
+        errorMessage: publicErrorMessage(error, 'Bildet ble ikke reparert. Prøv igjen.'),
       });
     }
   });
@@ -141,7 +140,7 @@ async function startServer() {
         allowBrowserFallback: true,
         translatedMotionPrompt: 'subtle cinematic camera motion',
         keyProblem: error instanceof KeyError,
-        errorMessage: error instanceof Error ? error.message : 'Feil ved videogenerering',
+        errorMessage: publicErrorMessage(error, 'Videoen ble ikke laget. Prøv igjen.'),
       });
     }
   });

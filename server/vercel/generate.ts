@@ -1,4 +1,4 @@
-import { KeyError, runWithAccountKeys } from '../accountKeys';
+import { KeyError, publicErrorMessage, runWithAccountKeys } from '../accountKeys';
 import { mayUseServerKeys } from '../auth';
 import { generatePriceOre } from '../jobPrices';
 import {
@@ -42,8 +42,7 @@ export default async function handler(req: NodeReq, res: NodeRes) {
       actualCostNok: 0,
       actualCostOre: 0,
       keyProblem: error instanceof KeyError,
-      errorMessage:
-        error instanceof Error ? error.message : 'Serverfeil under bildegenerering',
+      errorMessage: publicErrorMessage(error, 'Bildet ble ikke laget. Prøv igjen.'),
     });
   }
 }

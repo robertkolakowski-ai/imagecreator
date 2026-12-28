@@ -1,4 +1,5 @@
 import { requestHeaders } from './accountKeys';
+import { UserError } from './errors';
 import { formatOre } from '@agents/studio-graph/imageModels';
 import { Client } from '@gradio/client';
 import { ProviderApiKeys } from '../types/studio';
@@ -438,7 +439,7 @@ export async function generateStudioVideo(params: {
     // Gå videre til gratis nettleser-LTX eller Kino-motor
   }
 
-  if (keyProblem) throw new Error(keyProblem);
+  if (keyProblem) throw new UserError(keyProblem);
 
   // Prøv gratis LTX-Video ZeroGPU direkte fra brukerens nettleser
   if (engine === 'ltx_free' || !apiKeys.falKey.trim()) {

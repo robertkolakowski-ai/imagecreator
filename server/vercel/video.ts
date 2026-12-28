@@ -1,4 +1,4 @@
-import { KeyError, runWithAccountKeys } from '../accountKeys';
+import { KeyError, publicErrorMessage, runWithAccountKeys } from '../accountKeys';
 import { mayUseServerKeys } from '../auth';
 import { videoPriceOre } from '../jobPrices';
 import { executeImageToVideo, VideoGenerateInput } from '../studioTools';
@@ -26,8 +26,7 @@ export default async function handler(req: NodeReq, res: NodeRes) {
       allowBrowserFallback: true,
       translatedMotionPrompt: 'subtle cinematic camera movement',
       keyProblem: error instanceof KeyError,
-      errorMessage:
-        error instanceof Error ? error.message : 'Feil under videogenerering',
+      errorMessage: publicErrorMessage(error, 'Videoen ble ikke laget. Prøv igjen.'),
     });
   }
 }

@@ -8,6 +8,8 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { ModelDropdown, StepHeading } from './ModelDropdown';
+import { ErrorNotice } from './JobStatus';
+import { errorText } from '../services/errors';
 import { saveMedia } from '../services/saveImage';
 import {
   AtmosphereParticleEffect,
@@ -113,9 +115,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
         onRecordCostNok(res.costNok);
       }
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : 'Kunne ikke generere video akkurat nå.'
-      );
+      setErrorMsg(errorText(err, 'Videoen ble ikke laget. Prøv igjen.'));
     } finally {
       setIsRendering(false);
       setStatusMsg('');
@@ -299,9 +299,7 @@ export const VideoStudioView: React.FC<VideoStudioViewProps> = ({
           </div>
 
           {errorMsg && (
-            <div className="p-3 rounded-xl bg-rose-950/70 border border-rose-500/40 text-xs text-rose-200">
-              {errorMsg}
-            </div>
+            <ErrorNotice message={errorMsg} onRetry={() => void handleRunVideo()} onClose={() => setErrorMsg(null)} />
           )}
 
           <div className="relative rounded-2xl overflow-hidden bg-[#07090F] border border-white/10 min-h-[200px] lg:min-h-[340px] flex items-center justify-center">

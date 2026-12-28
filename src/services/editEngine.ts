@@ -1,4 +1,5 @@
 import { requestHeaders } from './accountKeys';
+import { UserError } from './errors';
 import { Client } from '@gradio/client';
 import { GenreId, StudioGenerationRequest } from '@agents/types';
 import { ProviderApiKeys } from '../types/studio';
@@ -273,7 +274,8 @@ export async function runFeatheredBrushInpaint(
   genre: GenreId,
   model: Pick<StudioGenerationRequest, 'qualityTier' | 'imageModel' | 'imageModelVariant'>,
   apiKeys: ProviderApiKeys,
-  onStatus?: (msg: string) => void
+  onStatus?: (msg: string) => void,
+  signal?: AbortSignal
 ): Promise<{
   compositedDataUrl: string;
   width: number;
@@ -283,7 +285,7 @@ export async function runFeatheredBrushInpaint(
 }> {
   const { hasPaint, spatialHintEn } = describeMaskRegionEnglish(maskCanvas);
   if (!hasPaint) {
-    throw new Error('Mal over området du vil endre med penselen først.');
+    throw new UserError('Mal over området du vil endre med penselen først.');
   }
 
   onStatus?.('Klargjør bildet…');
@@ -314,7 +316,8 @@ export async function runFeatheredBrushInpaint(
       referenceImageDataUrl: baseDataUrl,
     },
     apiKeys,
-    (ev) => onStatus?.(ev.message)
+    (ev) => onStatus?.(ev.message),
+    signal
   );
 
   onStatus?.('Smelter endringen sømløst sammen med originalbildet (piksel-lås utenfor pensel)...');

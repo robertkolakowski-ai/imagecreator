@@ -19,6 +19,8 @@ export class ImageService {
   requests: GenerateBody[] = [];
   /** Settes for at tjenesten skal svare med denne feilen. */
   error: string | null = null;
+  /** Settes for at tjenesten aldri skal svare. */
+  hang = false;
 
   async install(page: Page) {
     await page.route('**/*', (route) => {
@@ -31,6 +33,7 @@ export class ImageService {
     );
     await page.route('**/api/generate', (route) => {
       this.requests.push(route.request().postDataJSON());
+      if (this.hang) return;
       return route.fulfill({
         json: this.error
           ? { ok: false, allowBrowserFallback: false, attempts: [], errorMessage: this.error }

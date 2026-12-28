@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CloudOff, Cloud, LogIn, RefreshCw } from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
+import { errorText } from '../services/errors';
 import { emailLoginEnabled, supabase } from '../services/supabase';
 import type { SyncStatus } from '../services/useLibrarySync';
 import { useAuth } from './AuthProvider';
@@ -9,7 +10,6 @@ interface AccountMenuProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   syncStatus: SyncStatus;
-  syncError: string | null;
   onRetrySync: () => void;
   onSignOut: () => Promise<void>;
   onDeleteAccount: () => Promise<void>;
@@ -154,7 +154,7 @@ export const SignInOptions: React.FC = () => {
   );
 };
 
-const SignedIn: React.FC<AccountMenuProps & { email: string }> = ({ email, syncStatus, syncError, onRetrySync, onSignOut, onDeleteAccount, keysOnAccount }) => {
+const SignedIn: React.FC<AccountMenuProps & { email: string }> = ({ email, syncStatus, onRetrySync, onSignOut, onDeleteAccount, keysOnAccount }) => {
   const { approved, recheckApproval } = useAuth();
   const [busy, setBusy] = useState<'out' | 'delete' | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -165,7 +165,7 @@ const SignedIn: React.FC<AccountMenuProps & { email: string }> = ({ email, syncS
     try {
       await work();
     } catch (err) {
-      setFailure(err instanceof Error ? err.message : 'Noe gikk galt. Prøv igjen.');
+      setFailure(errorText(err));
     } finally {
       setBusy(null);
     }
@@ -190,7 +190,7 @@ const SignedIn: React.FC<AccountMenuProps & { email: string }> = ({ email, syncS
           {syncStatus === 'error' && (
             <>
               <CloudOff className="w-4 h-4 text-amber-400 shrink-0" />
-              <span>Noe er ikke lagret i kontoen ennå, men ligger trygt i nettleseren. <button type="button" onClick={onRetrySync} className="underline hover:text-white">Prøv igjen</button>{syncError && <span className="block text-zinc-500 mt-1">{syncError}</span>}</span>
+              <span>Noe er ikke lagret i kontoen ennå, men ligger trygt i nettleseren. <button type="button" onClick={onRetrySync} className="underline hover:text-white">Prøv igjen</button></span>
             </>
           )}
         </div>

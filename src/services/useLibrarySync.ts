@@ -16,12 +16,11 @@ export function useLibrarySync<T extends LibraryEntry>(options: {
   local: LocalLibrary<T>;
   /** Ny verdi betyr at noe er endret lokalt. */
   changeToken: unknown;
-}): { status: SyncStatus; error: string | null; syncNow: () => Promise<boolean> } {
+}): { status: SyncStatus; syncNow: () => Promise<boolean> } {
   const { userId, kind, active, changeToken } = options;
   const local = useRef(options.local);
   local.current = options.local;
   const [status, setStatus] = useState<SyncStatus>('off');
-  const [error, setError] = useState<string | null>(null);
   const running = useRef<Promise<boolean> | null>(null);
   const again = useRef(false);
 
@@ -43,10 +42,10 @@ export function useLibrarySync<T extends LibraryEntry>(options: {
             remove: (id) => local.current.remove(id),
           });
           ok = errors.length === 0;
-          setError(errors[0] ?? null);
+          if (!ok) console.error('Synkronisering:', errors);
         } catch (err) {
           ok = false;
-          setError(err instanceof Error ? err.message : String(err));
+          console.error('Synkronisering:', err);
         }
       } while (again.current);
       setStatus(ok ? 'synced' : 'error');
@@ -73,5 +72,5 @@ export function useLibrarySync<T extends LibraryEntry>(options: {
     };
   }, [active, syncNow]);
 
-  return { status, error, syncNow };
+  return { status, syncNow };
 }

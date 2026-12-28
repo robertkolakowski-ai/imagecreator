@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { MoreOptions } from './MoreOptions';
+import { errorText } from '../services/errors';
 import { ImagePlus, Sofa, Sparkles } from 'lucide-react';
 import { buildInteriorPrompt, INTERIOR_FIELDS } from '../services/interiorBrief';
 import { scopedName } from '../services/storageDb';
@@ -138,7 +139,7 @@ export const InteriorView: React.FC<Props> = ({ userId, cloudSaved, pulledVersio
     }
     setLoading(true);
     try { setPhoto(await preparePhoto(file)); }
-    catch (err) { setError(err instanceof Error ? err.message : 'Kunne ikke lese bildet.'); }
+    catch (err) { setError(errorText(err, 'Bildet kunne ikke leses. Prøv en JPEG, PNG eller WebP.')); }
     finally { setLoading(false); }
   }
 

@@ -17,7 +17,7 @@ test.describe('Lag', () => {
     await expect(card).toBeVisible();
   });
 
-  test('en feil vises, og teksten blir stående', async ({ page, imageService }) => {
+  test('en feil vises, og «Prøv igjen» lager bildet', async ({ page, imageService }) => {
     imageService.error = 'Bildetjenesten er opptatt.';
     await page.getByRole('button', { name: /^Lag et nytt bilde/ }).click();
     const prompt = page.getByRole('textbox', { name: 'Hva vil du lage?' });
@@ -28,6 +28,29 @@ test.describe('Lag', () => {
     await expect(page.getByText('Bildetjenesten er opptatt.')).toBeVisible();
     await expect(prompt).toHaveValue('rød hytte ved fjorden');
     await expect(create).toBeEnabled();
+
+    imageService.error = null;
+    await page.getByRole('button', { name: 'Prøv igjen' }).click();
+    await expect(page.getByRole('heading', { name: 'Bildet ditt' })).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    expect(imageService.requests[1].masterPrompt).toBe(imageService.requests[0].masterPrompt);
+  });
+
+  test('«Avbryt» stopper ventingen uten feilmelding', async ({ page, imageService }) => {
+    imageService.hang = true;
+    await page.getByRole('button', { name: /^Lag et nytt bilde/ }).click();
+    const prompt = page.getByRole('textbox', { name: 'Hva vil du lage?' });
+    await prompt.fill('rød hytte ved fjorden');
+    const create = page.getByRole('button', { name: 'Lag bilde', exact: true });
+    await create.click();
+    await expect.poll(() => imageService.requests.length).toBe(1);
+    await page.getByRole('button', { name: 'Avbryt' }).click();
+
+    await expect(create).toBeEnabled();
+    await expect(prompt).toHaveValue('rød hytte ved fjorden');
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    // Appen skal ikke ha gått videre til en annen tjeneste.
+    expect(imageService.requests).toHaveLength(1);
   });
 });
 

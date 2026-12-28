@@ -1,4 +1,4 @@
-import { runWithAccountKeys } from '../accountKeys';
+import { publicErrorMessage, runWithAccountKeys } from '../accountKeys';
 import { mayUseServerKeys } from '../auth';
 import { restorePriceOre } from '../jobPrices';
 import { executePhotoRestore, type PhotoRestoreInput } from '../photoRestore';
@@ -16,7 +16,7 @@ export default async function handler(req: NodeReq, res: NodeRes) {
   } catch (error) {
     sendJson(res, 200, {
       ok: false,
-      errorMessage: error instanceof Error ? error.message : 'Bildet ble ikke reparert. Prøv igjen.',
+      errorMessage: publicErrorMessage(error, 'Bildet ble ikke reparert. Prøv igjen.'),
     });
   }
 }

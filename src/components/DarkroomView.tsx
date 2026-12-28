@@ -17,6 +17,8 @@ import {
   Wand2,
 } from 'lucide-react';
 import { ImageChooser } from './ImageChooser';
+import { CancelButton, ErrorNotice } from './JobStatus';
+import { CANCELLED_PAID, errorText, mayCost } from '../services/errors';
 import type { ImageModelChoice } from './ImageModelStep';
 import { StepHeading } from './ModelDropdown';
 import { MoreOptions } from './MoreOptions';
@@ -54,6 +56,7 @@ interface DarkroomViewProps {
   modelChoice: ImageModelChoice;
   isGenerating: boolean;
   progressMessage?: string;
+  onCancel: () => void;
   generationError?: string | null;
   onClearError: () => void;
   onOpenInStudio: (item: StudioImageItem) => void;
@@ -98,6 +101,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
   modelChoice,
   isGenerating,
   progressMessage,
+  onCancel,
   generationError,
   onClearError,
   onOpenInStudio,
@@ -132,7 +136,8 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
   const [inpaintPromptNo, setInpaintPromptNo] = useState('');
   const [inpaintRunning, setInpaintRunning] = useState(false);
   const [inpaintStatus, setInpaintStatus] = useState('');
-  const [toolError, setToolError] = useState<string | null>(null);
+  const [toolError, setToolError] = useState<{ message: string; retry?: () => void } | null>(null);
+  const inpaintAbortRef = useRef<AbortController | null>(null);
 
   // --- BAKGRUNNSFJERNER TILSTAND ---
   const [cutoutRawPng, setCutoutRawPng] = useState<string | null>(null);
@@ -211,10 +216,12 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
   const handleRunBrushInpaint = async () => {
     if (!maskCanvasRef.current || inpaintRunning || modelChoice.blocked) return;
     if (!inpaintPromptNo.trim()) {
-      setToolError('Skriv hva du vil endre i det malte området først.');
+      setToolError({ message: 'Skriv hva du vil endre i det malte området først.' });
       return;
     }
     setToolError(null);
+    const abort = new AbortController();
+    inpaintAbortRef.current = abort;
     setInpaintRunning(true);
     try {
       const res = await runFeatheredBrushInpaint(
@@ -224,7 +231,8 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
         item.genre,
         modelChoice,
         apiKeys,
-        (msg) => setInpaintStatus(msg)
+        (msg) => setInpaintStatus(msg),
+        abort.signal
       );
       if (res.costNok > 0) onRecordCostNok?.(res.costNok);
 
@@ -241,9 +249,8 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
       setSavedNotice('Endringen er lagret som et nytt bilde.');
       setTimeout(() => setSavedNotice(null), 3000);
     } catch (err) {
-      setToolError(
-        err instanceof Error ? err.message : 'Pensel-redigering feilet.'
-      );
+      if (!abort.signal.aborted) setToolError({ message: errorText(err), retry: () => void handleRunBrushInpaint() });
+      else if (mayCost(modelChoice)) setToolError({ message: CANCELLED_PAID });
     } finally {
       setInpaintRunning(false);
       setInpaintStatus('');
@@ -265,11 +272,10 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
       );
       setCutoutPreviewUrl(composited);
     } catch (err) {
-      setToolError(
-        err instanceof Error
-          ? err.message
-          : 'Kunne ikke fjerne bakgrunn akkurat nå.'
-      );
+      setToolError({
+        message: errorText(err, 'Bakgrunnen ble ikke fjernet. Tjenesten er opptatt. Prøv igjen om litt.'),
+        retry: () => void handleRunCutout(),
+      });
     } finally {
       setCutoutRunning(false);
     }
@@ -491,16 +497,18 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
           </div>
         )}
 
-        {toolError && (
-          <div className="mb-3 px-4 py-2 rounded-xl bg-rose-950/85 border border-rose-500/40 text-xs text-rose-200">
-            {toolError}
-          </div>
-        )}
-
-        {generationError && toolTab === 'words' && (
-          <div role="alert" className="mb-3 flex items-start gap-3 rounded-xl bg-rose-950/85 border border-rose-500/40 px-4 py-2 text-xs text-rose-200">
-            <span>{generationError}</span>
-            <button type="button" onClick={onClearError} className="underline">Lukk</button>
+        {(toolError || (generationError && toolTab === 'words')) && (
+          <div className="mb-3 w-full max-w-4xl">
+            {toolError ? (
+              <ErrorNotice message={toolError.message} onRetry={toolError.retry} onClose={() => setToolError(null)} />
+            ) : (
+              <ErrorNotice
+                title="Bildet ble ikke endret"
+                message={generationError!}
+                onRetry={wordsPrompt.trim() ? () => void handleEditWithWords() : undefined}
+                onClose={onClearError}
+              />
+            )}
           </div>
         )}
 
@@ -569,6 +577,9 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
                   ? inpaintStatus || 'Redigerer det malte området...'
                   : 'Klipper ut motivet…'}
               </p>
+              {(isGenerating || inpaintRunning) && (
+                <CancelButton onClick={isGenerating ? onCancel : () => inpaintAbortRef.current?.abort()} />
+              )}
             </div>
           )}
 

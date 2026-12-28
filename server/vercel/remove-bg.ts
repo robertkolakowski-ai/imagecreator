@@ -1,4 +1,4 @@
-import { runWithAccountKeys } from '../accountKeys';
+import { publicErrorMessage, runWithAccountKeys } from '../accountKeys';
 import { mayUseServerKeys } from '../auth';
 import { removeBgPriceOre } from '../jobPrices';
 import { executeBackgroundRemoval, RemoveBgInput } from '../studioTools';
@@ -22,8 +22,7 @@ export default async function handler(req: NodeReq, res: NodeRes) {
     sendJson(res, 200, {
       ok: false,
       allowBrowserFallback: true,
-      errorMessage:
-        error instanceof Error ? error.message : 'Feil under bakgrunnsfjerning',
+      errorMessage: publicErrorMessage(error, 'Bakgrunnen ble ikke fjernet. Prøv igjen.'),
     });
   }
 }

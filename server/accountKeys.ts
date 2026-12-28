@@ -17,6 +17,13 @@ type Reply = { status: number; body: { ok: boolean; keys?: AccountKeys; errorMes
 /** Nøkkelen kunne ikke brukes. Brukeren skal få vite hvorfor, ikke få et gratisbilde i stedet. */
 export class KeyError extends Error {}
 
+/** Bare feil vi har skrevet selv, sendes til brukeren. Resten logges. */
+export function publicErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof KeyError) return error.message;
+  console.error(fallback, error);
+  return fallback;
+}
+
 const FETCH_FAILED = 'Fikk ikke hentet nøkkelen fra kontoen din. Last siden på nytt, og prøv igjen.';
 
 function getConfig() {

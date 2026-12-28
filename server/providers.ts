@@ -829,11 +829,12 @@ function explainFalError(status: number, body: string, modelName: string): strin
     return 'Kontoen hos fal.ai er tom. Fyll på hos fal.ai, eller velg Gratis.';
   }
   if (status === 401 || status === 403) {
-    return `fal.ai godtok ikke nøkkelen for ${modelName}. Sjekk nøkkelen under Innstillinger & Nøkler.`;
+    return `fal.ai godtok ikke nøkkelen for ${modelName}. Sjekk den under «Nøkler og kode».`;
   }
   if (status === 429) return `${modelName} har for mange forespørsler akkurat nå. Prøv igjen om litt.`;
   if (status === 504) return `${modelName} brukte for lang tid. Prøv igjen, eller velg en raskere modell.`;
-  return `${modelName} svarte med feil ${status}: ${body.slice(0, 160)}`;
+  console.error(`${modelName} svarte ${status}:`, body.slice(0, 300));
+  return `${modelName} klarte ikke å lage bildet. Prøv igjen, eller velg en annen modell.`;
 }
 
 /** Vercel avviser svar over 4,5 MB. Større bilder sendes som lenke og hentes av nettleseren. */
@@ -1013,7 +1014,7 @@ export async function executeServerImageSynthesis(
       hasOwnPhoto: Boolean(input.referenceImageDataUrl),
     });
     if (block === 'needs_key') {
-      return fail(`${name} trenger en nøkkel fra fal.ai. Legg den inn under Innstillinger & Nøkler, eller velg Gratis.`);
+      return fail(`${name} trenger en nøkkel fra fal.ai. Legg den inn under «Nøkler og kode», eller velg Gratis.`);
     }
     const t0 = Date.now();
     try {
@@ -1196,7 +1197,7 @@ export async function executeServerImageSynthesis(
       actualCostOre: 0,
       attempts,
       errorMessage:
-        'Betalt nivå er valgt, men ingen gyldig betalt API-nøkkel er tilgjengelig. Legg inn nøkkel under Innstillinger & Nøkler, eller bytt til Gratis Studio.',
+        'Betalt kvalitet trenger en nøkkel. Legg den inn under «Nøkler og kode», eller velg Gratis.',
     };
   }
 

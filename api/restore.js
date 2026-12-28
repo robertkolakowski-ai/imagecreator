@@ -56,6 +56,11 @@ function getServerKeyConfig() {
 // server/accountKeys.ts
 var KeyError = class extends Error {
 };
+function publicErrorMessage(error, fallback) {
+  if (error instanceof KeyError) return error.message;
+  console.error(fallback, error);
+  return fallback;
+}
 var FETCH_FAILED = "Fikk ikke hentet n\xF8kkelen fra kontoen din. Last siden p\xE5 nytt, og pr\xF8v igjen.";
 function getConfig() {
   const secret = process.env.API_KEY_ENCRYPTION_SECRET?.trim();
@@ -535,11 +540,12 @@ function explainFalError(status, body, modelName) {
     return "Kontoen hos fal.ai er tom. Fyll p\xE5 hos fal.ai, eller velg Gratis.";
   }
   if (status === 401 || status === 403) {
-    return `fal.ai godtok ikke n\xF8kkelen for ${modelName}. Sjekk n\xF8kkelen under Innstillinger & N\xF8kler.`;
+    return `fal.ai godtok ikke n\xF8kkelen for ${modelName}. Sjekk den under \xABN\xF8kler og kode\xBB.`;
   }
   if (status === 429) return `${modelName} har for mange foresp\xF8rsler akkurat n\xE5. Pr\xF8v igjen om litt.`;
   if (status === 504) return `${modelName} brukte for lang tid. Pr\xF8v igjen, eller velg en raskere modell.`;
-  return `${modelName} svarte med feil ${status}: ${body.slice(0, 160)}`;
+  console.error(`${modelName} svarte ${status}:`, body.slice(0, 300));
+  return `${modelName} klarte ikke \xE5 lage bildet. Pr\xF8v igjen, eller velg en annen modell.`;
 }
 var MAX_INLINE_IMAGE_CHARS = 4e6;
 async function generateViaCatalogModel(input, modelId, variantId, falKey) {
@@ -1040,7 +1046,7 @@ async function handler(req, res) {
   } catch (error) {
     sendJson(res, 200, {
       ok: false,
-      errorMessage: error instanceof Error ? error.message : "Bildet ble ikke reparert. Pr\xF8v igjen."
+      errorMessage: publicErrorMessage(error, "Bildet ble ikke reparert. Pr\xF8v igjen.")
     });
   }
 }

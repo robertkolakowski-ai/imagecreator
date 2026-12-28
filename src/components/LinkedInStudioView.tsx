@@ -28,6 +28,7 @@ import { saveMedia } from '../services/saveImage';
 import { applyPortraitSkinRetouch } from '../services/portraitRetouch';
 import { ProviderApiKeys, StudioImageItem } from '../types/studio';
 import { ImageChooser } from './ImageChooser';
+import { CancelButton, ErrorNotice } from './JobStatus';
 import { createPriceLabel } from './ImageModelPicker';
 import type { ImageModelChoice } from './ImageModelStep';
 import { StepHeading } from './ModelDropdown';
@@ -45,6 +46,7 @@ interface LinkedInStudioViewProps {
   ) => Promise<StudioImageItem | null>;
   isGenerating: boolean;
   progressMessage?: string;
+  onCancel: () => void;
   generationError?: string | null;
   onClearError?: () => void;
   lastEngineNotice?: string | null;
@@ -190,6 +192,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
   onGeneratePortrait,
   isGenerating,
   progressMessage,
+  onCancel,
   generationError,
   onClearError,
   lastEngineNotice,
@@ -359,8 +362,10 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
   const model = modelChoiceFor(Boolean(uploadedSelfie));
   const bannerTier = model.qualityTier === 'free' ? 'free' : 'draft';
 
+  const retryRef = useRef<(() => Promise<void>) | null>(null);
   const runHeadshotGeneration = async () => {
     if (model.blocked) return;
+    retryRef.current = runHeadshotGeneration;
     onClearError?.();
     if (window.matchMedia('(max-width: 1023px)').matches) resultRef.current?.scrollIntoView({ block: 'start' });
     const { prompt, priorityNote } = buildPortraitPrompt({
@@ -411,6 +416,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
   };
 
   const handleGenerateBanner = async (presetPrompt: string) => {
+    retryRef.current = () => handleGenerateBanner(presetPrompt);
     setGeneratingBanner(true);
     onClearError?.();
     try {
@@ -501,6 +507,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
     <div className="absolute inset-0 z-20 bg-[#070910]/80 backdrop-blur-sm flex flex-col items-center justify-center p-5 text-center">
       <Loader2 className="w-8 h-8 text-indigo-400 animate-spin mb-3" />
       <p className="text-sm font-semibold text-white">{progressMessage || 'Lager profilbildet…'}</p>
+      <CancelButton onClick={onCancel} />
     </div>
   );
 
@@ -684,28 +691,13 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
         </div>
 
         <div ref={resultRef} className="scroll-mt-20 space-y-4">
-          {/* Feilmelding */}
           {generationError && (
-            <div className="rounded-xl bg-rose-950/85 border border-rose-500/45 px-4 py-3 flex items-start justify-between gap-3 text-xs text-rose-200">
-              <div className="flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-                <div>
-                  <span className="font-semibold text-white block">
-                    Kunne ikke fullføre genereringen:
-                  </span>
-                  <span>{generationError}</span>
-                </div>
-              </div>
-              {onClearError && (
-                <button
-                  type="button"
-                  onClick={onClearError}
-                  className="text-rose-300 hover:text-white p-1"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
-            </div>
+            <ErrorNotice
+              title="Bildet ble ikke laget"
+              message={generationError}
+              onRetry={() => void retryRef.current?.()}
+              onClose={onClearError}
+            />
           )}
           {!hasResult ? (
             <div className="relative flex min-h-48 lg:min-h-[420px] items-center justify-center overflow-hidden rounded-2xl bg-[#10131D] p-6 text-center text-sm text-zinc-400">
