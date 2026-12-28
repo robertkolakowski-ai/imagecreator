@@ -24,6 +24,7 @@ import {
   noteOverrides,
   PortraitChoice,
 } from '../services/portraitChoices';
+import { useDraft } from '../services/drafts';
 import { saveMedia } from '../services/saveImage';
 import { applyPortraitSkinRetouch } from '../services/portraitRetouch';
 import { ProviderApiKeys, StudioImageItem } from '../types/studio';
@@ -35,6 +36,7 @@ import { StepHeading } from './ModelDropdown';
 import { MoreOptions } from './MoreOptions';
 
 interface LinkedInStudioViewProps {
+  userId: string | null;
   items: StudioImageItem[];
   selectedItem: StudioImageItem;
   apiKeys: ProviderApiKeys;
@@ -42,7 +44,8 @@ interface LinkedInStudioViewProps {
   renderModelStep: (hasOwnPhoto: boolean) => React.ReactNode;
   onOpenKeyGuide: () => void;
   onGeneratePortrait: (
-    req: StudioGenerationRequest
+    req: StudioGenerationRequest,
+    isPortrait?: boolean
   ) => Promise<StudioImageItem | null>;
   isGenerating: boolean;
   progressMessage?: string;
@@ -183,6 +186,7 @@ const ChoiceRow: React.FC<{
 };
 
 export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
+  userId,
   items,
   selectedItem,
   apiKeys,
@@ -219,6 +223,14 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
     eye_catchlight: true,
   });
   const [extraNote, setExtraNote] = useState('');
+  useDraft('profilbilde', userId, { uploadedSelfie, clothesId, customClothes, backgroundId, activeMicroIds, extraNote }, (saved) => {
+    setUploadedSelfie(saved.uploadedSelfie ?? null);
+    if (CLOTHES_CHOICES.some((c) => c.id === saved.clothesId)) setClothesId(saved.clothesId!);
+    if (BACKGROUND_CHOICES.some((b) => b.id === saved.backgroundId)) setBackgroundId(saved.backgroundId!);
+    setCustomClothes(saved.customClothes ?? '');
+    setActiveMicroIds(saved.activeMicroIds ?? {});
+    setExtraNote(saved.extraNote ?? '');
+  });
 
   // Sanntids portrett-retusj (4 uavhengige studio-spaker!)
   const [skinRetouchPct, setSkinRetouchPct] = useState(0);
@@ -403,7 +415,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
       batchCount: 1,
       hasReferenceImage: Boolean(sourceDataUrl),
       referenceImageDataUrl: sourceDataUrl,
-    });
+    }, true);
 
     if (created) {
       setHeadshotHistory((prev) => {

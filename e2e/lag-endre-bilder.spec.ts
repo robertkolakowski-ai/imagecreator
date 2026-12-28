@@ -118,3 +118,54 @@ test.describe('Bilder', () => {
     await expect(page.getByRole('img', { name: title, exact: true }).first()).toBeVisible();
   });
 });
+
+test('eksemplene forsvinner når man har egne bilder, og kan vises igjen', async ({ page }) => {
+  const cards = page.getByRole('article');
+  await menu(page, 'Bilder').click();
+  await expect(cards.filter({ hasText: 'Eksempel' }).first()).toBeVisible();
+
+  await menu(page, 'Lag').click();
+  await createImage(page, 'rød hytte ved fjorden');
+  await menu(page, 'Bilder').click();
+  await expect(cards).toHaveCount(1);
+  await page.getByRole('button', { name: 'Laget', exact: true }).click();
+  await expect(cards).toHaveCount(1);
+
+  await page.getByRole('button', { name: 'Alle (1)' }).click();
+  await page.getByRole('button', { name: 'Vis eksemplene' }).click();
+  await expect(cards.filter({ hasText: 'Eksempel' }).first()).toBeVisible();
+});
+
+test.describe('Påbegynt arbeid er der når appen åpnes igjen', () => {
+  test('i Lag', async ({ page }) => {
+    await page.getByRole('button', { name: /^Lag et nytt bilde/ }).click();
+    const prompt = page.getByRole('textbox', { name: 'Hva vil du lage?' });
+    await prompt.fill('rød hytte ved fjorden');
+    await page.waitForTimeout(600);
+    await page.reload();
+    await expect(prompt).toHaveValue('rød hytte ved fjorden');
+  });
+
+  test('i Endre', async ({ page }) => {
+    await page.getByRole('button', { name: /^Endre et bilde/ }).click();
+    await page.locator('input[type=file]').first().setInputFiles(PHOTO);
+    const prompt = page.getByRole('textbox', { name: 'Hva vil du endre?' });
+    await prompt.fill('gjør himmelen rosa');
+    await page.waitForTimeout(600);
+    await page.reload();
+    await expect(prompt).toHaveValue('gjør himmelen rosa');
+    await expect(page.getByRole('img', { name: 'hytte' }).first()).toBeVisible();
+  });
+
+  test('i Profilbilde', async ({ page }) => {
+    await page.getByRole('button', { name: /^Profilbilde/ }).click();
+    await page.locator('input[type=file]').first().setInputFiles(PHOTO);
+    await expect(page.getByRole('img', { name: 'Bildet ditt' })).toBeVisible();
+    const note = page.getByRole('textbox', { name: /Noe mer/ });
+    await note.fill('litt varmere smil');
+    await page.waitForTimeout(600);
+    await page.reload();
+    await expect(note).toHaveValue('litt varmere smil');
+    await expect(page.getByRole('img', { name: 'Bildet ditt' })).toBeVisible();
+  });
+});

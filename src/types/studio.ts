@@ -92,6 +92,8 @@ export interface StudioImageItem {
   createdAt: string;
   isFavorite: boolean;
   isShowcasePreset?: boolean;
+  /** Laget på siden Profilbilde. */
+  isPortrait?: boolean;
   upscaled4k?: boolean;
   graphTrace: StudioGraphExecutionResult;
   darkroom?: DarkroomAdjustments;

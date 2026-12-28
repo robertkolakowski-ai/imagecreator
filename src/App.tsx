@@ -1,5 +1,5 @@
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { getImageModelBlock, imageModelsFor, tierForImageModel } from '@agents/studio-graph/imageModels';
+import { getImageModelBlock, imageModelsFor, isImageModelId, tierForImageModel } from '@agents/studio-graph/imageModels';
 import { StudioGenerationRequest } from '@agents/types';
 import type { DarkroomToolTab } from './components/DarkroomView';
 import { AccountMenu, AccountStatusBar } from './components/AccountMenu';
@@ -47,6 +47,7 @@ import {
   saveAccountKeys,
   setAccountTokenSource,
 } from './services/accountKeys';
+import { deleteLocalDrafts, useDraft } from './services/drafts';
 import { CANCELLED_PAID, errorText, mayCost } from './services/errors';
 import type { AccountKeyField } from '@agents/accountKeys';
 import { supabase } from './services/supabase';
@@ -129,7 +130,7 @@ const byNewest = (a: StudioImageItem, b: StudioImageItem) =>
 
 /** Sletter kopien av kontoens innhold i denne nettleseren. API-nøklene blir liggende. */
 async function forgetLocalCopy(userId: string): Promise<void> {
-  await Promise.all([deleteLocalLibrary(userId), deleteLocalInteriorProjects(userId), clearSyncState(userId)]);
+  await Promise.all([deleteLocalLibrary(userId), deleteLocalInteriorProjects(userId), clearSyncState(userId), deleteLocalDrafts(userId)]);
 }
 
 interface WorkspaceProps {
@@ -427,6 +428,15 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
     referenceImageDataUrl: null,
   });
 
+  useDraft('lag', userId, studioForm, (saved) =>
+    setStudioForm((prev) => ({
+      ...prev,
+      ...saved,
+      imageModel: saved.imageModel && isImageModelId(saved.imageModel) ? saved.imageModel : 'auto',
+    }))
+  );
+  useDraft('valgt-bilde', userId, { selectedId }, (saved) => saved.selectedId && setSelectedId(saved.selectedId));
+
   const [keyGuideOpen, setKeyGuideOpen] = useState(false);
   const [uploadPromptBanner, setUploadPromptBanner] = useState(false);
 
@@ -444,7 +454,8 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
   const handleCancelGeneration = () => abortRef.current?.abort();
 
   const handleGenerate = async (
-    request: StudioGenerationRequest
+    request: StudioGenerationRequest,
+    isPortrait = false
   ): Promise<StudioImageItem | null> => {
     const abort = new AbortController();
     abortRef.current = abort;
@@ -518,6 +529,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
           providerUsed: result.providerUsed,
           createdAt: new Date().toISOString(),
           isFavorite: false,
+          isPortrait,
           graphTrace: result.trace,
         };
 
@@ -880,6 +892,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
             modelChoiceFor={modelChoiceFor}
             renderModelStep={renderModelStep}
             onOpenKeyGuide={() => setKeyGuideOpen(true)}
+            userId={userId}
             onGeneratePortrait={handleGenerate}
             isGenerating={isGenerating}
             progressMessage={progressEvent?.message}
@@ -980,6 +993,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
 
         {activeTab === 'darkroom' && (
           <DarkroomView
+            userId={userId}
             item={selectedItem}
             items={allItems}
             picking={pickingImage}

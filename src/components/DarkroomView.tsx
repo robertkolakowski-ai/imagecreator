@@ -22,6 +22,7 @@ import { CANCELLED_PAID, errorText, mayCost } from '../services/errors';
 import type { ImageModelChoice } from './ImageModelStep';
 import { StepHeading } from './ModelDropdown';
 import { MoreOptions } from './MoreOptions';
+import { useDraft } from '../services/drafts';
 import { saveMedia } from '../services/saveImage';
 import {
   compositeSubjectOnBackdrop,
@@ -43,6 +44,7 @@ import {
 export type DarkroomToolTab = 'words' | 'grade' | 'inpaint' | 'cutout';
 
 interface DarkroomViewProps {
+  userId: string | null;
   item: StudioImageItem;
   items: StudioImageItem[];
   /** Viser bildevelgeren i stedet for verktøyene. */
@@ -90,6 +92,7 @@ const INPAINT_SUGGESTIONS = [
 ];
 
 export const DarkroomView: React.FC<DarkroomViewProps> = ({
+  userId,
   item,
   items,
   picking,
@@ -137,6 +140,15 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
   const [inpaintRunning, setInpaintRunning] = useState(false);
   const [inpaintStatus, setInpaintStatus] = useState('');
   const [toolError, setToolError] = useState<{ message: string; retry?: () => void } | null>(null);
+  // Lagret tekst hentes bare fram for bildet den ble skrevet for.
+  const [savedTexts, setSavedTexts] = useState<{ itemId?: string; words?: string; inpaint?: string }>({});
+  useDraft('endre', userId, wordsPrompt || inpaintPromptNo ? { itemId: item.id, words: wordsPrompt, inpaint: inpaintPromptNo } : savedTexts, setSavedTexts);
+  useEffect(() => {
+    if (savedTexts.itemId !== item.id) return;
+    setWordsPrompt((now) => now || savedTexts.words || '');
+    setInpaintPromptNo((now) => now || savedTexts.inpaint || '');
+    setSavedTexts({});
+  }, [savedTexts, item.id]);
   const inpaintAbortRef = useRef<AbortController | null>(null);
 
   // --- BAKGRUNNSFJERNER TILSTAND ---
