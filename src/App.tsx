@@ -7,9 +7,7 @@ import { AuthProvider, useAuth } from './components/AuthProvider';
 import { GuestLibraryBanner } from './components/GuestLibraryBanner';
 import { createPriceLabel, editPriceLabel, hasOtherPaidKey, orderPriceLabel } from './components/ImageModelPicker';
 import { type ImageModelChoice, ImageModelStep } from './components/ImageModelStep';
-import { StudioFormState, StudioView } from './components/StudioView';
-import { HelpView } from './components/HelpView';
-import { MeView } from './components/MeView';
+import type { StudioFormState } from './components/StudioView';
 import { MobileNav } from './components/MobileNav';
 import { StartView } from './components/StartView';
 import { TopNav } from './components/TopNav';
@@ -23,10 +21,7 @@ import { createUploadedItem } from './services/uploadedItem';
 import { useTabHistory } from './services/useTabHistory';
 import { SHOWCASE_PRESETS } from './data/presets';
 import { BUILT_IN_PRO_RECIPES } from './data/recipes';
-import {
-  runStudioImageSynthesis,
-  SynthesisProgressEvent,
-} from './services/imageEngine';
+import type { SynthesisOutput, SynthesisProgressEvent } from './services/imageEngine';
 import { moveGuestLibrary, STORAGE_KEYS_KEY, STORAGE_SPENT_KEY } from './services/guestLibrary';
 import {
   deleteInteriorProject,
@@ -71,6 +66,15 @@ import {
 } from './types/studio';
 
 // Tunge visninger lastes for seg (code-splitting) slik at første last er rask.
+const StudioView = lazyView(() =>
+  import('./components/StudioView').then((m) => ({ default: m.StudioView }))
+);
+const HelpView = lazyView(() =>
+  import('./components/HelpView').then((m) => ({ default: m.HelpView }))
+);
+const MeView = lazyView(() =>
+  import('./components/MeView').then((m) => ({ default: m.MeView }))
+);
 const ApiKeySetupGuide = lazyView(() =>
   import('./components/ApiKeySetupGuide').then((m) => ({ default: m.ApiKeySetupGuide }))
 );
@@ -463,6 +467,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
     setGenerationError(null);
     setLastEngineNotice(null);
     try {
+      const { runStudioImageSynthesis } = await import('./services/imageEngine');
       const count = Math.max(1, Math.min(2, request.batchCount || 1));
       let latestCreated: StudioImageItem | null = null;
       const createdBatch: StudioImageItem[] = [];
@@ -476,7 +481,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
               ? request.seed + i
               : null;
 
-        let result: Awaited<ReturnType<typeof runStudioImageSynthesis>>;
+        let result: SynthesisOutput;
         try {
           result = await runStudioImageSynthesis(
             { ...request, seed: seedForThis, batchCount: 1 },

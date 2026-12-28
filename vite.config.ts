@@ -10,6 +10,17 @@ export default defineConfig({
       '@agents': path.resolve(__dirname, './agents'),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        // Endres sjelden, så telefonen slipper å hente dem på nytt ved hver ny versjon.
+        manualChunks: {
+          react: ['react', 'react-dom', 'scheduler'],
+          supabase: ['@supabase/supabase-js'],
+        },
+      },
+    },
+  },
   server: {
     host: '0.0.0.0',
     port: 5173,

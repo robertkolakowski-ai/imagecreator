@@ -1,6 +1,5 @@
 import { requestHeaders } from './accountKeys';
 import { UserError } from './errors';
-import { Client } from '@gradio/client';
 import { GenreId, StudioGenerationRequest } from '@agents/types';
 import { ProviderApiKeys } from '../types/studio';
 import { runStudioImageSynthesis } from './imageEngine';
@@ -118,6 +117,7 @@ export async function removeBackgroundSmart(
   const blobRes = await fetch(dataUrl);
   const imageBlob = await blobRes.blob();
 
+  const { Client } = await import('@gradio/client');
   const client = await Client.connect(
     'not-lain/background-removal',
     validToken ? { token: validToken } : undefined

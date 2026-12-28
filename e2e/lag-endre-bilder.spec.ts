@@ -179,3 +179,18 @@ test('prisen står på knappen når bildet koster penger', async ({ page }) => {
   await page.getByRole('button', { name: /^Studio HD|38 øre/ }).first().click();
   await expect(page.getByRole('button', { name: /^Lag bilde, .*\d+ øre/ })).toBeVisible();
 });
+
+test('«Finn en idé» henter én kategori om gangen, og søket går gjennom alle', async ({ page }) => {
+  const loaded: string[] = [];
+  page.on('request', (r) => loaded.push(new URL(r.url()).pathname));
+  await page.getByRole('button', { name: /^Lag et nytt bilde/ }).click();
+  await page.getByRole('button', { name: 'Finn en idé' }).click();
+  await page.getByRole('button', { name: 'Søk i alle ideene' }).click();
+  await expect(page.getByRole('article')).toHaveCount(24);
+  expect(loaded.some((p) => p.includes('/portrait-'))).toBe(true);
+  expect(loaded.some((p) => p.includes('/animation-'))).toBe(false);
+
+  await page.getByPlaceholder(/Søk på norsk/).fill('drone');
+  await expect(page.getByRole('article').filter({ hasText: /drone/i }).first()).toBeVisible();
+  expect(loaded.some((p) => p.includes('/animation-'))).toBe(true);
+});

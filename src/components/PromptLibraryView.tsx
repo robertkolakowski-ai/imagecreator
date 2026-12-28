@@ -17,12 +17,13 @@ import {
 } from 'lucide-react';
 import {
   PROMPT_CATEGORIES,
-  PROMPT_LIBRARY,
+  PROMPT_GENRES,
   PROMPT_LIBRARY_STATS,
   applyPromptVariables,
-  getCategoryCount,
-  searchPromptLibrary,
-} from '../data/promptLibrary';
+} from '../data/promptLibrary/catalog';
+import { loadPromptCategory } from '../data/promptLibrary/load';
+import { searchPromptLibrary } from '../data/promptLibrary/search';
+import { ErrorNotice } from './JobStatus';
 import { getPromptPreviewPath, getCategoryPreviewPath, hasIndividualPreview } from '../data/promptLibrary/previews';
 import type {
   PromptCatalogItem,
@@ -126,9 +127,39 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
   };
 
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [library, setLibrary] = useState<Record<string, PromptCatalogItem[]>>({});
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  const candidates = PROMPT_CATEGORIES.filter(
+    (c) => (mediaFilter === 'all' || c.mediaType === mediaFilter) && (categoryId === 'all' || c.id === categoryId)
+  );
+  // Når man bare blar, holder det med kategoriene som er synlige. Søk og filtre må se gjennom alle.
+  const browsing =
+    query.trim() === '' && genre === 'all' && difficulty === 'all' && !onlyFavorites && sort === 'relevance';
+  let above = 0;
+  const needed = candidates.filter((c) => {
+    const visible = !browsing || above < visibleCount;
+    above += c.count;
+    return visible;
+  });
+  const missing = needed.filter((c) => !library[c.id]).map((c) => c.id).join(' ');
+  useEffect(() => {
+    if (!missing) return;
+    let active = true;
+    setLoadFailed(false);
+    Promise.all(missing.split(' ').map(async (id) => [id, await loadPromptCategory(id)] as const))
+      .then((loaded) => active && setLibrary((prev) => ({ ...prev, ...Object.fromEntries(loaded) })))
+      .catch(() => active && setLoadFailed(true));
+    return () => {
+      active = false;
+    };
+  }, [missing, attempt]);
+
+  const loadedItems = useMemo(() => PROMPT_CATEGORIES.flatMap((c) => library[c.id] ?? []), [library]);
   const results = useMemo(
     () =>
-      searchPromptLibrary(PROMPT_LIBRARY, {
+      searchPromptLibrary(loadedItems, {
         query,
         mediaType: mediaFilter,
         categoryId,
@@ -138,18 +169,14 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
         favoriteIds: favorites,
         sort,
       }),
-    [query, mediaFilter, categoryId, genre, difficulty, onlyFavorites, favorites, sort]
+    [loadedItems, query, mediaFilter, categoryId, genre, difficulty, onlyFavorites, favorites, sort]
   );
   useEffect(
     () => setVisibleCount(PAGE_SIZE),
     [query, mediaFilter, categoryId, genre, difficulty, onlyFavorites, sort]
   );
 
-  const genres = useMemo(() => {
-    const set = new Set<string>();
-    for (const p of PROMPT_LIBRARY) set.add(p.genre);
-    return Array.from(set).sort();
-  }, []);
+  const resultCount = browsing ? candidates.reduce((sum, c) => sum + c.count, 0) : results.length;
 
   const filledPreview = useMemo(() => {
     if (!selected) return '';
@@ -377,7 +404,6 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
           </button>
           {PROMPT_CATEGORIES.map((c) => {
             const active = categoryId === c.id;
-            const count = getCategoryCount(c.id);
             return (
               <button
                 key={c.id}
@@ -390,7 +416,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
               >
                 {lang === 'no' ? c.labelNo : c.labelEn}
                 <span className="ml-1.5 font-mono text-2xs opacity-90">
-                  {count}
+                  {c.count}
                 </span>
               </button>
             );
@@ -407,7 +433,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
               className="appearance-none bg-[#090B11] border border-white/[0.08] rounded-xl pl-3 pr-8 py-2 text-xs text-zinc-200 outline-none focus:border-indigo-400/60"
             >
               <option value="all">{t('Alle sjangre', 'All genres')}</option>
-              {genres.map((g) => (
+              {PROMPT_GENRES.map((g) => (
                 <option key={g} value={g}>
                   {g}
                 </option>
@@ -464,13 +490,22 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
           )}
 
           <span className="ml-auto text-xs text-zinc-400 font-mono">
-            {results.length} / {PROMPT_LIBRARY_STATS.total}
+            {missing ? '…' : resultCount} / {PROMPT_LIBRARY_STATS.total}
           </span>
         </div>
       </div>
 
       {/* Results */}
-      {results.length === 0 ? (
+      {loadFailed && (
+        <ErrorNotice
+          message={t('Ideene ble ikke hentet. Sjekk nettet, og prøv igjen.', 'Could not load the ideas. Check your connection and try again.')}
+          onRetry={() => setAttempt((n) => n + 1)}
+          onClose={() => setLoadFailed(false)}
+        />
+      )}
+      {results.length === 0 && missing ? (
+        !loadFailed && <p role="status" className="py-10 text-center text-sm text-zinc-300">{t('Henter ideer…', 'Loading ideas…')}</p>
+      ) : results.length === 0 ? (
         <div className="rounded-2xl border border-white/[0.08] bg-[#0D101A] p-10 text-center space-y-3">
           <Search className="w-8 h-8 text-zinc-400 mx-auto" />
           <p className="text-sm text-zinc-300 font-medium">
@@ -621,13 +656,13 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
           })}
         </div>
       )}
-      {results.length > visibleCount && (
+      {resultCount > visibleCount && !missing && (
         <button
           type="button"
           onClick={() => setVisibleCount((n) => n + PAGE_SIZE)}
           className="mx-auto block rounded-xl border border-white/15 px-6 py-3 text-sm font-semibold text-white hover:bg-white/[0.06]"
         >
-          {t('Vis flere', 'Show more')} ({results.length - visibleCount})
+          {t('Vis flere', 'Show more')} ({resultCount - visibleCount})
         </button>
       )}
 

@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   IMAGE_PROMPTS,
   PROMPT_CATEGORIES,
+  PROMPT_GENRES,
   PROMPT_LIBRARY,
   PROMPT_LIBRARY_STATS,
   VIDEO_PROMPTS,
@@ -38,6 +39,16 @@ test('all prompt IDs are unique and bilingual fields are populated', () => {
     assert.ok(item.tagsEn.length > 0, `Missing tagsEn on ${item.id}`);
   }
   assert.ok(getPromptById(PROMPT_LIBRARY[0].id));
+});
+
+test('antall og sjangre i katalogen stemmer med ideene, og hver kategori kan hentes for seg', async () => {
+  const { loadPromptCategory } = await import('../src/data/promptLibrary/load');
+  for (const category of PROMPT_CATEGORIES) {
+    const items = await loadPromptCategory(category.id);
+    assert.equal(items.length, category.count, category.id);
+    assert.ok(items.every((p) => p.categoryId === category.id && p.mediaType === category.mediaType), category.id);
+  }
+  assert.deepEqual(PROMPT_GENRES, [...new Set(PROMPT_LIBRARY.map((p) => p.genre))].sort());
 });
 
 test('normalizeSearchText folds Norwegian characters and search supports NO+EN synonyms', () => {

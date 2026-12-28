@@ -5,11 +5,11 @@ import { useAuth } from './AuthProvider';
 
 /** `focus` er punktet i bildet som skal være synlig når det beskjæres til en smal skjerm. */
 const EXAMPLES = [
-  { image: '/showcase/nordic-architecture.jpg', sentence: 'En hytte ytterst på kanten, blå vinterkveld og lys i vinduene', focus: '46% 50%' },
-  { image: '/showcase/stylized-3d-fox.jpg', sentence: 'En liten fjellrev med ryggsekk i en trolsk skog', focus: '55% 50%' },
-  { image: '/showcase/trollstigen-car.jpg', sentence: 'En rød sportsbil på en våt fjellvei over fjorden', focus: '68% 50%' },
-  { image: '/showcase/nordic-portrait.jpg', sentence: 'Portrett ved vinduet mens regnet renner nedover ruta', focus: '64% 50%' },
-  { image: '/showcase/cyber-anime.jpg', sentence: 'Nordlys over en storby, tegnet som anime', focus: '27% 50%' },
+  { image: '/showcase/nordic-architecture.webp', sentence: 'En hytte ytterst på kanten, blå vinterkveld og lys i vinduene', focus: '46% 50%' },
+  { image: '/showcase/stylized-3d-fox.webp', sentence: 'En liten fjellrev med ryggsekk i en trolsk skog', focus: '55% 50%' },
+  { image: '/showcase/trollstigen-car.webp', sentence: 'En rød sportsbil på en våt fjellvei over fjorden', focus: '68% 50%' },
+  { image: '/showcase/nordic-portrait.webp', sentence: 'Portrett ved vinduet mens regnet renner nedover ruta', focus: '64% 50%' },
+  { image: '/showcase/cyber-anime.webp', sentence: 'Nordlys over en storby, tegnet som anime', focus: '27% 50%' },
 ];
 
 const EXAMPLE_MS = 7500;

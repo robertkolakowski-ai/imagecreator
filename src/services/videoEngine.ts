@@ -1,7 +1,6 @@
 import { requestHeaders } from './accountKeys';
 import { UserError } from './errors';
 import { formatOre } from '@agents/studio-graph/imageModels';
-import { Client } from '@gradio/client';
 import { ProviderApiKeys } from '../types/studio';
 
 export type VideoMotionPresetId =
@@ -303,6 +302,7 @@ async function tryBrowserFreeLtxVideo(
   const imgRes = await fetch(imageDataUrl);
   const blob = await imgRes.blob();
 
+  const { Client } = await import('@gradio/client');
   const client = await Client.connect(
     'Lightricks/ltx-video-distilled',
     validToken ? { token: validToken } : undefined

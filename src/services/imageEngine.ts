@@ -1,6 +1,5 @@
 import { requestHeaders } from './accountKeys';
 import { untilAborted, UserError } from './errors';
-import { Client } from '@gradio/client';
 import {
   detectPromptLanguage,
   enrichNorwegianLandmarks,
@@ -206,6 +205,7 @@ async function browserSmartGradioImageEdit(
   const imgRes = await fetch(referenceImageDataUrl);
   const imageBlob = await imgRes.blob();
 
+  const { Client } = await import('@gradio/client');
   const client = await Client.connect(
     spaceId,
     validToken ? { token: validToken } : undefined
@@ -423,6 +423,7 @@ async function browserDirectGradioFlux(
       ? (hfToken.trim() as `hf_${string}`)
       : undefined;
 
+  const { Client } = await import('@gradio/client');
   const client = await Client.connect(
     spaceId,
     validToken ? { token: validToken } : undefined

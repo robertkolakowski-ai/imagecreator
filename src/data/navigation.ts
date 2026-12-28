@@ -11,12 +11,12 @@ export interface Task {
 
 /** Oppgavene på startsiden, i samme rekkefølge som på linjen under menyen på PC. */
 export const TASKS: Task[] = [
-  { id: 'studio', label: 'Lag et nytt bilde', hint: 'Beskriv det med egne ord', image: '/showcase/nordic-architecture.jpg' },
-  { id: 'darkroom', label: 'Endre et bilde', hint: 'Bytt bakgrunn, fjern noe eller juster lyset', image: '/showcase/luxury-product.jpg' },
-  { id: 'restore', label: 'Restaurer et gammelt bilde', hint: 'Fjern gjenskinn, flekker og falming', image: '/showcase/gammelt-bilde.jpg' },
-  { id: 'linkedin', label: 'Profilbilde', hint: 'Til LinkedIn og CV', image: '/showcase/nordic-portrait.jpg' },
-  { id: 'interior', label: 'Interiør', hint: 'Se rommet ditt i en ny stil', image: '/showcase/nordic-watercolor-art.jpg' },
-  { id: 'video', label: 'Video', hint: 'Gi et bilde bevegelse', image: '/showcase/trollstigen-car.jpg' },
+  { id: 'studio', label: 'Lag et nytt bilde', hint: 'Beskriv det med egne ord', image: '/showcase/nordic-architecture-start.webp' },
+  { id: 'darkroom', label: 'Endre et bilde', hint: 'Bytt bakgrunn, fjern noe eller juster lyset', image: '/showcase/luxury-product-liten.webp' },
+  { id: 'restore', label: 'Restaurer et gammelt bilde', hint: 'Fjern gjenskinn, flekker og falming', image: '/showcase/gammelt-bilde-liten.webp' },
+  { id: 'linkedin', label: 'Profilbilde', hint: 'Til LinkedIn og CV', image: '/showcase/nordic-portrait-liten.webp' },
+  { id: 'interior', label: 'Interiør', hint: 'Se rommet ditt i en ny stil', image: '/showcase/nordic-watercolor-art-liten.webp' },
+  { id: 'video', label: 'Video', hint: 'Gi et bilde bevegelse', image: '/showcase/trollstigen-car-liten.webp' },
 ];
 
 export const TITLES: Record<MainTabId, string> = {
