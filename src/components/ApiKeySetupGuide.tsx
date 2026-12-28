@@ -511,7 +511,7 @@ export const ApiKeySetupGuide: React.FC<ApiKeySetupGuideProps> = ({
                 </a>
               </div>
               <p className="text-[11px] text-zinc-400">
-                Opprett med <strong>«+ Create new secret key»</strong> (krever forhåndspåfylt API-saldo på Billing, separat fra ChatGPT Plus). Starter med <code>sk-...</code>.
+                Opprett med <strong>«+ Create new secret key»</strong> (krever forhåndspåfylt API-saldo på Billing, separat fra ChatGPT Plus). Starter med <code>sk-...</code>. Brukes til å forstå teksten din og vurdere bilder, ikke til å lage bilder.
               </p>
               <div className="relative">
                 <KeyInput

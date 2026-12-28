@@ -70,7 +70,7 @@ graph TD
     NLU --> GRAPH[executeStudioGraph() plan-trace]
 
     GEN --> ROUTER[Provider-ruter: tier + eksplisitt provider + PIN]
-    ROUTER -->|Betalt tier| PAID[FAL / Together / OpenAI / Gemini]
+    ROUTER -->|Betalt tier| PAID[FAL / Together]
     ROUTER -->|Gratis tier| FREE[HF Router / ZeroGPU / Pollinations / AI Horde]
     ROUTER -->|Feil/nettverk| FALLBACK[Browser fallback (egen IP/kvote)]
 ```

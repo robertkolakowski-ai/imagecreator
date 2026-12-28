@@ -285,14 +285,12 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
           <label className="block text-xs font-medium text-zinc-300 mb-2">
             Foretrukket Pro-leverandør når Kvalitet &gt; Gratis
           </label>
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             {(
               [
                 ['builtin_free', 'Gratis Innebygd'],
                 ['fal', 'fal.ai (FLUX Pro)'],
                 ['together', 'Together AI'],
-                ['openai', 'OpenAI HD'],
-                ['gemini', 'Google Imagen 3'],
               ] as Array<[ProviderId, string]>
             ).map(([id, label]) => (
               <button
@@ -369,7 +367,7 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
 
           <div>
             <label className="block text-xs text-zinc-300 mb-1">
-              OpenAI API-nøkkel (DALL·E 3 / GPT Image)
+              OpenAI API-nøkkel (forstår teksten din og vurderer bilder)
             </label>
             <div className="relative">
               <KeyInput
@@ -385,7 +383,7 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
 
           <div>
             <label className="block text-xs text-zinc-300 mb-1">
-              Google Gemini API-nøkkel (Imagen 3 + Vision Foto-Regissør)
+              Google Gemini API-nøkkel (forstår teksten din og vurderer bilder)
             </label>
             <div className="relative">
               <KeyInput

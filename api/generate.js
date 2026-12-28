@@ -1182,61 +1182,6 @@ async function generateViaTogetherServer(input, togetherKey) {
   if (url) return await fetchImageAsDataUrl(url, {}, 2e4);
   throw new Error("Tomt svar fra Together AI");
 }
-async function generateViaOpenAIServer(input, openaiKey) {
-  const size = input.width > input.height ? "1792x1024" : input.height > input.width ? "1024x1792" : "1024x1024";
-  const res = await fetchWithTimeout(
-    "https://api.openai.com/v1/images/generations",
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${openaiKey.trim()}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        model: "dall-e-3",
-        prompt: input.masterPrompt.slice(0, 3800),
-        n: 1,
-        size,
-        quality: "hd",
-        response_format: "b64_json"
-      })
-    },
-    45e3
-  );
-  if (!res.ok) {
-    throw new Error(`OpenAI HTTP ${res.status}`);
-  }
-  const data = await res.json();
-  const b64 = data?.data?.[0]?.b64_json;
-  if (b64) return `data:image/png;base64,${b64}`;
-  const url = data?.data?.[0]?.url;
-  if (url) return await fetchImageAsDataUrl(url, {}, 2e4);
-  throw new Error("Tomt svar fra OpenAI");
-}
-async function generateViaGeminiServer(input, geminiKey) {
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${encodeURIComponent(
-    geminiKey.trim()
-  )}`;
-  const res = await fetchWithTimeout(
-    endpoint,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        instances: [{ prompt: input.masterPrompt }],
-        parameters: { sampleCount: 1 }
-      })
-    },
-    4e4
-  );
-  if (!res.ok) {
-    throw new Error(`Gemini Imagen HTTP ${res.status}`);
-  }
-  const data = await res.json();
-  const b64 = data?.predictions?.[0]?.bytesBase64Encoded;
-  if (!b64) throw new Error("Tomt svar fra Gemini Imagen");
-  return `data:image/png;base64,${b64}`;
-}
 function isNetworkSandboxBlockedError(msg) {
   return /Space metadata could not be loaded|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|fetch failed|Failed to fetch/i.test(
     msg
@@ -1267,9 +1212,7 @@ async function executeServerImageSynthesis(input, useServerKeys = false) {
     // HF-token er gratis-kvote (ikke betalt per generering), men serverens env-token
     // gjelder bare den som har lov til å bruke serverens nøkler.
     hfToken: rawKeys.hfToken?.trim() || (useServerKeys ? process.env.HF_TOKEN?.trim() : "") || "",
-    togetherKey: rawKeys.togetherKey?.trim() || (useServerKeys ? process.env.TOGETHER_API_KEY?.trim() : "") || "",
-    openaiKey: rawKeys.openaiKey?.trim() || (useServerKeys ? process.env.OPENAI_API_KEY?.trim() : "") || "",
-    geminiKey: rawKeys.geminiKey?.trim() || (useServerKeys ? process.env.GEMINI_API_KEY?.trim() : "") || ""
+    togetherKey: rawKeys.togetherKey?.trim() || (useServerKeys ? process.env.TOGETHER_API_KEY?.trim() : "") || ""
   };
   if (isPaidImageModel(input.imageModel)) {
     const modelId = input.imageModel;
@@ -1309,9 +1252,7 @@ async function executeServerImageSynthesis(input, useServerKeys = false) {
   }
   const tierCost = computeTierCost(input.qualityTier);
   const wantsPaid = input.qualityTier !== "free" && input.imageModel !== "flux_free";
-  const hasPaidKey = Boolean(
-    keys.falKey || keys.togetherKey || keys.openaiKey || keys.geminiKey
-  );
+  const hasPaidKey = Boolean(keys.falKey || keys.togetherKey);
   if (await isServerOutboundSandboxed()) {
     return {
       ok: false,
@@ -1415,22 +1356,6 @@ async function executeServerImageSynthesis(input, useServerKeys = false) {
       "Together AI \xB7 FLUX",
       true,
       () => generateViaTogetherServer(input, keys.togetherKey)
-    );
-    if (hit) return hit;
-  }
-  if (wantsPaid && keys.openaiKey?.trim()) {
-    const hit = await runStep(
-      "OpenAI \xB7 DALL\xB7E 3 HD",
-      true,
-      () => generateViaOpenAIServer(input, keys.openaiKey)
-    );
-    if (hit) return hit;
-  }
-  if (wantsPaid && keys.geminiKey?.trim()) {
-    const hit = await runStep(
-      "Google Imagen 3",
-      true,
-      () => generateViaGeminiServer(input, keys.geminiKey)
     );
     if (hit) return hit;
   }

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, test } from 'node:test';
 import { isSavedKey, SHARED_KEY } from '../agents/accountKeys';
 import { decryptKey, encryptKey, handleAccountKeys, KeyError, runWithAccountKeys, withAccountKeys } from '../server/accountKeys';
 import { generatePriceOre, restorePriceOre, videoPriceOre } from '../server/jobPrices';
-import { applyAccountKeys, changedKeys, keysToUpload } from '../src/services/accountKeys';
+import { applyAccountKeys, changedKeys, keysToUpload, restoreKeys } from '../src/services/accountKeys';
 import type { ProviderApiKeys } from '../src/types/studio';
 
 const FAL = 'key-id-123:very-secret-value-9876';
@@ -200,4 +200,12 @@ test('en egen nøkkel går foran den delte', () => {
   assert.deepEqual(keysToUpload(keys({ falKey: FAL }), { falKey: SHARED_KEY }, []), { falKey: FAL });
   assert.deepEqual(changedKeys(shared, { ...shared, falKey: '' }), {});
   assert.deepEqual(changedKeys(shared, { ...shared, falKey: FAL }), { falKey: FAL });
+});
+
+test('et gammelt valg av OpenAI eller Google nullstilles, men nøklene blir', () => {
+  const stored = (over: object) => restoreKeys(JSON.stringify(over), keys());
+  assert.equal(stored({ activeProvider: 'openai', falKey: 'id:secret' }).activeProvider, 'fal');
+  const google = stored({ activeProvider: 'gemini', geminiKey: 'AIza-test' });
+  assert.deepEqual([google.activeProvider, google.geminiKey], ['builtin_free', 'AIza-test']);
+  assert.equal(stored({ activeProvider: 'together' }).activeProvider, 'together');
 });

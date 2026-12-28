@@ -246,12 +246,7 @@ export const LinkedInStudioView: React.FC<LinkedInStudioViewProps> = ({
       ? headshotHistory[activeHistoryIdx]
       : null;
 
-  const hasPaidKey = Boolean(
-    apiKeys.falKey.trim() ||
-      apiKeys.togetherKey.trim() ||
-      apiKeys.openaiKey.trim() ||
-      apiKeys.geminiKey.trim()
-  );
+  const hasPaidKey = Boolean(apiKeys.falKey.trim() || apiKeys.togetherKey.trim());
   const hasAnyUserKey = Boolean(hasPaidKey || apiKeys.hfToken.trim());
 
   // ORIGINALBILDET til venstre i Side-ved-Side-arbeidsbenken – endres ALDRI underveis!

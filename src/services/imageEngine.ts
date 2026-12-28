@@ -716,8 +716,6 @@ export async function runStudioImageSynthesis(
           falKey: apiKeys.falKey,
           hfToken: apiKeys.hfToken,
           togetherKey: apiKeys.togetherKey,
-          openaiKey: apiKeys.openaiKey,
-          geminiKey: apiKeys.geminiKey,
         },
       }),
     });

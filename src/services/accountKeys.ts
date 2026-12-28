@@ -35,6 +35,15 @@ async function call(changes?: AccountKeys): Promise<AccountKeys> {
 export const fetchAccountKeys = () => call();
 export const saveAccountKeys = (changes: AccountKeys) => call(changes);
 
+/** Leser nøklene i nettleseren. OpenAI og Google kan ikke lenger velges til å lage bilder, så et gammelt valg nullstilles. */
+export function restoreKeys(raw: string, defaults: ProviderApiKeys): ProviderApiKeys {
+  const keys = { ...defaults, ...(JSON.parse(raw) as Partial<ProviderApiKeys>) };
+  if (!['builtin_free', 'fal', 'together'].includes(keys.activeProvider)) {
+    keys.activeProvider = keys.falKey ? 'fal' : 'builtin_free';
+  }
+  return keys;
+}
+
 /** Det brukeren endret: nye nøkler, og tom verdi for lagrede nøkler som er fjernet. */
 export function changedKeys(before: ProviderApiKeys, next: ProviderApiKeys): AccountKeys {
   const changes: AccountKeys = {};

@@ -406,6 +406,6 @@ export function createPriceLabel(tier: QualityTierId): string {
 }
 
 /** Nøkler utenom fal.ai som også kan gi betalte bilder på Automatisk. */
-export function hasOtherPaidKey(keys: { togetherKey?: string; openaiKey?: string; geminiKey?: string }): boolean {
-  return Boolean(keys.togetherKey?.trim() || keys.openaiKey?.trim() || keys.geminiKey?.trim());
+export function hasOtherPaidKey(keys: { togetherKey?: string }): boolean {
+  return Boolean(keys.togetherKey?.trim());
 }

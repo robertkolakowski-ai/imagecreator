@@ -224,6 +224,15 @@ test('gratis bruker aldri den betalte nøkkelen', async () => {
   assert.equal(falCalls().length, 0);
 });
 
+test('OpenAI- og Google-nøkler brukes ikke til å lage bilder', async () => {
+  mockFetch(() => jpeg());
+  const input = serverInput({ apiKeys: { openaiKey: 'sk-test', geminiKey: 'AIza-test' } as ServerGenerateInput['apiKeys'] });
+  const out = await executeServerImageSynthesis(input);
+  assert.equal(out.ok, false);
+  assert.match(out.errorMessage ?? '', /ingen gyldig betalt API-nøkkel/);
+  assert.deepEqual(out.attempts, []);
+});
+
 test('automatisk faller tilbake til FLUX med riktig navn og pris', async () => {
   mockFetch((url) => {
     if (url.includes('ideogram')) return new Response('nei', { status: 500 });

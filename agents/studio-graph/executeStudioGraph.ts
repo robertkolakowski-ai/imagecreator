@@ -97,7 +97,7 @@ export const STUDIO_RUNTIME_BLUEPRINT: AgentGraphBlueprint = {
       role: 'Parallell bildegenerering med feilsikker fallback',
       category: 'synthesis',
       description:
-        'Utfører selve bildesyntesen mot valgt tilbyder (fal.ai FLUX, OpenAI, Together, Gemini eller innebygd Gratis FLUX Cloud) med automatisk høykvalitets fallback.',
+        'Utfører selve bildesyntesen mot valgt tilbyder (fal.ai, Together eller innebygd Gratis FLUX Cloud) med automatisk høykvalitets fallback.',
       systemDirective:
         'Execute diffusion inference across selected provider adapter with deterministic seed tracking and latency telemetry.',
       inputs: ['Master-Prompt', 'Valgt AI-modell', 'Oppløsning & Seed'],

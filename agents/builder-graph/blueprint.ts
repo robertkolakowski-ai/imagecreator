@@ -56,7 +56,7 @@ export const APP_BUILDER_BLUEPRINT: AgentGraphBlueprint = {
       role: 'Runtime 6-noders bilde-agentgraf, norsk leksikon & adaptere',
       category: 'synthesis',
       description:
-        'Bygger selve bildegenererings-grafen (Intensjon → Norsk Magisk Prompt → Kameraoptikk → Prisruter → Syntese → Kritiker) med støtte for fal.ai, OpenAI, Together, Gemini og Gratis-motor.',
+        'Bygger selve bildegenererings-grafen (Intensjon → Norsk Magisk Prompt → Kameraoptikk → Prisruter → Syntese → Kritiker) med støtte for fal.ai, Together og Gratis-motor.',
       systemDirective:
         'Implement deterministic + multi-provider synthesis graph with Norwegian visual translation, camera physics tokens, and resilient fallback.',
       inputs: ['Pris- & Modellmatrise', '9 Bildesjangre'],

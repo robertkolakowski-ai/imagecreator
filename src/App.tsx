@@ -43,6 +43,7 @@ import {
   type KeySaveResult,
   keysToUpload,
   requestHeaders,
+  restoreKeys,
   saveAccountKeys,
   setAccountTokenSource,
 } from './services/accountKeys';
@@ -176,9 +177,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
   const [apiKeys, setApiKeys] = useState<ProviderApiKeys>(() => {
     try {
       const raw = localStorage.getItem(scopedName(STORAGE_KEYS_KEY, userId));
-      return raw
-        ? { ...DEFAULT_API_KEYS, ...(JSON.parse(raw) as Partial<ProviderApiKeys>) }
-        : DEFAULT_API_KEYS;
+      return raw ? restoreKeys(raw, DEFAULT_API_KEYS) : DEFAULT_API_KEYS;
     } catch {
       return DEFAULT_API_KEYS;
     }

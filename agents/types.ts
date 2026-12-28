@@ -29,7 +29,7 @@ export type LightingPresetId =
   | 'cinema-noir'
   | 'blue-hour';
 
-export type ProviderId = 'builtin_free' | 'fal' | 'together' | 'openai' | 'gemini';
+export type ProviderId = 'builtin_free' | 'fal' | 'together';
 
 export type SpecialistModelId =
   | 'auto'
