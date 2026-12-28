@@ -29,7 +29,8 @@ export default defineConfig({
   webServer: [
     {
       command: 'npm start',
-      env: { PORT: String(PORT) },
+      // Alle testene kommer fra samme adresse, så grensen per adresse heves her.
+      env: { PORT: String(PORT), RATE_LIMIT_POST_PER_MIN: '100000' },
       url: `http://localhost:${PORT}/api/health`,
       reuseExistingServer: !process.env.CI,
     },

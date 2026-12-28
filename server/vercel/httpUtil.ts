@@ -1,4 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'http';
+import { checkPinAttemptOnlyAsync, getClientIp, guardPost } from '../rateLimit';
+import { pinFromHeaders } from '../auth';
 
 export type NodeReq = IncomingMessage & {
   body?: unknown;
@@ -46,4 +48,36 @@ export function sendJson(res: NodeRes, statusCode: number, payload: unknown): vo
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
   res.end(jsonStr);
+}
+
+/**
+ * Stopper POST-kall som kommer for tett eller har ugyldig innhold. Leser kroppen og legger den
+ * i req.body, så readJsonBody() etterpå gir det samme. Gir true når svaret allerede er sendt.
+ */
+export async function rejectPost(req: NodeReq, res: NodeRes): Promise<boolean> {
+  let body: unknown;
+  try {
+    body = await readJsonBody(req);
+    req.body = body;
+  } catch {
+    sendJson(res, 400, { ok: false, code: 'validation', errorMessage: 'Ugyldig forespørsel.' });
+    return true;
+  }
+  const rejection = await guardPost(req.headers, req.socket?.remoteAddress, body);
+  if (!rejection) return false;
+  if (rejection.retryAfterSec) res.setHeader('Retry-After', String(rejection.retryAfterSec));
+  sendJson(res, rejection.status, rejection.body);
+  return true;
+}
+
+/** Stopper den som prøver seg frem med mange feil koder mot /api/health. */
+export async function rejectPinGuessing(req: NodeReq, res: NodeRes): Promise<boolean> {
+  const verdict = await checkPinAttemptOnlyAsync(
+    getClientIp(req.headers, req.socket?.remoteAddress),
+    pinFromHeaders(req.headers)
+  );
+  if (verdict.ok !== false) return false;
+  res.setHeader('Retry-After', String(verdict.retryAfterSec));
+  sendJson(res, 429, { ok: false, code: 'rate_limited', errorMessage: verdict.errorMessage });
+  return true;
 }

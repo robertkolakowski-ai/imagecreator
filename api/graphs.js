@@ -2045,6 +2045,63 @@ if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
   console.log("=====================================================\n");
 }
 
+// server/rateLimit.ts
+function createWindowLimiter(opts) {
+  const { max, windowMs } = opts;
+  const maxKeys = opts.maxKeys ?? 1e4;
+  const hits = /* @__PURE__ */ new Map();
+  let lastPrune = 0;
+  function prune(now) {
+    if (now - lastPrune < Math.min(windowMs, 6e4) && hits.size < maxKeys) return;
+    lastPrune = now;
+    for (const [key, stamps] of hits) {
+      const fresh = stamps.filter((t) => now - t < windowMs);
+      if (fresh.length === 0) hits.delete(key);
+      else hits.set(key, fresh);
+    }
+    while (hits.size >= maxKeys) {
+      const oldest = hits.keys().next().value;
+      if (oldest === void 0) break;
+      hits.delete(oldest);
+    }
+  }
+  function state(key, now) {
+    const stamps = (hits.get(key) || []).filter((t) => now - t < windowMs);
+    if (stamps.length >= max) {
+      const retryAfterSec = Math.max(1, Math.ceil((stamps[0] + windowMs - now) / 1e3));
+      return { stamps, result: { ok: false, retryAfterSec } };
+    }
+    return { stamps, result: { ok: true } };
+  }
+  return {
+    hit(key, now = Date.now()) {
+      prune(now);
+      const { stamps, result } = state(key, now);
+      if (!result.ok) {
+        hits.set(key, stamps);
+        return result;
+      }
+      stamps.push(now);
+      hits.set(key, stamps);
+      return result;
+    },
+    peek(key, now = Date.now()) {
+      return state(key, now).result;
+    },
+    size: () => hits.size
+  };
+}
+function envInt(name, fallback) {
+  const n = Number(process.env[name]);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
+}
+var POST_MAX = envInt("RATE_LIMIT_POST_PER_MIN", 60);
+var POST_WINDOW_MS = 6e4;
+var PIN_MAX = envInt("RATE_LIMIT_PIN_FAILS", 8);
+var PIN_WINDOW_MS = 10 * 6e4;
+var postLimiter = createWindowLimiter({ max: POST_MAX, windowMs: POST_WINDOW_MS });
+var pinFailLimiter = createWindowLimiter({ max: PIN_MAX, windowMs: PIN_WINDOW_MS });
+
 // server/vercel/httpUtil.ts
 var MAX_BODY_BYTES = 8 * 1024 * 1024;
 function sendJson(res, statusCode, payload) {

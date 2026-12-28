@@ -1,13 +1,14 @@
 import { withAccountKeys } from '../accountKeys';
 import { mayUseServerKeys } from '../auth';
 import { executeVisionPhotoCritic, VisionCriticInput } from '../studioTools';
-import { NodeReq, NodeRes, readJsonBody, sendJson } from './httpUtil';
+import { NodeReq, NodeRes, readJsonBody, rejectPost, sendJson } from './httpUtil';
 
 export default async function handler(req: NodeReq, res: NodeRes) {
   if (req.method !== 'POST') {
     sendJson(res, 405, { ok: false });
     return;
   }
+  if (await rejectPost(req, res)) return;
   try {
     const body = await withAccountKeys(req.headers, await readJsonBody<VisionCriticInput & { accessPin?: string }>(req));
     const out = await executeVisionPhotoCritic({

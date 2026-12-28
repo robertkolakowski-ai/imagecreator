@@ -687,6 +687,7 @@ export async function runStudioImageSynthesis(
   signal?.throwIfAborted();
   // 1. Kjør via Node/Vercel-backend (/api/generate) med sikker JSON-lesing
   let serverHttpOk = false;
+  let waitMessage = '';
   let serverData: ServerGenerateResponse = {
     ok: false,
     allowBrowserFallback: true,
@@ -733,6 +734,15 @@ export async function runStudioImageSynthesis(
 
     serverHttpOk = serverRes.ok;
     const rawText = await serverRes.text();
+    if (serverRes.status === 429) {
+      // Serveren ber oss vente. Da prøver vi ikke andre veier, men sier fra.
+      waitMessage = 'Du har sendt mange forespørsler på kort tid. Vent litt og prøv igjen.';
+      try {
+        waitMessage = (JSON.parse(rawText) as ServerGenerateResponse).errorMessage || waitMessage;
+      } catch {
+        // Behold standardteksten
+      }
+    }
     try {
       serverData = JSON.parse(rawText) as ServerGenerateResponse;
     } catch {
@@ -752,6 +762,7 @@ export async function runStudioImageSynthesis(
       errorMessage: 'Nettverksavbrudd mot /api/generate',
     };
   }
+  if (waitMessage) throw new UserError(waitMessage);
 
   let imageUrl = '';
   let providerUsed = '';

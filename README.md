@@ -45,6 +45,13 @@ Med Supabase får hver bruker sitt eget bibliotek på alle enheter. Se [docs/inn
 
 ---
 
+## Vern mot misbruk
+
+- **Grense på antall kall:** 60 POST-kall per minutt og 8 feil koder per 10 minutter, per adresse. Endres med `RATE_LIMIT_POST_PER_MIN` og `RATE_LIMIT_PIN_FAILS`.
+- **På Vercel** teller hver serverinstans for seg. Sett `UPSTASH_REDIS_REST_URL` og `UPSTASH_REDIS_REST_TOKEN` (gratis database hos Upstash) for én felles telling.
+- **Bak egen proxy** (nginx, Caddy): sett `TRUST_PROXY=true`, ellers telles alle besøkende som én adresse.
+- **Sikkerhetshoder** sendes på alle svar. Innholdsreglene (CSP) står foreløpig i varslingsmodus: brudd vises i nettleserens konsoll, men ingenting stoppes. Se `server/securityHeaders.ts`.
+
 ## Høydepunkter i arkitekturen
 
 - **Dobbel Agent Graph-arkitektur (`agents/`):**
