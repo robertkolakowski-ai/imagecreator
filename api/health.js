@@ -563,6 +563,7 @@ var STUDIO_RUNTIME_BLUEPRINT = {
 var NON_PHOTO_RE = new RegExp("(?<!\\p{L})(?:tegn|tegne|\\p{L}*tegning(?:en)?|tegnet|tegneserie\\p{L}*|tegnefilm\\p{L}*|\\p{L}*skisse(?:n)?|akvarell\\p{L}*|\\p{L}*maleri(?:et)?|illustrasjon(?:en)?|illustrert|animasjon\\p{L}*|anime|karikatur\\p{L}*|pikselkunst|logo(?:en)?|drawing|sketch|watercolou?r|painting|illustration|cartoon|comic|pixel\\s+art)(?!\\p{L})", "iu");
 
 // server/auth.ts
+import { createHash, timingSafeEqual } from "crypto";
 function accountServer() {
   const url = process.env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, "");
   const publicKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
@@ -572,7 +573,12 @@ var bearer = (headers) => headers.authorization?.startsWith("Bearer ") ? headers
 function isServerPinConfigured() {
   return Boolean(process.env.STUDIO_ACCESS_CODE?.trim());
 }
-var isPinCorrect = (pin) => isServerPinConfigured() && typeof pin === "string" && pin.trim() === process.env.STUDIO_ACCESS_CODE.trim();
+var digest = (text) => createHash("sha256").update(text).digest();
+var isPinCorrect = (pin) => isServerPinConfigured() && typeof pin === "string" && timingSafeEqual(digest(pin.trim()), digest(process.env.STUDIO_ACCESS_CODE.trim()));
+function pinFromHeaders(headers) {
+  const raw = headers["x-studio-pin"] || headers["x-studio-access-code"];
+  return Array.isArray(raw) ? raw[0] : raw;
+}
 async function isApprovedMember(authorization) {
   const server = accountServer();
   if (!server) return false;
@@ -607,8 +613,7 @@ function getServerKeyConfig() {
 }
 var NO_KEYS = { fal: false, hf: false, together: false, openai: false, gemini: false };
 async function describeServerKeys(headers) {
-  const raw = headers["x-studio-pin"] || headers["x-studio-access-code"];
-  const pin = Array.isArray(raw) ? raw[0] : raw;
+  const pin = pinFromHeaders(headers);
   const allowed = await mayUseServerKeys(headers, pin);
   const unlocked = allowed || !isServerPinConfigured() || isPinCorrect(pin);
   return {
@@ -621,6 +626,177 @@ async function describeServerKeys(headers) {
   };
 }
 
+// server/kvStore.ts
+var UPSTASH_TIMEOUT_MS = 800;
+function getUpstashConfig() {
+  const url = process.env.UPSTASH_REDIS_REST_URL?.trim().replace(/\/+$/, "");
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+  if (!url || !token) return null;
+  return { url, token };
+}
+function upstashConfigured() {
+  return getUpstashConfig() !== null;
+}
+var warned = false;
+function warnUpstashOnce(err) {
+  if (warned) return;
+  warned = true;
+  const msg = err instanceof Error ? err.message : String(err);
+  console.warn(
+    `[kvStore] Upstash utilgjengelig (${msg}). Faller tilbake til minnebasert lagring (best effort).`
+  );
+}
+async function upstashPipeline(commands, timeoutMs = UPSTASH_TIMEOUT_MS) {
+  const cfg = getUpstashConfig();
+  if (!cfg) throw new Error("Upstash er ikke konfigurert");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${cfg.url}/pipeline`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${cfg.token}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(commands),
+      signal: controller.signal
+    });
+    if (!res.ok) throw new Error(`Upstash HTTP ${res.status}`);
+    const data = await res.json();
+    if (!Array.isArray(data) || data.length !== commands.length) {
+      throw new Error("Uventet svar fra Upstash");
+    }
+    for (const item of data) {
+      if (item && typeof item.error === "string") throw new Error(`Upstash: ${item.error}`);
+    }
+    return data.map((item) => item?.result);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function upstashIncrWindow(key, windowMs) {
+  const [count, , pttl] = await upstashPipeline([
+    ["INCR", key],
+    ["PEXPIRE", key, windowMs, "NX"],
+    ["PTTL", key]
+  ]);
+  let ttlMs = Number(pttl);
+  if (!Number.isFinite(ttlMs) || ttlMs < 0) {
+    await upstashPipeline([["PEXPIRE", key, windowMs]]);
+    ttlMs = windowMs;
+  }
+  return { count: Number(count), ttlMs };
+}
+async function upstashPeekWindow(key) {
+  const [value, pttl] = await upstashPipeline([
+    ["GET", key],
+    ["PTTL", key]
+  ]);
+  const ttl = Number(pttl);
+  return { count: Number(value) || 0, ttlMs: Number.isFinite(ttl) && ttl > 0 ? ttl : 0 };
+}
+
+// server/rateLimit.ts
+function createWindowLimiter(opts) {
+  const { max, windowMs } = opts;
+  const maxKeys = opts.maxKeys ?? 1e4;
+  const hits = /* @__PURE__ */ new Map();
+  let lastPrune = 0;
+  function prune(now) {
+    if (now - lastPrune < Math.min(windowMs, 6e4) && hits.size < maxKeys) return;
+    lastPrune = now;
+    for (const [key, stamps] of hits) {
+      const fresh = stamps.filter((t) => now - t < windowMs);
+      if (fresh.length === 0) hits.delete(key);
+      else hits.set(key, fresh);
+    }
+    while (hits.size >= maxKeys) {
+      const oldest = hits.keys().next().value;
+      if (oldest === void 0) break;
+      hits.delete(oldest);
+    }
+  }
+  function state(key, now) {
+    const stamps = (hits.get(key) || []).filter((t) => now - t < windowMs);
+    if (stamps.length >= max) {
+      const retryAfterSec = Math.max(1, Math.ceil((stamps[0] + windowMs - now) / 1e3));
+      return { stamps, result: { ok: false, retryAfterSec } };
+    }
+    return { stamps, result: { ok: true } };
+  }
+  return {
+    hit(key, now = Date.now()) {
+      prune(now);
+      const { stamps, result } = state(key, now);
+      if (!result.ok) {
+        hits.set(key, stamps);
+        return result;
+      }
+      stamps.push(now);
+      hits.set(key, stamps);
+      return result;
+    },
+    peek(key, now = Date.now()) {
+      return state(key, now).result;
+    },
+    size: () => hits.size
+  };
+}
+function envInt(name, fallback) {
+  const n = Number(process.env[name]);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
+}
+var POST_MAX = envInt("RATE_LIMIT_POST_PER_MIN", 60);
+var POST_WINDOW_MS = 6e4;
+var PIN_MAX = envInt("RATE_LIMIT_PIN_FAILS", 8);
+var PIN_WINDOW_MS = 10 * 6e4;
+var postLimiter = createWindowLimiter({ max: POST_MAX, windowMs: POST_WINDOW_MS });
+var pinFailLimiter = createWindowLimiter({ max: PIN_MAX, windowMs: PIN_WINDOW_MS });
+function getClientIp(headers, socketAddress) {
+  const one = (value) => (Array.isArray(value) ? value[0] : value)?.trim();
+  if (process.env.VERCEL) {
+    const real = one(headers?.["x-real-ip"]) || one(headers?.["x-forwarded-for"])?.split(",")[0]?.trim();
+    if (real) return real;
+  } else if (process.env.TRUST_PROXY === "true") {
+    const last = one(headers?.["x-forwarded-for"])?.split(",").pop()?.trim();
+    if (last) return last;
+  }
+  return socketAddress || "unknown";
+}
+var PIN_LIMIT_MESSAGE = "For mange fors\xF8k med feil kode. Vent litt og pr\xF8v igjen.";
+function checkPinAttemptOnly(ip, pin) {
+  const blocked = pinFailLimiter.peek(ip);
+  if (!blocked.ok) return { ...blocked, errorMessage: PIN_LIMIT_MESSAGE };
+  if (pin && pin.trim() && isServerPinConfigured() && !isPinCorrect(pin)) {
+    pinFailLimiter.hit(ip);
+  }
+  return { ok: true };
+}
+function retryAfter(ttlMs, fallbackMs) {
+  return Math.max(1, Math.ceil((ttlMs > 0 ? ttlMs : fallbackMs) / 1e3));
+}
+function pinIsWrong(pin) {
+  return Boolean(pin && pin.trim() && isServerPinConfigured() && !isPinCorrect(pin));
+}
+async function checkPinAttemptOnlyAsync(ip, pin) {
+  if (!upstashConfigured()) return checkPinAttemptOnly(ip, pin);
+  try {
+    const pinState = await upstashPeekWindow(`imagecreator:rl:pin:${ip}`);
+    if (pinState.count >= PIN_MAX) {
+      return {
+        ok: false,
+        retryAfterSec: retryAfter(pinState.ttlMs, PIN_WINDOW_MS),
+        errorMessage: PIN_LIMIT_MESSAGE
+      };
+    }
+    if (pinIsWrong(pin)) await upstashIncrWindow(`imagecreator:rl:pin:${ip}`, PIN_WINDOW_MS);
+    return { ok: true };
+  } catch (err) {
+    warnUpstashOnce(err);
+    return checkPinAttemptOnly(ip, pin);
+  }
+}
+
 // server/vercel/httpUtil.ts
 var MAX_BODY_BYTES = 8 * 1024 * 1024;
 function sendJson(res, statusCode, payload) {
@@ -630,9 +806,20 @@ function sendJson(res, statusCode, payload) {
   res.setHeader("Cache-Control", "no-store");
   res.end(jsonStr);
 }
+async function rejectPinGuessing(req, res) {
+  const verdict = await checkPinAttemptOnlyAsync(
+    getClientIp(req.headers, req.socket?.remoteAddress),
+    pinFromHeaders(req.headers)
+  );
+  if (verdict.ok !== false) return false;
+  res.setHeader("Retry-After", String(verdict.retryAfterSec));
+  sendJson(res, 429, { ok: false, code: "rate_limited", errorMessage: verdict.errorMessage });
+  return true;
+}
 
 // server/vercel/health.ts
 async function handler(req, res) {
+  if (await rejectPinGuessing(req, res)) return;
   sendJson(res, 200, {
     status: "ok",
     service: "ImageCreator Pro Studio",

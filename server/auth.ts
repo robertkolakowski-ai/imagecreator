@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'crypto';
 import type { IncomingHttpHeaders } from 'http';
 
 /** Adressen og den offentlige nøkkelen til kontotjenesten, eller null når innlogging ikke er satt opp. */
@@ -15,8 +16,19 @@ export function isServerPinConfigured(): boolean {
   return Boolean(process.env.STUDIO_ACCESS_CODE?.trim());
 }
 
-const isPinCorrect = (pin: unknown): boolean =>
-  isServerPinConfigured() && typeof pin === 'string' && pin.trim() === process.env.STUDIO_ACCESS_CODE!.trim();
+const digest = (text: string) => createHash('sha256').update(text).digest();
+
+/** Sammenligner koden uten at svartiden røper hvor mye av den som var riktig. */
+export const isPinCorrect = (pin: unknown): boolean =>
+  isServerPinConfigured() &&
+  typeof pin === 'string' &&
+  timingSafeEqual(digest(pin.trim()), digest(process.env.STUDIO_ACCESS_CODE!.trim()));
+
+/** Koden slik forespørselen sendte den i hodet, om den gjorde det. */
+export function pinFromHeaders(headers: IncomingHttpHeaders): string | undefined {
+  const raw = headers['x-studio-pin'] || headers['x-studio-access-code'];
+  return Array.isArray(raw) ? raw[0] : raw;
+}
 
 /** Spør databasen, som også kontrollerer at innloggingen er ekte. */
 async function isApprovedMember(authorization: string): Promise<boolean> {
@@ -71,8 +83,7 @@ const NO_KEYS: PublicServerKeyConfig = { fal: false, hf: false, together: false,
 
 /** Svaret om nøkler i /api/health. Hvilke nøkler som finnes, vises bare til den som kan bruke dem. */
 export async function describeServerKeys(headers: IncomingHttpHeaders) {
-  const raw = headers['x-studio-pin'] || headers['x-studio-access-code'];
-  const pin = Array.isArray(raw) ? raw[0] : raw;
+  const pin = pinFromHeaders(headers);
   const allowed = await mayUseServerKeys(headers, pin);
   const unlocked = allowed || !isServerPinConfigured() || isPinCorrect(pin);
   return {

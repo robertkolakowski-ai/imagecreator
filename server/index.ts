@@ -8,7 +8,9 @@ import { createServer as createViteServer } from 'vite';
 import { STUDIO_RUNTIME_BLUEPRINT } from '../agents/studio-graph/executeStudioGraph';
 import { APP_BUILDER_BLUEPRINT } from '../agents/builder-graph/blueprint';
 import { runFilesystemBuilderVerification } from '../agents/builder-graph/runVerification';
-import { describeServerKeys, mayUseServerKeys } from './auth';
+import { describeServerKeys, mayUseServerKeys, pinFromHeaders } from './auth';
+import { checkPinAttemptOnlyAsync, getClientIp, guardPost } from './rateLimit';
+import { securityHeadersMiddleware } from './securityHeaders';
 import { handleAccountKeys, KeyError, publicErrorMessage, runWithAccountKeys, withAccountKeys } from './accountKeys';
 import { generatePriceOre, removeBgPriceOre, restorePriceOre, videoPriceOre } from './jobPrices';
 import { executeServerImageSynthesis, ServerGenerateInput } from './providers';
@@ -32,9 +34,26 @@ async function startServer() {
   const port = Number(process.env.PORT || 5173);
   const isProd = process.env.NODE_ENV === 'production';
 
+  app.disable('x-powered-by');
+  app.use(securityHeadersMiddleware({ production: isProd }));
   app.use(express.json({ limit: '25mb' }));
 
+  app.post('/api/*', async (req, res, next) => {
+    const rejection = await guardPost(req.headers, req.socket.remoteAddress, req.body);
+    if (!rejection) return next();
+    if (rejection.retryAfterSec) res.set('Retry-After', String(rejection.retryAfterSec));
+    res.status(rejection.status).set('Cache-Control', 'no-store').json(rejection.body);
+  });
+
   app.get('/api/health', async (req, res) => {
+    const guessing = await checkPinAttemptOnlyAsync(
+      getClientIp(req.headers, req.socket.remoteAddress),
+      pinFromHeaders(req.headers)
+    );
+    if (guessing.ok === false) {
+      res.status(429).set('Retry-After', String(guessing.retryAfterSec)).json({ ok: false, code: 'rate_limited', errorMessage: guessing.errorMessage });
+      return;
+    }
     res.json({
       status: 'ok',
       service: 'ImageCreator Pro Studio',
