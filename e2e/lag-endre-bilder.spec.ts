@@ -194,3 +194,20 @@ test('«Finn en idé» henter én kategori om gangen, og søket går gjennom all
   await expect(page.getByRole('article').filter({ hasText: /drone/i }).first()).toBeVisible();
   expect(loaded.some((p) => p.includes('/animation-'))).toBe(true);
 });
+
+test('«Meld fra om feil» lager en tekst med den siste feilen, uten det man skrev i Lag', async ({ page, imageService }) => {
+  imageService.error = 'Bildetjenesten er opptatt.';
+  await page.getByRole('button', { name: /^Lag et nytt bilde/ }).click();
+  await page.getByRole('textbox', { name: 'Hva vil du lage?' }).fill('hemmelig bursdagsbilde');
+  await page.getByRole('button', { name: 'Lag bilde', exact: true }).click();
+  await expect(page.getByText('Bildetjenesten er opptatt.')).toBeVisible();
+
+  await menu(page, 'Meg').click();
+  await page.getByRole('button', { name: /^Hjelp/ }).click();
+  await page.getByRole('textbox', { name: 'Hva skjedde?' }).fill('Det kom ikke noe bilde');
+  await page.getByText('Se hele teksten').click();
+  const report = page.locator('pre');
+  await expect(report).toContainText('Det kom ikke noe bilde');
+  await expect(report).toContainText('Lag et nytt bilde: Error: Bildetjenesten er opptatt.');
+  await expect(report).not.toContainText('hemmelig');
+});

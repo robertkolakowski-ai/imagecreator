@@ -58,7 +58,7 @@ export const MeView: React.FC<MeViewProps> = ({
             onClick={onOpenAccount}
           />
         )}
-        <Row label={TITLES.help} hint="Slik bruker du appen" onClick={() => onNavigateTab('help')} />
+        <Row label={TITLES.help} hint="Slik bruker du appen, og meld fra om feil" onClick={() => onNavigateTab('help')} />
         <Row
           label={TITLES.usage}
           hint={totalSpentNok > 0 ? `${totalSpentNok.toFixed(2).replace('.', ',')} kr brukt` : 'Ingenting brukt ennå'}

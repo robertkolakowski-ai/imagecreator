@@ -2,6 +2,19 @@ import { Plus, Share } from 'lucide-react';
 import React from 'react';
 import { isAppleMobile, isInstalledApp, useInstallPrompt } from '../services/installApp';
 
+export const IphoneInstallSteps: React.FC = () => (
+  <ol className="list-decimal space-y-2 pl-5 text-sm text-zinc-200">
+    <li>Åpne bilder.kolakowski.no i Safari.</li>
+    <li>
+      Trykk på Del <Share aria-hidden className="inline w-4 h-4 -mt-1" />. Den kan ligge bak de tre prikkene.
+    </li>
+    <li>
+      Velg «Legg til på Hjem-skjerm» <Plus aria-hidden className="inline w-4 h-4 -mt-0.5" />
+    </li>
+    <li>Trykk «Legg til». Åpne appen fra hjemskjermen, og logg inn der også.</li>
+  </ol>
+);
+
 export const InstallHelp: React.FC = () => {
   const install = useInstallPrompt();
   if (isInstalledApp()) return null;
@@ -17,15 +30,7 @@ export const InstallHelp: React.FC = () => {
           Installer appen
         </button>
       ) : isAppleMobile() ? (
-        <ol className="space-y-2 text-sm text-zinc-200 list-decimal pl-5">
-          <li>
-            Trykk på Del <Share aria-hidden className="inline w-4 h-4 -mt-1" /> i nettleseren. I Safari kan den ligge bak de tre prikkene.
-          </li>
-          <li>
-            Velg «Legg til på Hjem-skjerm» <Plus aria-hidden className="inline w-4 h-4 -mt-0.5" />
-          </li>
-          <li>Trykk «Legg til»</li>
-        </ol>
+        <IphoneInstallSteps />
       ) : (
         <p className="text-sm text-zinc-200">
           Åpne menyen i nettleseren, og velg «Installer app» eller «Legg til på startsiden».

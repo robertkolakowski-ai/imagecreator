@@ -1,3 +1,5 @@
+import { logError } from './errorReport';
+
 /** En feil med tekst som er skrevet for brukeren. Alle andre feil vises som en vanlig, kort beskjed. */
 export class UserError extends Error {}
 
@@ -9,8 +11,9 @@ export const CANCELLED_PAID = 'Du avbrøt. fal.ai kan likevel ha tatt betalt for
 export const mayCost = (model: { qualityTier?: string; imageModel?: string }): boolean =>
   model.imageModel !== 'flux_free' && (model.qualityTier !== 'free' || (model.imageModel ?? 'auto') !== 'auto');
 
-/** Teksten som vises. Tekniske detaljer havner i konsollen, ikke hos brukeren. */
+/** Teksten som vises. Tekniske detaljer havner i konsollen og i «Meld fra om feil», ikke hos brukeren. */
 export function errorText(err: unknown, fallback = 'Noe gikk galt. Prøv igjen.'): string {
+  logError(err);
   if (err instanceof UserError) return err.message;
   console.error(err);
   // Nettleserne melder nettverksfeil på engelsk («Failed to fetch», «Load failed»).

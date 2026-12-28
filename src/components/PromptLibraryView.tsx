@@ -250,19 +250,19 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
             </div>
             <h1 className="text-xl sm:text-2xl font-semibold text-white tracking-tight">
               {t(
-                `${PROMPT_LIBRARY_STATS.total} profesjonelle prompter – start sterkt, tilpass raskt`,
-                `${PROMPT_LIBRARY_STATS.total} professional prompts – start strong, customize fast`
+                `${PROMPT_LIBRARY_STATS.total} ideer til bilder og video`,
+                `${PROMPT_LIBRARY_STATS.total} ideas for images and video`
               )}
             </h1>
             <p className="text-sm text-zinc-400 leading-relaxed">
               {t(
-                'Kuraterte bilde- og videoprompter på norsk og engelsk. Søk på begge språk, fyll inn [variabler], kopier eller send rett til Lag bilde eller Video.',
-                'Curated image and video prompts in Norwegian and English. Search in both languages, fill in [variables], copy or send straight to Studio / Video.'
+                'Finn en du liker, og trykk «Bruk». Under «Detaljer» kan du bytte ut ordene i klammer, som [person] eller [farge].',
+                'Find one you like and press “Use”. Under “Details” you can replace the words in brackets, such as [person] or [color].'
               )}
             </p>
             <div className="flex flex-wrap gap-2 pt-1">
               <span className="text-2xs font-mono px-2 py-1 rounded-lg bg-white/[0.05] border border-white/[0.08] text-zinc-300">
-                {PROMPT_LIBRARY_STATS.total} {t('prompter', 'prompts')}
+                {PROMPT_LIBRARY_STATS.total} {t('ideer', 'ideas')}
               </span>
               <span className="text-2xs font-mono px-2 py-1 rounded-lg bg-white/[0.05] border border-white/[0.08] text-zinc-300">
                 {PROMPT_LIBRARY_STATS.image} {t('bilde', 'image')}
@@ -639,9 +639,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                     className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
-                    {item.mediaType === 'image'
-                      ? t('Bruk i Studio', 'Use in Studio')
-                      : t('Bruk i Video', 'Use in Video')}
+                    {t('Bruk', 'Use')}
                   </button>
                   <button
                     onClick={() => setSelected(item)}
@@ -734,7 +732,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
               {(selected.variables?.length ?? 0) > 0 && (
                 <section className="space-y-2.5">
                   <h3 className="text-xs font-semibold text-white">
-                    {t('Tilpass [variabler]', 'Customize [variables]')}
+                    {t('Bytt ut ordene i klammer', 'Customize [variables]')}
                   </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {(selected.variables || []).map((v) => (
@@ -769,7 +767,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
               <section className="space-y-2">
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-semibold text-white">
-                    {t('Ferdig prompt (forhåndsvisning)', 'Finished prompt (preview)')}
+                    {t('Ferdig tekst', 'Finished prompt (preview)')}
                   </h3>
                   <span className="text-2xs font-mono text-zinc-400 uppercase">
                     {lang}
@@ -881,7 +879,7 @@ export const PromptLibraryView: React.FC<PromptLibraryViewProps> = ({
                   ) : (
                     <Copy className="w-4 h-4" />
                   )}
-                  {detailCopied ? t('Kopiert!', 'Copied!') : t('Kopier prompt', 'Copy prompt')}
+                  {detailCopied ? t('Kopiert!', 'Copied!') : t('Kopier teksten', 'Copy prompt')}
                 </button>
                 <button
                   onClick={() => handleUse(selected)}
