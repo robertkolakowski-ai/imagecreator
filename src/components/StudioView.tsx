@@ -118,6 +118,8 @@ interface StudioViewProps {
   generationError?: string | null;
   onClearError?: () => void;
   lastEngineNotice?: string | null;
+  /** Beskjeden om bildet ble som bestilt. */
+  resultCheck?: React.ReactNode;
   uploadPromptBanner?: boolean;
   onDismissUploadBanner?: () => void;
   apiKeys: ProviderApiKeys;
@@ -182,6 +184,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
   generationError,
   onClearError,
   lastEngineNotice,
+  resultCheck,
   uploadPromptBanner,
   onDismissUploadBanner,
   apiKeys,
@@ -968,6 +971,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 </div>
               )}
             </div>
+
+            <div className="mt-3 w-full empty:hidden">{resultCheck}</div>
 
             <div className="mt-3 w-full flex flex-wrap items-center gap-2">
               <button

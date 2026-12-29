@@ -9,6 +9,7 @@ import { createPriceLabel, editPriceLabel, hasOtherPaidKey, orderPriceLabel } fr
 import { type ImageModelChoice, ImageModelStep } from './components/ImageModelStep';
 import type { StudioFormState } from './components/StudioView';
 import { MobileNav } from './components/MobileNav';
+import { ResultCheckNotice } from './components/ResultCheckNotice';
 import { StartView } from './components/StartView';
 import { TopNav } from './components/TopNav';
 import { ViewErrorBoundary, ViewLoading } from './components/ViewStatus';
@@ -18,6 +19,7 @@ import { lazyView, preloadViews } from './services/lazyView';
 import { DeletedItem, restoreDeletedItems } from './services/deletedItems';
 import { restoreStudioForm } from './services/restoreStudioForm';
 import { createUploadedItem } from './services/uploadedItem';
+import { checkImage, isResultCheckOn, type ResultCheck } from './services/resultCheck';
 import { useTabHistory } from './services/useTabHistory';
 import { SHOWCASE_PRESETS } from './data/presets';
 import { BUILT_IN_PRO_RECIPES } from './data/recipes';
@@ -457,6 +459,18 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
     setFailure(message ? { message, tab: activeTab } : null);
   const [lastEngineNotice, setLastEngineNotice] = useState<string | null>(null);
 
+  const [resultCheck, setResultCheck] = useState<ResultCheck | null>(null);
+  /** Går etter at bildet er vist, så brukeren slipper å vente på sjekken. */
+  const runResultCheck = async (item: StudioImageItem, request: StudioGenerationRequest) => {
+    setResultCheck({ itemId: item.id, request, status: 'checking' });
+    const { ok, problemNo, fixNo, costOre = 0 } = await checkImage(item, request, apiKeys);
+    if (costOre > 0) setTotalSpentNok((prev) => Number((prev + costOre / 100).toFixed(2)));
+    setResultCheck((now) => {
+      if (now?.itemId !== item.id) return now;
+      return ok && problemNo !== undefined ? { ...now, status: problemNo ? 'problem' : 'match', problemNo, fixNo } : null;
+    });
+  };
+
   const abortRef = useRef<AbortController | null>(null);
   const handleCancelGeneration = () => abortRef.current?.abort();
 
@@ -559,6 +573,11 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
         if (addedNok > 0) {
           setTotalSpentNok((prev) => Number((prev + addedNok).toFixed(2)));
         }
+        setResultCheck(null);
+        // Gratis bilder bruker aldri nøkkelen, heller ikke til sjekken.
+        if (latestCreated && latestCreated.costOre > 0 && !isPortrait && hasFalKey && isResultCheckOn()) {
+          void runResultCheck(latestCreated, request);
+        }
       }
       return latestCreated;
     } catch (err) {
@@ -570,6 +589,18 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
       setProgressEvent(null);
     }
   };
+
+  const resultCheckNotice = (item: StudioImageItem) => (
+    <ResultCheckNotice
+      check={resultCheck}
+      item={item}
+      busy={isGenerating}
+      onClose={() => setResultCheck(null)}
+      onRetry={({ request, fixNo, problemNo }) =>
+        void handleGenerate({ ...request, seed: null, batchCount: 1, userPriorityInstruction: fixNo || problemNo })
+      }
+    />
+  );
 
   const handleToggleFavorite = (id: string) => {
     if (userItems.some((it) => it.id === id)) {
@@ -879,6 +910,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
             generationError={generationError}
             onClearError={() => setGenerationError(null)}
             lastEngineNotice={lastEngineNotice}
+            resultCheck={resultCheckNotice(selectedItem)}
             uploadPromptBanner={uploadPromptBanner}
             onDismissUploadBanner={() => setUploadPromptBanner(false)}
             apiKeys={apiKeys}
@@ -1028,6 +1060,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
             }}
             apiKeys={apiKeys}
             initialTool={darkroomTool}
+            resultCheck={resultCheckNotice(selectedItem)}
             onSaveEditedCopy={handleSaveDarkroomCopy}
             onRecordCostNok={(nok) =>
               setTotalSpentNok((prev) => Number((prev + nok).toFixed(2)))

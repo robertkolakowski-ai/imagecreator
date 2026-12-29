@@ -14,6 +14,7 @@ import { ApiKeySetupGuide, SAVE_MESSAGES } from './ApiKeySetupGuide';
 import { isOwnSavedKey, SHARED_KEY } from '@agents/accountKeys';
 import { KeyInput } from './KeyInput';
 import { KeySharing } from './KeySharing';
+import { isResultCheckOn, setResultCheckOn } from '../services/resultCheck';
 
 interface EconomySettingsViewProps {
   section: 'usage' | 'keys';
@@ -39,6 +40,7 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
   serverPinUnlocked = true,
 }) => {
   const [draftKeys, setDraftKeys] = useState<ProviderApiKeys>(apiKeys);
+  const [checkOn, setCheckOn] = useState(isResultCheckOn);
   const [monthlyImages, setMonthlyImages] = useState<number>(120);
   const [hdSharePercent, setHdSharePercent] = useState<number>(25);
   const [saving, setSaving] = useState(false);
@@ -123,6 +125,25 @@ export const EconomySettingsView: React.FC<EconomySettingsViewProps> = ({
           </p>
         </div>
       </div>
+
+      <label className="studio-surface flex cursor-pointer items-start gap-3 rounded-2xl p-5">
+        <input
+          type="checkbox"
+          checked={checkOn}
+          onChange={(e) => {
+            setCheckOn(e.target.checked);
+            setResultCheckOn(e.target.checked);
+          }}
+          className="mt-1 h-5 w-5 shrink-0 accent-indigo-500"
+        />
+        <span>
+          <span className="block text-base font-semibold text-white">Sjekk om bildet ble som jeg ba om</span>
+          <span className="mt-1 block text-sm text-zinc-300">
+            Gjelder bilder du betaler for. Bildet, og originalen hvis du endret et bilde, sendes til Google Gemini via fal.ai.
+            Det koster 1–2 øre per bilde.
+          </span>
+        </span>
+      </label>
 
       {/* Interaktiv Priskalkulator: Pay-as-you-go vs Abonnementer */}
       <div className="studio-surface rounded-2xl p-6 space-y-5">

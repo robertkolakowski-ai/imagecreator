@@ -24,15 +24,17 @@ export async function askFalLanguageModel(
   falKey: string,
   systemPrompt: string,
   prompt: string,
-  timeoutMs = 6000
+  timeoutMs = 6000,
+  imageUrls: string[] = []
 ): Promise<LanguageModelReply> {
-  const res = await fetch('https://fal.run/openrouter/router', {
+  const res = await fetch(`https://fal.run/openrouter/router${imageUrls.length ? '/vision' : ''}`, {
     method: 'POST',
     headers: { Authorization: `Key ${falKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       model: MODEL,
       system_prompt: systemPrompt,
       prompt,
+      ...(imageUrls.length ? { image_urls: imageUrls } : {}),
       temperature: 0.1,
       max_tokens: 900,
     }),

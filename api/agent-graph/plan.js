@@ -1738,14 +1738,15 @@ var NORWEGIAN_RULES = `Language rules:
 - Norwegian animals: "elg" = moose (never "elk", which gives a deer), "hjort" = red deer, "r\xE5dyr" = roe deer, "rein" = reindeer, "gaupe" = lynx, "jerv" = wolverine, "rype" = ptarmigan.
 - Keep every detail the user gave: who, how many, colours, positions, and what must stay unchanged. Do not add objects, people or styles the user did not ask for.
 - Never leave Norwegian words in the English text, except names of people and places and text in quotes.`;
-async function askFalLanguageModel(falKey, systemPrompt, prompt, timeoutMs = 6e3) {
-  const res = await fetch("https://fal.run/openrouter/router", {
+async function askFalLanguageModel(falKey, systemPrompt, prompt, timeoutMs = 6e3, imageUrls = []) {
+  const res = await fetch(`https://fal.run/openrouter/router${imageUrls.length ? "/vision" : ""}`, {
     method: "POST",
     headers: { Authorization: `Key ${falKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       model: MODEL,
       system_prompt: systemPrompt,
       prompt,
+      ...imageUrls.length ? { image_urls: imageUrls } : {},
       temperature: 0.1,
       max_tokens: 900
     }),

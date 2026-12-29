@@ -10,6 +10,7 @@ import { APP_BUILDER_BLUEPRINT } from '../agents/builder-graph/blueprint';
 import { runFilesystemBuilderVerification } from '../agents/builder-graph/runVerification';
 import { describeServerKeys, mayUseServerKeys } from './auth';
 import { handleAccountKeys, KeyError, publicErrorMessage, runWithAccountKeys, withAccountKeys } from './accountKeys';
+import { checkResult } from './checkResult';
 import { generatePriceOre, removeBgPriceOre, restorePriceOre, videoPriceOre } from './jobPrices';
 import { executeServerImageSynthesis, ServerGenerateInput } from './providers';
 import {
@@ -148,6 +149,10 @@ async function startServer() {
   app.all('/api/keys', async (req, res) => {
     const reply = await handleAccountKeys(req.method, req.headers, req.body ?? {});
     res.status(reply.status).set('Cache-Control', 'no-store').json(reply.body);
+  });
+
+  app.post('/api/check', async (req, res) => {
+    res.json(await checkResult(req.headers, req.body ?? {}));
   });
 
   app.post('/api/critic', async (req, res) => {

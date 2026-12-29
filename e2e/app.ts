@@ -21,6 +21,11 @@ export class ImageService {
   error: string | null = null;
   /** Settes for at tjenesten aldri skal svare. */
   hang = false;
+  /** Prisen på hvert bilde, i øre. */
+  costOre = 0;
+  /** Det sjekken av ferdige bilder svarer. */
+  checkReply: object = { ok: false };
+  checks: Array<{ prompt: string; imageDataUrl: string; originalDataUrl?: string }> = [];
 
   async install(page: Page) {
     await page.route('**/*', (route) => {
@@ -31,13 +36,17 @@ export class ImageService {
     await page.route('**/api/agent-graph/plan', (route) =>
       route.fulfill({ json: executeStudioGraph(route.request().postDataJSON()) })
     );
+    await page.route('**/api/check', (route) => {
+      this.checks.push(route.request().postDataJSON());
+      return route.fulfill({ json: this.checkReply });
+    });
     await page.route('**/api/generate', (route) => {
       this.requests.push(route.request().postDataJSON());
       if (this.hang) return;
       return route.fulfill({
         json: this.error
           ? { ok: false, allowBrowserFallback: false, attempts: [], errorMessage: this.error }
-          : { ok: true, imageUrl: GENERATED_URL, providerUsed: 'Test', paidUsed: false, attempts: [], actualCostNok: 0, actualCostOre: 0 },
+          : { ok: true, imageUrl: GENERATED_URL, providerUsed: 'Test', paidUsed: this.costOre > 0, attempts: [], actualCostNok: this.costOre / 100, actualCostOre: this.costOre },
       });
     });
   }
