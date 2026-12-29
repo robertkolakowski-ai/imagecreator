@@ -1710,6 +1710,7 @@ var STUDIO_RUNTIME_BLUEPRINT = {
   ]
 };
 var NON_PHOTO_RE = new RegExp("(?<!\\p{L})(?:tegn|tegne|\\p{L}*tegning(?:en)?|tegnet|tegneserie\\p{L}*|tegnefilm\\p{L}*|\\p{L}*skisse(?:n)?|akvarell\\p{L}*|\\p{L}*maleri(?:et)?|illustrasjon(?:en)?|illustrert|animasjon\\p{L}*|anime|karikatur\\p{L}*|pikselkunst|logo(?:en)?|drawing|sketch|watercolou?r|painting|illustration|cartoon|comic|pixel\\s+art)(?!\\p{L})", "iu");
+var RESTYLE_RE = new RegExp("(?<!\\p{L})(?:gj\xF8r|gjor|gjer|lag|omgj\xF8r|forvandle?|konverter|turn|make|convert|transform)\\s+(?:om\\s+)?(?:bildet|bilde|fotoet|foto|det|dette|meg|oss|personen|alt|this|it|me|us|(?:this|the)\\s+(?:photo|picture|image))\\s+(?:her\\s+)?(?:om\\s+)?(?:til|som|into|to|as)?\\s*(?:(?:en|et|ei|a|an)\\s+)?(?:\\p{L}+\\s+){0,2}?(?:\\p{L}*tegning|tegneserie\\p{L}*|tegnefilm\\p{L}*|\\p{L}*skisse|akvarell\\p{L}*|\\p{L}*maleri|illustrasjon|anime|karikatur|pikselkunst|drawing|sketch|watercolou?r|painting|illustration|cartoon|comic|pixel\\s+art)(?!\\p{L})", "iu");
 function executeStudioGraph(request, preTranslatedSubject, preParsedIntent) {
   const hasExplicitModel = Boolean(request.imageModel && request.imageModel !== "auto");
   const req = {
@@ -1781,6 +1782,7 @@ function executeStudioGraph(request, preTranslatedSubject, preParsedIntent) {
   );
   const isInterior = req.genre === "architecture" && /(?:interiør|interior|stue|living room|kjøkken|kitchen|soverom|bedroom|baderom|bathroom|hjemmekontor|home office|(?<![\p{L}])bad(?![\p{L}]))/iu.test(`${priorityNote} ${cleanPrompt}`);
   const wantsNonPhoto = !isInterior && NON_PHOTO_RE.test(`${priorityNote} ${cleanPrompt}`);
+  const isRestyle = wantsNonPhoto && RESTYLE_RE.test(`${priorityNote} ${cleanPrompt}`);
   const addPhotoCues = genreSpec.isPhotographic && !wantsNonPhoto;
   const positiveParts = [directedCore];
   if (isImageEditMode) {
@@ -1790,6 +1792,11 @@ function executeStudioGraph(request, preTranslatedSubject, preParsedIntent) {
     const isReplacingPerson = replacesPerson(`${priorityNote} ${cleanPrompt}`);
     if (isReplacingPerson) {
       positiveParts.push("fully replace the original person, including the face");
+    } else if (isRestyle) {
+      positiveParts.push(
+        "redraw the entire image from scratch by hand in this medium, including faces, clothes and background, so nothing looks like a photograph or a photo filter",
+        "keep everyone recognizable, with the same likeness, pose and composition"
+      );
     } else if (mentionsPerson || mentionsLinkedIn || /ansikt|samme\s+person|linkedin|blazer|dress/i.test(cleanPrompt)) {
       positiveParts.push(
         wantsSkinRetouch ? "keep the exact same person, facial identity, bone structure, and eye color while visibly smoothing facial wrinkles and skin creases naturally" : "keep the exact same person, facial structure, and eyes"
@@ -1798,7 +1805,7 @@ function executeStudioGraph(request, preTranslatedSubject, preParsedIntent) {
     if (lightingSpec.id !== "auto") {
       positiveParts.push(lightingSpec.promptFragment);
     }
-    positiveParts.push(
+    if (!isRestyle) positiveParts.push(
       wantsNonPhoto ? "keep the same subject and composition" : isInterior ? "photorealistic interior edit, natural lighting match" : "change only what is described and keep everything else in the image the same"
     );
   } else if (req.magicPrompt) {

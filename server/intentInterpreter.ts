@@ -1,6 +1,7 @@
 import { parseSemanticStudioIntent, replacesPerson, stripConversationalWrappers } from '../agents/studio-graph/intentParser';
 import { ParsedStudioIntent } from '../agents/types';
 import { type LanguageModelReply, NORWEGIAN_RULES } from './falLanguageModel';
+import { fixNorwegianAnimals } from '../agents/studio-graph/dictionary';
 import { translateNorwegianSubjectWithStatus } from './translate';
 
 export type AskLanguageModel = (systemPrompt: string, prompt: string) => Promise<LanguageModelReply>;
@@ -37,6 +38,10 @@ Your job is to TRULY UNDERSTAND every detail, nuance, degree, and negation in th
 }
 
 ${NORWEGIAN_RULES}
+
+Rules for IMAGE_EDIT:
+- If the user wants the whole picture turned into a drawing, painting or another style, say that everything is redrawn from scratch in that medium, and name what is typical of it (watercolour: loose washes, soft edges, visible paper, simplified detail). Never write only "apply a watercolour effect".
+- "Litt" (a little) still means a change that is easy to see next to the original. "Få alle til å smile litt" = "Give every person a gentle but clearly visible smile, with raised mouth corners and cheeks".
 
 Calibration rules for portrait retouch numbers:
 - wrinkleSmoothPct (0..100): 0 unless user asks to reduce wrinkles/lines/look younger. Subtle ("litt mindre rynker") = 50. Normal ("fjern/demp rynker") = 74. Strong ("fjerne en større del av rynkene", "mye mindre rynker", "10 år yngre") = 86.
@@ -82,12 +87,13 @@ function mergeLlmWithBaseline(
   llmObj: Record<string, unknown>,
   baseline: ParsedStudioIntent,
   engineLabel: string,
-  isReplacingPerson: boolean
+  isReplacingPerson: boolean,
+  norwegianText: string
 ): ParsedStudioIntent {
   const eng =
     typeof llmObj.englishVisualDirective === 'string' &&
     llmObj.englishVisualDirective.trim().length > 4
-      ? llmObj.englishVisualDirective.trim()
+      ? fixNorwegianAnimals(llmObj.englishVisualDirective.trim(), norwegianText)
       : baseline.englishVisualDirective;
 
   const summaryNo =
@@ -166,7 +172,8 @@ export async function interpretStudioInstructionServer(
   const priorityNote = (input.userPriorityInstruction || '').trim();
   const baseline = parseSemanticStudioIntent(rawPrompt, priorityNote);
 
-  const isReplacingPerson = replacesPerson(`${priorityNote} ${rawPrompt}`);
+  const norwegianText = `${priorityNote} ${rawPrompt}`;
+  const isReplacingPerson = replacesPerson(norwegianText);
 
   const geminiKey =
     input.apiKeys?.geminiKey?.trim() ||
@@ -197,7 +204,7 @@ export async function interpretStudioInstructionServer(
       const { text, costOre } = await input.askLanguageModel(SYSTEM_PROMPT, userPayloadText);
       const parsed = extractFirstJsonObject(text);
       if (parsed) {
-        return { ...mergeLlmWithBaseline(parsed, baseline, 'Språkmodell via fal.ai', isReplacingPerson), costOre };
+        return { ...mergeLlmWithBaseline(parsed, baseline, 'Språkmodell via fal.ai', isReplacingPerson, norwegianText), costOre };
       }
     } catch (error) {
       console.error('Språktolk:', error instanceof Error ? error.message : error);
@@ -229,7 +236,7 @@ export async function interpretStudioInstructionServer(
       const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
       const parsed = extractFirstJsonObject(txt);
       if (parsed) {
-        return mergeLlmWithBaseline(parsed, baseline, 'Gemini 2.5 Flash NLU', isReplacingPerson);
+        return mergeLlmWithBaseline(parsed, baseline, 'Gemini 2.5 Flash NLU', isReplacingPerson, norwegianText);
       }
     } catch {
       // Gå videre til neste tolk
@@ -256,7 +263,7 @@ export async function interpretStudioInstructionServer(
       const txt = data?.choices?.[0]?.message?.content || '';
       const parsed = extractFirstJsonObject(txt);
       if (parsed) {
-        return mergeLlmWithBaseline(parsed, baseline, 'OpenAI GPT-4o-mini NLU', isReplacingPerson);
+        return mergeLlmWithBaseline(parsed, baseline, 'OpenAI GPT-4o-mini NLU', isReplacingPerson, norwegianText);
       }
     } catch {
       // Gå videre
@@ -282,7 +289,7 @@ export async function interpretStudioInstructionServer(
       const txt = data?.choices?.[0]?.message?.content || '';
       const parsed = extractFirstJsonObject(txt);
       if (parsed) {
-        return mergeLlmWithBaseline(parsed, baseline, 'Llama 3.3 70B NLU', isReplacingPerson);
+        return mergeLlmWithBaseline(parsed, baseline, 'Llama 3.3 70B NLU', isReplacingPerson, norwegianText);
       }
     } catch {
       // Gå videre
@@ -309,7 +316,7 @@ export async function interpretStudioInstructionServer(
       const txt = data?.choices?.[0]?.message?.content || '';
       const parsed = extractFirstJsonObject(txt);
       if (parsed) {
-        return mergeLlmWithBaseline(parsed, baseline, 'Qwen 2.5 72B NLU (HF)', isReplacingPerson);
+        return mergeLlmWithBaseline(parsed, baseline, 'Qwen 2.5 72B NLU (HF)', isReplacingPerson, norwegianText);
       }
     } catch {
       // Gå videre
@@ -333,7 +340,7 @@ export async function interpretStudioInstructionServer(
     const txt = data?.choices?.[0]?.message?.content || '';
     const parsed = extractFirstJsonObject(txt);
     if (parsed) {
-      return mergeLlmWithBaseline(parsed, baseline, 'Innebygd AI Språktolk (Gratis)', isReplacingPerson);
+      return mergeLlmWithBaseline(parsed, baseline, 'Innebygd AI Språktolk (Gratis)', isReplacingPerson, norwegianText);
     }
   } catch {
     // Gå videre til full oversetter + semantisk motor

@@ -1,6 +1,7 @@
 import {
   detectPromptLanguage,
   enrichNorwegianLandmarks,
+  fixNorwegianAnimals,
   translateNorwegianConceptToStudioEnglish,
 } from '../agents/studio-graph/dictionary';
 
@@ -66,7 +67,7 @@ export async function translateNorwegianSubjectWithStatus(
   });
 
   const finalize = (englishText: string) => {
-    const withLandmarks = enrichNorwegianLandmarks(englishText, rawPrompt);
+    const withLandmarks = enrichNorwegianLandmarks(fixNorwegianAnimals(englishText, rawPrompt), rawPrompt);
     return withLandmarks.replace(/__Q(\d+)__/gi, (_, i) => quotes[Number(i)] ?? '');
   };
 

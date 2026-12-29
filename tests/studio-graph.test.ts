@@ -213,3 +213,19 @@ test('unntak følger med i teksten bare til modeller som forstår dem', () => {
   assert.match(executeStudioGraph(baseRequest({ ...request, imageModel: 'nano_banana' })).masterPrompt, /Do not include: necktie/);
   assert.doesNotMatch(executeStudioGraph(baseRequest({ ...request, imageModel: 'flux3' })).masterPrompt, /Do not include/);
 });
+
+test('hele bildet om til akvarell males på nytt, men en logo på genseren gjør ikke det', () => {
+  for (const no of [
+    'gjør om bildet til en akvarell, men personen må være lett å kjenne igjen',
+    'gjør bildet om til en fargerik tegning av mannen',
+    'lag dette som et gammelt oljemaleri',
+  ]) {
+    const prompt = edit(no, 'Turn it into art', { genre: 'portrait' });
+    assert.match(prompt, /redraw the entire image from scratch/, no);
+    assert.match(prompt, /same likeness/);
+    assert.doesNotMatch(prompt, /exact same person|change only/);
+  }
+  for (const no of ['sett en logo på genseren til mannen', 'heng et maleri på veggen', 'gjør bildet på veggen til et maleri', 'gjør bildet svart-hvitt']) {
+    assert.doesNotMatch(edit(no, 'Do it'), /redraw the entire image/, no);
+  }
+});

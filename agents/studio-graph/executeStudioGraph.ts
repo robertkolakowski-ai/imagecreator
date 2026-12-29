@@ -140,6 +140,10 @@ export const STUDIO_RUNTIME_BLUEPRINT: AgentGraphBlueprint = {
 const NON_PHOTO_RE =
   /(?<!\p{L})(?:tegn|tegne|\p{L}*tegning(?:en)?|tegnet|tegneserie\p{L}*|tegnefilm\p{L}*|\p{L}*skisse(?:n)?|akvarell\p{L}*|\p{L}*maleri(?:et)?|illustrasjon(?:en)?|illustrert|animasjon\p{L}*|anime|karikatur\p{L}*|pikselkunst|logo(?:en)?|drawing|sketch|watercolou?r|painting|illustration|cartoon|comic|pixel\s+art)(?!\p{L})/iu;
 
+/** Hele bildet skal gjøres om til en annen teknikk, ikke bare få en tegning eller logo i seg. */
+const RESTYLE_RE =
+  /(?<!\p{L})(?:gjør|gjor|gjer|lag|omgjør|forvandle?|konverter|turn|make|convert|transform)\s+(?:om\s+)?(?:bildet|bilde|fotoet|foto|det|dette|meg|oss|personen|alt|this|it|me|us|(?:this|the)\s+(?:photo|picture|image))\s+(?:her\s+)?(?:om\s+)?(?:til|som|into|to|as)?\s*(?:(?:en|et|ei|a|an)\s+)?(?:\p{L}+\s+){0,2}?(?:\p{L}*tegning|tegneserie\p{L}*|tegnefilm\p{L}*|\p{L}*skisse|akvarell\p{L}*|\p{L}*maleri|illustrasjon|anime|karikatur|pikselkunst|drawing|sketch|watercolou?r|painting|illustration|cartoon|comic|pixel\s+art)(?!\p{L})/iu;
+
 export function executeStudioGraph(
   request: StudioGenerationRequest,
   preTranslatedSubject?: string,
@@ -240,6 +244,7 @@ export function executeStudioGraph(
   // Interior cues are neutral and never prescribe a style, room contents or time of day.
   const isInterior = req.genre === 'architecture' && /(?:interiør|interior|stue|living room|kjøkken|kitchen|soverom|bedroom|baderom|bathroom|hjemmekontor|home office|(?<![\p{L}])bad(?![\p{L}]))/iu.test(`${priorityNote} ${cleanPrompt}`);
   const wantsNonPhoto = !isInterior && NON_PHOTO_RE.test(`${priorityNote} ${cleanPrompt}`);
+  const isRestyle = wantsNonPhoto && RESTYLE_RE.test(`${priorityNote} ${cleanPrompt}`);
   const addPhotoCues = genreSpec.isPhotographic && !wantsNonPhoto;
   const positiveParts: string[] = [directedCore];
 
@@ -252,6 +257,12 @@ export function executeStudioGraph(
     const isReplacingPerson = replacesPerson(`${priorityNote} ${cleanPrompt}`);
     if (isReplacingPerson) {
       positiveParts.push('fully replace the original person, including the face');
+    } else if (isRestyle) {
+      // «Behold nøyaktig samme ansikt» får modellen til å legge et filter over fotoet.
+      positiveParts.push(
+        'redraw the entire image from scratch by hand in this medium, including faces, clothes and background, so nothing looks like a photograph or a photo filter',
+        'keep everyone recognizable, with the same likeness, pose and composition'
+      );
     } else if (
       mentionsPerson ||
       mentionsLinkedIn ||
@@ -266,7 +277,7 @@ export function executeStudioGraph(
     if (lightingSpec.id !== 'auto') {
       positiveParts.push(lightingSpec.promptFragment);
     }
-    positiveParts.push(
+    if (!isRestyle) positiveParts.push(
       wantsNonPhoto
         ? 'keep the same subject and composition'
         : isInterior

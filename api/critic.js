@@ -484,6 +484,7 @@ var NORWEGIAN_INDICATOR_WORDS = nw(
 var NORWEGIAN_RULES = `Language rules:
 - The text is everyday Norwegian: bokm\xE5l, nynorsk or dialect, often typed on a phone with typos, swapped or missing letters, missing \xE6\xF8\xE5, split compounds and no punctuation. Work out the intended word from the context, e.g. "Ik\xE6rne" or "klrne" = "kl\xE6rne" (the clothes), "blondeine" = "blondine" (a blonde woman), "gronn" = "gr\xF8nn" (green).
 - Translate the meaning, not word by word. Watch for words that look English: "barn" = child, "tre" = tree or three, "gift" = married, "glass" on a face = glasses, "dress" = suit.
+- Norwegian animals: "elg" = moose (never "elk", which gives a deer), "hjort" = red deer, "r\xE5dyr" = roe deer, "rein" = reindeer, "gaupe" = lynx, "jerv" = wolverine, "rype" = ptarmigan.
 - Keep every detail the user gave: who, how many, colours, positions, and what must stay unchanged. Do not add objects, people or styles the user did not ask for.
 - Never leave Norwegian words in the English text, except names of people and places and text in quotes.`;
 
