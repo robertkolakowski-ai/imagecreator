@@ -4,6 +4,7 @@ import { executePhotoRestore } from '../server/photoRestore';
 import { analyzePhoto, cleanPhoto, luminance, suggestSettings, type Pixels } from '../src/services/photoRestore/clean';
 import { alignPhoto } from '../src/services/photoRestore/align';
 import { layerOver, mergeLayers } from '../src/services/photoRestore/merge';
+import { RESTORE_PROMPTS } from '../src/services/photoRestore/prompts';
 import { healSpot } from '../src/services/photoRestore/heal';
 import { FULL_FRAME, isUsableFrame, straightFrame, straighten, type Corners } from '../src/services/photoRestore/straighten';
 
@@ -146,4 +147,15 @@ test('restaurering bruker modellen som er valgt, og aldri nøkkelen når gratis 
     globalThis.fetch = realFetch;
     if (savedKey !== undefined) process.env.FAL_KEY = savedKey;
   }
+});
+
+test('fargelegging gjelder hele bildet, ikke bare personene', () => {
+  assert.match(RESTORE_PROMPTS.colorize, /whole picture from edge to edge, not only the people/);
+  assert.match(RESTORE_PROMPTS.colorize, /Change only the color/);
+});
+
+test('reparasjon tar også gjenskinn og svake originaler, uten å finne på ansikter', () => {
+  assert.match(RESTORE_PROMPTS.repair, /glare/);
+  assert.match(RESTORE_PROMPTS.repair, /small, blurry or grainy/);
+  assert.match(RESTORE_PROMPTS.repair, /instead of inventing features/);
 });

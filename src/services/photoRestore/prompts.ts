@@ -10,8 +10,12 @@ const KEEP =
 export const RESTORE_PROMPTS: Record<RestoreTask, string> = {
   repair:
     'Restore this old photograph. Remove scratches, stains, creases, dust and paper texture, repair fading, and fill damaged areas to match their surroundings. ' +
+    'If it is a phone picture of a print, also remove glare, reflections, uneven light and color casts. ' +
+    'If it is small, blurry or grainy, reduce noise and bring back clear contrast and as much sharpness as the photo supports, in the background as well as in the people. ' +
     `This is a restoration, not a new picture. ${KEEP} ` +
     'Where a face is unclear, leave it soft instead of inventing features. If the photo is black and white, keep it black and white.',
   colorize:
-    `Colorize this old photograph with natural, muted colors that fit the period. Change only the color. ${KEEP}`,
+    `Colorize this old photograph with natural, muted colors that fit the period. Change only the color. ${KEEP} ` +
+    'Color the whole picture from edge to edge, not only the people: skin, hair, clothes, walls, furniture, ground, plants, water and sky. ' +
+    'No part may stay grey or sepia unless it really was that color.',
 };

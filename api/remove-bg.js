@@ -393,8 +393,8 @@ function getImageModelCostOre(id, variantId) {
 var RESTORE_MODEL = { id: "nano_banana", variantId: "2k" };
 var KEEP = "Keep every person's identity, face, expression, age, hair, body, pose and clothing exactly as in the photo. Do not add, remove or beautify anyone. Keep all text, the framing and the composition unchanged.";
 var RESTORE_PROMPTS = {
-  repair: `Restore this old photograph. Remove scratches, stains, creases, dust and paper texture, repair fading, and fill damaged areas to match their surroundings. This is a restoration, not a new picture. ${KEEP} Where a face is unclear, leave it soft instead of inventing features. If the photo is black and white, keep it black and white.`,
-  colorize: `Colorize this old photograph with natural, muted colors that fit the period. Change only the color. ${KEEP}`
+  repair: `Restore this old photograph. Remove scratches, stains, creases, dust and paper texture, repair fading, and fill damaged areas to match their surroundings. If it is a phone picture of a print, also remove glare, reflections, uneven light and color casts. If it is small, blurry or grainy, reduce noise and bring back clear contrast and as much sharpness as the photo supports, in the background as well as in the people. This is a restoration, not a new picture. ${KEEP} Where a face is unclear, leave it soft instead of inventing features. If the photo is black and white, keep it black and white.`,
+  colorize: `Colorize this old photograph with natural, muted colors that fit the period. Change only the color. ${KEEP} Color the whole picture from edge to edge, not only the people: skin, hair, clothes, walls, furniture, ground, plants, water and sky. No part may stay grey or sepia unless it really was that color.`
 };
 
 // server/photoRestore.ts
@@ -761,6 +761,7 @@ var NORWEGIAN_INDICATOR_WORDS = nw(
 var NORWEGIAN_RULES = `Language rules:
 - The text is everyday Norwegian: bokm\xE5l, nynorsk or dialect, often typed on a phone with typos, swapped or missing letters, missing \xE6\xF8\xE5, split compounds and no punctuation. Work out the intended word from the context, e.g. "Ik\xE6rne" or "klrne" = "kl\xE6rne" (the clothes), "blondeine" = "blondine" (a blonde woman), "gronn" = "gr\xF8nn" (green).
 - Translate the meaning, not word by word. Watch for words that look English: "barn" = child, "tre" = tree or three, "gift" = married, "glass" on a face = glasses, "dress" = suit.
+- Norwegian animals: "elg" = moose (never "elk", which gives a deer), "hjort" = red deer, "r\xE5dyr" = roe deer, "rein" = reindeer, "gaupe" = lynx, "jerv" = wolverine, "rype" = ptarmigan.
 - Keep every detail the user gave: who, how many, colours, positions, and what must stay unchanged. Do not add objects, people or styles the user did not ask for.
 - Never leave Norwegian words in the English text, except names of people and places and text in quotes.`;
 

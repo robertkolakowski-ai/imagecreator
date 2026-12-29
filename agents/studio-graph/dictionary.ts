@@ -62,6 +62,14 @@ const NORWEGIAN_LANDMARK_RULES: LandmarkRule[] = [
  * Beriker engelske oversettelser med arkitektoniske/geografiske detaljer når brukeren
  * nevner kjente norske landemerker (f.eks. "ung dame foran operaen i oslo").
  */
+/** «Elg» blir ofte oversatt til «elk», og da tegner bildemodellene en hjort. */
+export function fixNorwegianAnimals(english: string, norwegian: string): string {
+  if (!/(?<!\p{L})elg(?!\p{L}*(?:hund|ant))/iu.test(norwegian)) return english;
+  return english
+    .replace(/\b(a)n(\s+)elk\b/gi, '$1$2moose')
+    .replace(/\belks?\b/gi, (word) => (word[0] === 'E' ? 'Moose' : 'moose'));
+}
+
 export function enrichNorwegianLandmarks(
   translatedEnglish: string,
   originalPrompt: string

@@ -561,6 +561,7 @@ var STUDIO_RUNTIME_BLUEPRINT = {
   ]
 };
 var NON_PHOTO_RE = new RegExp("(?<!\\p{L})(?:tegn|tegne|\\p{L}*tegning(?:en)?|tegnet|tegneserie\\p{L}*|tegnefilm\\p{L}*|\\p{L}*skisse(?:n)?|akvarell\\p{L}*|\\p{L}*maleri(?:et)?|illustrasjon(?:en)?|illustrert|animasjon\\p{L}*|anime|karikatur\\p{L}*|pikselkunst|logo(?:en)?|drawing|sketch|watercolou?r|painting|illustration|cartoon|comic|pixel\\s+art)(?!\\p{L})", "iu");
+var RESTYLE_RE = new RegExp("(?<!\\p{L})(?:gj\xF8r|gjor|gjer|lag|omgj\xF8r|forvandle?|konverter|turn|make|convert|transform)\\s+(?:om\\s+)?(?:bildet|bilde|fotoet|foto|det|dette|meg|oss|personen|alt|this|it|me|us|(?:this|the)\\s+(?:photo|picture|image))\\s+(?:her\\s+)?(?:om\\s+)?(?:til|som|into|to|as)?\\s*(?:(?:en|et|ei|a|an)\\s+)?(?:\\p{L}+\\s+){0,2}?(?:\\p{L}*tegning|tegneserie\\p{L}*|tegnefilm\\p{L}*|\\p{L}*skisse|akvarell\\p{L}*|\\p{L}*maleri|illustrasjon|anime|karikatur|pikselkunst|drawing|sketch|watercolou?r|painting|illustration|cartoon|comic|pixel\\s+art)(?!\\p{L})", "iu");
 
 // server/auth.ts
 function accountServer() {

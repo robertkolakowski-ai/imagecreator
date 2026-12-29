@@ -330,6 +330,11 @@ export const TrialView: React.FC<TrialViewProps> = ({ userId, apiKeys, hasFalKey
             {score.correct} riktige av {score.judged} vurderte. {score.made} bilder laget
             {score.costOre > 0 && ` for ca. ${formatOre(score.costOre)}`}.
           </p>
+          {!busy && score.judged < score.made && (
+            <p className="text-base text-zinc-300">
+              {score.made - score.judged} av bildene er ikke vurdert. Trykk Riktig eller Feil under dem, så kommer svaret med i bildet du lagrer.
+            </p>
+          )}
           <div className="flex gap-3">
             <button type="button" disabled={busy || score.made === 0} onClick={() => void saveSheet()} className={secondary}>
               Lagre alt i ett bilde

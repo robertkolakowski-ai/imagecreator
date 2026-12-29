@@ -10,6 +10,7 @@ export const LANGUAGE_MODEL_RESERVE_ORE = 2;
 export const NORWEGIAN_RULES = `Language rules:
 - The text is everyday Norwegian: bokmål, nynorsk or dialect, often typed on a phone with typos, swapped or missing letters, missing æøå, split compounds and no punctuation. Work out the intended word from the context, e.g. "Ikærne" or "klrne" = "klærne" (the clothes), "blondeine" = "blondine" (a blonde woman), "gronn" = "grønn" (green).
 - Translate the meaning, not word by word. Watch for words that look English: "barn" = child, "tre" = tree or three, "gift" = married, "glass" on a face = glasses, "dress" = suit.
+- Norwegian animals: "elg" = moose (never "elk", which gives a deer), "hjort" = red deer, "rådyr" = roe deer, "rein" = reindeer, "gaupe" = lynx, "jerv" = wolverine, "rype" = ptarmigan.
 - Keep every detail the user gave: who, how many, colours, positions, and what must stay unchanged. Do not add objects, people or styles the user did not ask for.
 - Never leave Norwegian words in the English text, except names of people and places and text in quotes.`;
 
@@ -23,15 +24,17 @@ export async function askFalLanguageModel(
   falKey: string,
   systemPrompt: string,
   prompt: string,
-  timeoutMs = 6000
+  timeoutMs = 6000,
+  imageUrls: string[] = []
 ): Promise<LanguageModelReply> {
-  const res = await fetch('https://fal.run/openrouter/router', {
+  const res = await fetch(`https://fal.run/openrouter/router${imageUrls.length ? '/vision' : ''}`, {
     method: 'POST',
     headers: { Authorization: `Key ${falKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       model: MODEL,
       system_prompt: systemPrompt,
       prompt,
+      ...(imageUrls.length ? { image_urls: imageUrls } : {}),
       temperature: 0.1,
       max_tokens: 900,
     }),

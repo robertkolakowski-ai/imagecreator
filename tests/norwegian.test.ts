@@ -72,3 +72,14 @@ test('betalt video får også teksten tolket, og prisen er med', async () => {
   assert.equal(calls.at(-1)?.body.prompt, 'The camera moves slowly closer');
   assert.equal(out.costNok, 0.21);
 });
+
+test('elg blir moose, ikke elk, i både språkmodellen og oversetteren', async () => {
+  falReply = () => reply(JSON.stringify({ understoodSummaryNo: 'Tegner en elg', englishVisualDirective: 'Pencil drawing of an elk in the forest' }));
+  const prompt = 'Blyanttegning av en elg i skogen';
+  assert.match((await plan({ prompt, hasReferenceImage: false, imageModel: 'nano_banana' })).masterPrompt, /^Pencil drawing of a moose/);
+  assert.match(String(askedFal()[0].body.system_prompt), /"elg" = moose/);
+  const { translateNorwegianSubjectServer } = await import('../server/translate');
+  globalThis.fetch = (async () => Response.json([[['An elk by the water']]])) as typeof fetch;
+  assert.equal(await translateNorwegianSubjectServer('En elg ved vannet'), 'A moose by the water');
+  assert.equal(await translateNorwegianSubjectServer('En elghund ved vannet'), 'An elk by the water');
+});

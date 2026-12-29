@@ -679,6 +679,10 @@ var NORWEGIAN_LANDMARK_RULES = [
     visualDescription: "The Royal Palace neoclassical yellow stucco landmark at the top of Karl Johans gate in Oslo Norway"
   }
 ];
+function fixNorwegianAnimals(english, norwegian) {
+  if (!new RegExp("(?<!\\p{L})elg(?!\\p{L}*(?:hund|ant))", "iu").test(norwegian)) return english;
+  return english.replace(/\b(a)n(\s+)elk\b/gi, "$1$2moose").replace(/\belks?\b/gi, (word) => word[0] === "E" ? "Moose" : "moose");
+}
 function enrichNorwegianLandmarks(translatedEnglish, originalPrompt) {
   let result = translatedEnglish;
   for (const rule of NORWEGIAN_LANDMARK_RULES) {
@@ -1266,6 +1270,7 @@ function parseSemanticStudioIntent(rawPrompt, userPriorityNote = "", preTranslat
 
 // agents/studio-graph/executeStudioGraph.ts
 var NON_PHOTO_RE = new RegExp("(?<!\\p{L})(?:tegn|tegne|\\p{L}*tegning(?:en)?|tegnet|tegneserie\\p{L}*|tegnefilm\\p{L}*|\\p{L}*skisse(?:n)?|akvarell\\p{L}*|\\p{L}*maleri(?:et)?|illustrasjon(?:en)?|illustrert|animasjon\\p{L}*|anime|karikatur\\p{L}*|pikselkunst|logo(?:en)?|drawing|sketch|watercolou?r|painting|illustration|cartoon|comic|pixel\\s+art)(?!\\p{L})", "iu");
+var RESTYLE_RE = new RegExp("(?<!\\p{L})(?:gj\xF8r|gjor|gjer|lag|omgj\xF8r|forvandle?|konverter|turn|make|convert|transform)\\s+(?:om\\s+)?(?:bildet|bilde|fotoet|foto|det|dette|meg|oss|personen|alt|this|it|me|us|(?:this|the)\\s+(?:photo|picture|image))\\s+(?:her\\s+)?(?:om\\s+)?(?:til|som|into|to|as)?\\s*(?:(?:en|et|ei|a|an)\\s+)?(?:\\p{L}+\\s+){0,2}?(?:\\p{L}*tegning|tegneserie\\p{L}*|tegnefilm\\p{L}*|\\p{L}*skisse|akvarell\\p{L}*|\\p{L}*maleri|illustrasjon|anime|karikatur|pikselkunst|drawing|sketch|watercolou?r|painting|illustration|cartoon|comic|pixel\\s+art)(?!\\p{L})", "iu");
 function executeStudioGraph(request, preTranslatedSubject, preParsedIntent) {
   const hasExplicitModel = Boolean(request.imageModel && request.imageModel !== "auto");
   const req = {
@@ -1337,6 +1342,7 @@ function executeStudioGraph(request, preTranslatedSubject, preParsedIntent) {
   );
   const isInterior = req.genre === "architecture" && /(?:interiør|interior|stue|living room|kjøkken|kitchen|soverom|bedroom|baderom|bathroom|hjemmekontor|home office|(?<![\p{L}])bad(?![\p{L}]))/iu.test(`${priorityNote} ${cleanPrompt}`);
   const wantsNonPhoto = !isInterior && NON_PHOTO_RE.test(`${priorityNote} ${cleanPrompt}`);
+  const isRestyle = wantsNonPhoto && RESTYLE_RE.test(`${priorityNote} ${cleanPrompt}`);
   const addPhotoCues = genreSpec.isPhotographic && !wantsNonPhoto;
   const positiveParts = [directedCore];
   if (isImageEditMode) {
@@ -1346,6 +1352,11 @@ function executeStudioGraph(request, preTranslatedSubject, preParsedIntent) {
     const isReplacingPerson = replacesPerson(`${priorityNote} ${cleanPrompt}`);
     if (isReplacingPerson) {
       positiveParts.push("fully replace the original person, including the face");
+    } else if (isRestyle) {
+      positiveParts.push(
+        "redraw the entire image from scratch by hand in this medium, including faces, clothes and background, so nothing looks like a photograph or a photo filter",
+        "keep everyone recognizable, with the same likeness, pose and composition"
+      );
     } else if (mentionsPerson || mentionsLinkedIn || /ansikt|samme\s+person|linkedin|blazer|dress/i.test(cleanPrompt)) {
       positiveParts.push(
         wantsSkinRetouch ? "keep the exact same person, facial identity, bone structure, and eye color while visibly smoothing facial wrinkles and skin creases naturally" : "keep the exact same person, facial structure, and eyes"
@@ -1354,7 +1365,7 @@ function executeStudioGraph(request, preTranslatedSubject, preParsedIntent) {
     if (lightingSpec.id !== "auto") {
       positiveParts.push(lightingSpec.promptFragment);
     }
-    positiveParts.push(
+    if (!isRestyle) positiveParts.push(
       wantsNonPhoto ? "keep the same subject and composition" : isInterior ? "photorealistic interior edit, natural lighting match" : "change only what is described and keep everything else in the image the same"
     );
   } else if (req.magicPrompt) {
@@ -1724,16 +1735,18 @@ var LANGUAGE_MODEL_RESERVE_ORE = 2;
 var NORWEGIAN_RULES = `Language rules:
 - The text is everyday Norwegian: bokm\xE5l, nynorsk or dialect, often typed on a phone with typos, swapped or missing letters, missing \xE6\xF8\xE5, split compounds and no punctuation. Work out the intended word from the context, e.g. "Ik\xE6rne" or "klrne" = "kl\xE6rne" (the clothes), "blondeine" = "blondine" (a blonde woman), "gronn" = "gr\xF8nn" (green).
 - Translate the meaning, not word by word. Watch for words that look English: "barn" = child, "tre" = tree or three, "gift" = married, "glass" on a face = glasses, "dress" = suit.
+- Norwegian animals: "elg" = moose (never "elk", which gives a deer), "hjort" = red deer, "r\xE5dyr" = roe deer, "rein" = reindeer, "gaupe" = lynx, "jerv" = wolverine, "rype" = ptarmigan.
 - Keep every detail the user gave: who, how many, colours, positions, and what must stay unchanged. Do not add objects, people or styles the user did not ask for.
 - Never leave Norwegian words in the English text, except names of people and places and text in quotes.`;
-async function askFalLanguageModel(falKey, systemPrompt, prompt, timeoutMs = 6e3) {
-  const res = await fetch("https://fal.run/openrouter/router", {
+async function askFalLanguageModel(falKey, systemPrompt, prompt, timeoutMs = 6e3, imageUrls = []) {
+  const res = await fetch(`https://fal.run/openrouter/router${imageUrls.length ? "/vision" : ""}`, {
     method: "POST",
     headers: { Authorization: `Key ${falKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       model: MODEL,
       system_prompt: systemPrompt,
       prompt,
+      ...imageUrls.length ? { image_urls: imageUrls } : {},
       temperature: 0.1,
       max_tokens: 900
     }),
@@ -1786,7 +1799,7 @@ async function translateNorwegianSubjectWithStatus(rawPrompt) {
     return `__Q${quotes.length - 1}__`;
   });
   const finalize = (englishText) => {
-    const withLandmarks = enrichNorwegianLandmarks(englishText, rawPrompt);
+    const withLandmarks = enrichNorwegianLandmarks(fixNorwegianAnimals(englishText, rawPrompt), rawPrompt);
     return withLandmarks.replace(/__Q(\d+)__/gi, (_, i) => quotes[Number(i)] ?? "");
   };
   try {
@@ -1835,6 +1848,10 @@ Your job is to TRULY UNDERSTAND every detail, nuance, degree, and negation in th
 
 ${NORWEGIAN_RULES}
 
+Rules for IMAGE_EDIT:
+- If the user wants the whole picture turned into a drawing, painting or another style, say that everything is redrawn from scratch in that medium, and name what is typical of it (watercolour: loose washes, soft edges, visible paper, simplified detail). Never write only "apply a watercolour effect".
+- "Litt" (a little) still means a change that is easy to see next to the original. "F\xE5 alle til \xE5 smile litt" = "Give every person a gentle but clearly visible smile, with raised mouth corners and cheeks".
+
 Calibration rules for portrait retouch numbers:
 - wrinkleSmoothPct (0..100): 0 unless user asks to reduce wrinkles/lines/look younger. Subtle ("litt mindre rynker") = 50. Normal ("fjern/demp rynker") = 74. Strong ("fjerne en st\xF8rre del av rynkene", "mye mindre rynker", "10 \xE5r yngre") = 86.
 - underEyeBrightenPct (0..100): 75 if user mentions bags/dark circles/tired eyes ("poser/m\xF8rke ringer under \xF8ynene", "ser tr\xF8tt ut").
@@ -1867,8 +1884,8 @@ function extractFirstJsonObject(raw) {
     return null;
   }
 }
-function mergeLlmWithBaseline(llmObj, baseline, engineLabel, isReplacingPerson) {
-  const eng = typeof llmObj.englishVisualDirective === "string" && llmObj.englishVisualDirective.trim().length > 4 ? llmObj.englishVisualDirective.trim() : baseline.englishVisualDirective;
+function mergeLlmWithBaseline(llmObj, baseline, engineLabel, isReplacingPerson, norwegianText) {
+  const eng = typeof llmObj.englishVisualDirective === "string" && llmObj.englishVisualDirective.trim().length > 4 ? fixNorwegianAnimals(llmObj.englishVisualDirective.trim(), norwegianText) : baseline.englishVisualDirective;
   const summaryNo = typeof llmObj.understoodSummaryNo === "string" && llmObj.understoodSummaryNo.trim().length > 4 ? llmObj.understoodSummaryNo.trim() : baseline.understoodSummaryNo;
   const llmActions = Array.isArray(llmObj.detectedActionsNo) ? llmObj.detectedActionsNo.filter((x) => typeof x === "string" && x.trim().length > 0).map((x) => x.trim()) : [];
   const mergedActions = llmActions.length > 0 ? Array.from(/* @__PURE__ */ new Set([...llmActions, ...baseline.detectedActionsNo])).slice(0, 6) : baseline.detectedActionsNo;
@@ -1912,7 +1929,8 @@ async function interpretStudioInstructionServer(input, useServerKeys = false) {
   const rawPrompt = input.rawPrompt.trim();
   const priorityNote = (input.userPriorityInstruction || "").trim();
   const baseline = parseSemanticStudioIntent(rawPrompt, priorityNote);
-  const isReplacingPerson = replacesPerson(`${priorityNote} ${rawPrompt}`);
+  const norwegianText = `${priorityNote} ${rawPrompt}`;
+  const isReplacingPerson = replacesPerson(norwegianText);
   const geminiKey = input.apiKeys?.geminiKey?.trim() || (useServerKeys ? process.env.GEMINI_API_KEY?.trim() : "") || "";
   const openaiKey = input.apiKeys?.openaiKey?.trim() || (useServerKeys ? process.env.OPENAI_API_KEY?.trim() : "") || "";
   const togetherKey = input.apiKeys?.togetherKey?.trim() || (useServerKeys ? process.env.TOGETHER_API_KEY?.trim() : "") || "";
@@ -1927,7 +1945,7 @@ async function interpretStudioInstructionServer(input, useServerKeys = false) {
       const { text, costOre } = await input.askLanguageModel(SYSTEM_PROMPT, userPayloadText);
       const parsed = extractFirstJsonObject(text);
       if (parsed) {
-        return { ...mergeLlmWithBaseline(parsed, baseline, "Spr\xE5kmodell via fal.ai", isReplacingPerson), costOre };
+        return { ...mergeLlmWithBaseline(parsed, baseline, "Spr\xE5kmodell via fal.ai", isReplacingPerson, norwegianText), costOre };
       }
     } catch (error) {
       console.error("Spr\xE5ktolk:", error instanceof Error ? error.message : error);
@@ -1955,7 +1973,7 @@ async function interpretStudioInstructionServer(input, useServerKeys = false) {
       const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
       const parsed = extractFirstJsonObject(txt);
       if (parsed) {
-        return mergeLlmWithBaseline(parsed, baseline, "Gemini 2.5 Flash NLU", isReplacingPerson);
+        return mergeLlmWithBaseline(parsed, baseline, "Gemini 2.5 Flash NLU", isReplacingPerson, norwegianText);
       }
     } catch {
     }
@@ -1979,7 +1997,7 @@ async function interpretStudioInstructionServer(input, useServerKeys = false) {
       const txt = data?.choices?.[0]?.message?.content || "";
       const parsed = extractFirstJsonObject(txt);
       if (parsed) {
-        return mergeLlmWithBaseline(parsed, baseline, "OpenAI GPT-4o-mini NLU", isReplacingPerson);
+        return mergeLlmWithBaseline(parsed, baseline, "OpenAI GPT-4o-mini NLU", isReplacingPerson, norwegianText);
       }
     } catch {
     }
@@ -2002,7 +2020,7 @@ async function interpretStudioInstructionServer(input, useServerKeys = false) {
       const txt = data?.choices?.[0]?.message?.content || "";
       const parsed = extractFirstJsonObject(txt);
       if (parsed) {
-        return mergeLlmWithBaseline(parsed, baseline, "Llama 3.3 70B NLU", isReplacingPerson);
+        return mergeLlmWithBaseline(parsed, baseline, "Llama 3.3 70B NLU", isReplacingPerson, norwegianText);
       }
     } catch {
     }
@@ -2026,7 +2044,7 @@ async function interpretStudioInstructionServer(input, useServerKeys = false) {
       const txt = data?.choices?.[0]?.message?.content || "";
       const parsed = extractFirstJsonObject(txt);
       if (parsed) {
-        return mergeLlmWithBaseline(parsed, baseline, "Qwen 2.5 72B NLU (HF)", isReplacingPerson);
+        return mergeLlmWithBaseline(parsed, baseline, "Qwen 2.5 72B NLU (HF)", isReplacingPerson, norwegianText);
       }
     } catch {
     }
@@ -2047,7 +2065,7 @@ async function interpretStudioInstructionServer(input, useServerKeys = false) {
     const txt = data?.choices?.[0]?.message?.content || "";
     const parsed = extractFirstJsonObject(txt);
     if (parsed) {
-      return mergeLlmWithBaseline(parsed, baseline, "Innebygd AI Spr\xE5ktolk (Gratis)", isReplacingPerson);
+      return mergeLlmWithBaseline(parsed, baseline, "Innebygd AI Spr\xE5ktolk (Gratis)", isReplacingPerson, norwegianText);
     }
   } catch {
   }
@@ -2067,8 +2085,8 @@ async function interpretStudioInstructionServer(input, useServerKeys = false) {
 var RESTORE_MODEL = { id: "nano_banana", variantId: "2k" };
 var KEEP = "Keep every person's identity, face, expression, age, hair, body, pose and clothing exactly as in the photo. Do not add, remove or beautify anyone. Keep all text, the framing and the composition unchanged.";
 var RESTORE_PROMPTS = {
-  repair: `Restore this old photograph. Remove scratches, stains, creases, dust and paper texture, repair fading, and fill damaged areas to match their surroundings. This is a restoration, not a new picture. ${KEEP} Where a face is unclear, leave it soft instead of inventing features. If the photo is black and white, keep it black and white.`,
-  colorize: `Colorize this old photograph with natural, muted colors that fit the period. Change only the color. ${KEEP}`
+  repair: `Restore this old photograph. Remove scratches, stains, creases, dust and paper texture, repair fading, and fill damaged areas to match their surroundings. If it is a phone picture of a print, also remove glare, reflections, uneven light and color casts. If it is small, blurry or grainy, reduce noise and bring back clear contrast and as much sharpness as the photo supports, in the background as well as in the people. This is a restoration, not a new picture. ${KEEP} Where a face is unclear, leave it soft instead of inventing features. If the photo is black and white, keep it black and white.`,
+  colorize: `Colorize this old photograph with natural, muted colors that fit the period. Change only the color. ${KEEP} Color the whole picture from edge to edge, not only the people: skin, hair, clothes, walls, furniture, ground, plants, water and sky. No part may stay grey or sepia unless it really was that color.`
 };
 
 // server/photoRestore.ts

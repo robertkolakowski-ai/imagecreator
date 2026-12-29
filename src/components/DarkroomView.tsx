@@ -58,6 +58,8 @@ interface DarkroomViewProps {
   modelChoice: ImageModelChoice;
   /** Prisen for å klippe ut motivet. */
   cutoutPrice: string;
+  /** Beskjeden om bildet ble som bestilt. */
+  resultCheck?: React.ReactNode;
   isGenerating: boolean;
   progressMessage?: string;
   onCancel: () => void;
@@ -125,6 +127,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
   modelStep,
   modelChoice,
   cutoutPrice,
+  resultCheck,
   isGenerating,
   progressMessage,
   onCancel,
@@ -563,6 +566,8 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
             )}
           </div>
         )}
+
+        {toolTab === 'words' && <div className="mb-3 w-full max-w-4xl empty:hidden">{resultCheck}</div>}
 
         {/* Hovedramme */}
         <div
