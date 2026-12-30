@@ -65,6 +65,8 @@ export interface StudioImageItem {
   negativePrompt: string;
   imageUrl: string;
   compareBeforeUrl?: string;
+  /** Bildet denne versjonen begynte med. Mangler på originaler og på bilder fra før versjoner ble samlet. */
+  rootId?: string;
   /** Innstillinger fra genereringen; nøkler og leverandør lagres ikke her. */
   generationSettings?: {
     negativePrompt: string;

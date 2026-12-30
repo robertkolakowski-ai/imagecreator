@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { GENRES, LENSES } from '@agents/studio-graph/catalog';
 import {
+  ChevronLeft,
+  ChevronRight,
   Film,
   Heart,
   Search,
@@ -8,17 +10,19 @@ import {
   Trash2,
 } from 'lucide-react';
 import { itemKind, type ItemKind } from '../services/itemKind';
+import type { VersionGroup } from '../services/versions';
 import { saveMedia } from '../services/saveImage';
 import { StudioImageItem } from '../types/studio';
 
 interface GalleryViewProps {
-  items: StudioImageItem[];
+  /** Ett kort per bilde, med alle versjonene av det. */
+  groups: VersionGroup[];
   /** Bildene lagres også i brukerens konto. */
   cloudSaved?: boolean;
   onUseRecipeInStudio: (item: StudioImageItem) => void;
   onOpenInDarkroom: (item: StudioImageItem) => void;
   onToggleFavorite: (id: string) => void;
-  onDeleteItem: (id: string) => void;
+  onDeleteItems: (ids: string[]) => void;
   onMakeVideo: (item: StudioImageItem) => void;
 }
 
@@ -36,16 +40,17 @@ const pillClass = (active: boolean) =>
     active ? 'bg-indigo-600 text-white' : 'bg-white/10 text-zinc-200 hover:bg-white/15'
   }`;
 
+const arrowClass = 'flex h-11 w-11 items-center justify-center rounded-xl text-zinc-200 hover:bg-white/10 disabled:opacity-30';
 const menuClass =
   'flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm text-zinc-200 hover:bg-white/[0.07]';
 
 export const GalleryView: React.FC<GalleryViewProps> = ({
-  items,
+  groups,
   cloudSaved = false,
   onUseRecipeInStudio,
   onOpenInDarkroom,
   onToggleFavorite,
-  onDeleteItem,
+  onDeleteItems,
   onMakeVideo,
 }) => {
   const [filter, setFilter] = useState<Filter>('all');
@@ -53,14 +58,17 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
   const [openId, setOpenId] = useState<string | null>(null);
   const [showExamples, setShowExamples] = useState(false);
 
-  const own = useMemo(() => items.filter((item) => !item.isShowcasePreset), [items]);
+  /** Versjonen man har bladd til på hvert kort. Ellers vises den nyeste. */
+  const [picked, setPicked] = useState<Record<string, string>>({});
+
+  const own = useMemo(() => groups.filter((g) => g.versions.some((v) => !v.isShowcasePreset)), [groups]);
   // Eksemplene er til hjelp før man har egne bilder. Etterpå kan de hentes fram igjen.
-  const visible = own.length === 0 || showExamples ? items : own;
-  const kinds = useMemo(() => new Set(own.map(itemKind)), [own]);
+  const visible = own.length === 0 || showExamples ? groups : own;
+  const kinds = useMemo(() => new Set(own.flatMap((g) => g.versions.map(itemKind))), [own]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return visible.filter((item) => {
+    const matches = (item: StudioImageItem) => {
       if (filter === 'favorites' && !item.isFavorite) return false;
       if (filter !== 'all' && filter !== 'favorites' && itemKind(item) !== filter) return false;
       return (
@@ -69,6 +77,11 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
         item.title.toLowerCase().includes(q) ||
         GENRES[item.genre].label.toLowerCase().includes(q)
       );
+    };
+    // Kortet viser den nyeste versjonen som passer til søket.
+    return visible.flatMap((group) => {
+      const match = [...group.versions].reverse().find(matches);
+      return match ? [{ group, match }] : [];
     });
   }, [visible, filter, query]);
 
@@ -126,11 +139,15 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-          {filtered.map((item) => {
+          {filtered.map(({ group: { rootId, versions }, match }) => {
+            const item = versions.find((v) => v.id === picked[rootId]) ?? match;
+            const index = versions.indexOf(item);
+            const show = (step: number) => setPicked((prev) => ({ ...prev, [rootId]: versions[index + step].id }));
+            const deletable = versions.filter((v) => !v.isShowcasePreset);
             const g = GENRES[item.genre];
             return (
               <article
-                key={item.id}
+                key={rootId}
                 className="studio-card rounded-2xl overflow-hidden flex flex-col justify-between group"
               >
                 <div className="relative aspect-[16/10] bg-[#0B0D14] overflow-hidden">
@@ -164,6 +181,19 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
 
                 <div className="p-4 space-y-3 flex-1 flex flex-col justify-between">
                   <div>
+                    {versions.length > 1 && (
+                      <div className="-mt-2 mb-1 flex items-center justify-between">
+                        <button type="button" aria-label="Forrige versjon" disabled={index === 0} onClick={() => show(-1)} className={arrowClass}>
+                          <ChevronLeft aria-hidden className="h-5 w-5" />
+                        </button>
+                        <span aria-live="polite" className="text-sm text-zinc-300">
+                          Versjon {index + 1} av {versions.length}
+                        </span>
+                        <button type="button" aria-label="Neste versjon" disabled={index === versions.length - 1} onClick={() => show(1)} className={arrowClass}>
+                          <ChevronRight aria-hidden className="h-5 w-5" />
+                        </button>
+                      </div>
+                    )}
                     <h2 className="text-sm font-semibold text-zinc-100 line-clamp-1">
                       {item.title}
                     </h2>
@@ -186,14 +216,14 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                       </button>
                       <button
                         type="button"
-                        aria-expanded={openId === item.id}
-                        onClick={() => setOpenId((id) => (id === item.id ? null : item.id))}
+                        aria-expanded={openId === rootId}
+                        onClick={() => setOpenId((id) => (id === rootId ? null : rootId))}
                         className={actionClass}
                       >
                         Mer
                       </button>
                     </div>
-                    {openId === item.id && (
+                    {openId === rootId && (
                       <div className="space-y-2">
                         <button type="button" onClick={() => onUseRecipeInStudio(item)} className={menuClass}>
                           <Sparkles aria-hidden className="w-4 h-4 text-indigo-300" /> Lag et nytt med samme beskrivelse
@@ -202,8 +232,13 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
                           <Film aria-hidden className="w-4 h-4 text-indigo-300" /> Lag video
                         </button>
                         {!item.isShowcasePreset && (
-                          <button type="button" onClick={() => onDeleteItem(item.id)} className={menuClass}>
-                            <Trash2 aria-hidden className="w-4 h-4 text-rose-300" /> Slett
+                          <button type="button" onClick={() => onDeleteItems([item.id])} className={menuClass}>
+                            <Trash2 aria-hidden className="w-4 h-4 text-rose-300" /> {versions.length > 1 ? 'Slett denne versjonen' : 'Slett'}
+                          </button>
+                        )}
+                        {deletable.length > 1 && (
+                          <button type="button" onClick={() => onDeleteItems(deletable.map((v) => v.id))} className={menuClass}>
+                            <Trash2 aria-hidden className="w-4 h-4 text-rose-300" /> Slett alle {deletable.length} versjonene
                           </button>
                         )}
                         <p className="px-3 text-xs text-zinc-400">

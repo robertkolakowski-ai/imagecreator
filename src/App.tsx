@@ -1,4 +1,4 @@
-import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getImageModelBlock, imageModelsFor, isImageModelId, tierForImageModel } from '@agents/studio-graph/imageModels';
 import { StudioGenerationRequest } from '@agents/types';
 import type { DarkroomToolTab } from './components/DarkroomView';
@@ -13,6 +13,7 @@ import { ResultCheckNotice } from './components/ResultCheckNotice';
 import { StartView } from './components/StartView';
 import { TopNav } from './components/TopNav';
 import { ViewErrorBoundary, ViewLoading } from './components/ViewStatus';
+import { VersionStrip } from './components/VersionStrip';
 import { WelcomeScreen } from './components/WelcomeScreen';
 import { UndoDeleteToast } from './components/UndoDeleteToast';
 import { lazyView, preloadViews } from './services/lazyView';
@@ -20,6 +21,7 @@ import { DeletedItem, restoreDeletedItems } from './services/deletedItems';
 import { restoreStudioForm } from './services/restoreStudioForm';
 import { createUploadedItem } from './services/uploadedItem';
 import { checkImage, isResultCheckOn, type ResultCheck } from './services/resultCheck';
+import { findRoots, groupVersions } from './services/versions';
 import { useTabHistory } from './services/useTabHistory';
 import { SHOWCASE_PRESETS } from './data/presets';
 import { BUILT_IN_PRO_RECIPES } from './data/recipes';
@@ -418,6 +420,14 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
   const [selectedId, setSelectedId] = useState<string>(SHOWCASE_PRESETS[0].id);
   const selectedItem =
     allItems.find((it) => it.id === selectedId) ?? allItems[0];
+  const versionGroups = useMemo(() => groupVersions(allItems), [userItems, favoriteIds]);
+  const versionStrip = (
+    <VersionStrip
+      versions={versionGroups.find((g) => g.versions.some((v) => v.id === selectedItem.id))?.versions ?? []}
+      selectedId={selectedItem.id}
+      onSelect={(item) => setSelectedId(item.id)}
+    />
+  );
 
   const [studioForm, setStudioForm] = useState<StudioFormState>({
     prompt: '',
@@ -489,6 +499,11 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
       let latestCreated: StudioImageItem | null = null;
       const createdBatch: StudioImageItem[] = [];
       let addedNok = 0;
+      const source =
+        !isPortrait && request.referenceImageDataUrl
+          ? allItems.find((it) => it.imageUrl === request.referenceImageDataUrl)
+          : undefined;
+      const rootId = source && findRoots(allItems).get(source.id);
 
       for (let i = 0; i < count; i++) {
         const seedForThis =
@@ -526,6 +541,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
           negativePrompt: result.trace.compiledNegativePrompt,
           imageUrl: result.imageUrl,
           compareBeforeUrl: request.referenceImageDataUrl || undefined,
+          rootId,
           generationSettings: {
             negativePrompt: request.negativePrompt || '',
             specialistModel: request.specialistModel || 'auto',
@@ -627,14 +643,23 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
     }
   };
 
-  const handleDeleteUserItem = (id: string) => {
-    const index = userItems.findIndex((it) => it.id === id);
-    if (index === -1) return;
-    setDeletedItems((prev) => [...prev, { item: userItems[index], index }]);
-    if (userId) void markDeleted(userId, 'image', id);
-    setUserItems((prev) => prev.filter((it) => it.id !== id));
-    if (selectedId === id) {
-      setSelectedId(SHOWCASE_PRESETS[0].id);
+  const handleDeleteUserItems = (ids: string[]) => {
+    let left = userItems;
+    const removed: DeletedItem[] = [];
+    for (const id of ids) {
+      const index = left.findIndex((it) => it.id === id);
+      if (index === -1) continue;
+      removed.push({ item: left[index], index });
+      left = left.filter((it) => it.id !== id);
+      if (userId) void markDeleted(userId, 'image', id);
+    }
+    if (removed.length === 0) return;
+    setDeletedItems((prev) => [...prev, ...removed]);
+    setUserItems((prev) => prev.filter((it) => !ids.includes(it.id)));
+    if (ids.includes(selectedId)) {
+      const siblings = versionGroups.find((g) => g.versions.some((v) => v.id === selectedId))?.versions ?? [];
+      const next = siblings.filter((v) => !ids.includes(v.id)).at(-1);
+      setSelectedId(next?.id ?? SHOWCASE_PRESETS[0].id);
     }
   };
 
@@ -662,6 +687,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
           ...item,
           id: `cal-${Date.now()}`,
           isShowcasePreset: false,
+          rootId: item.rootId ?? item.id,
           darkroom: presetAdjustments,
         };
         setSelectedId(cloned.id);
@@ -745,6 +771,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
       title: `${baseItem.title} (${customTitleSuffix})`,
       imageUrl: renderedDataUrl,
       compareBeforeUrl: baseItem.imageUrl,
+      rootId: findRoots([baseItem, ...allItems]).get(baseItem.id),
       width,
       height,
       isShowcasePreset: false,
@@ -911,6 +938,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
             onClearError={() => setGenerationError(null)}
             lastEngineNotice={lastEngineNotice}
             resultCheck={resultCheckNotice(selectedItem)}
+            versionStrip={versionStrip}
             uploadPromptBanner={uploadPromptBanner}
             onDismissUploadBanner={() => setUploadPromptBanner(false)}
             apiKeys={apiKeys}
@@ -1061,6 +1089,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
             apiKeys={apiKeys}
             initialTool={darkroomTool}
             resultCheck={resultCheckNotice(selectedItem)}
+            versionStrip={versionStrip}
             onSaveEditedCopy={handleSaveDarkroomCopy}
             onRecordCostNok={(nok) =>
               setTotalSpentNok((prev) => Number((prev + nok).toFixed(2)))
@@ -1095,12 +1124,12 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
 
         {activeTab === 'gallery' && (
           <GalleryView
-            items={allItems}
+            groups={versionGroups}
             cloudSaved={cloudReady}
             onUseRecipeInStudio={handleUseRecipeInStudio}
             onOpenInDarkroom={handleOpenInDarkroom}
             onToggleFavorite={handleToggleFavorite}
-            onDeleteItem={handleDeleteUserItem}
+            onDeleteItems={handleDeleteUserItems}
             onMakeVideo={(item) => {
               setSelectedId(item.id);
               setActiveTab('video');

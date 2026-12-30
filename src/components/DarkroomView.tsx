@@ -60,6 +60,7 @@ interface DarkroomViewProps {
   cutoutPrice: string;
   /** Beskjeden om bildet ble som bestilt. */
   resultCheck?: React.ReactNode;
+  versionStrip?: React.ReactNode;
   isGenerating: boolean;
   progressMessage?: string;
   onCancel: () => void;
@@ -128,6 +129,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
   modelChoice,
   cutoutPrice,
   resultCheck,
+  versionStrip,
   isGenerating,
   progressMessage,
   onCancel,
@@ -284,7 +286,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
       );
       clearMaskCanvas();
       setInpaintPromptNo('');
-      setSavedNotice('Endringen er lagret som et nytt bilde.');
+      setSavedNotice('Endringen er lagret som en ny versjon.');
       setTimeout(() => setSavedNotice(null), 3000);
     } catch (err) {
       if (!abort.signal.aborted) setToolError({ message: errorText(err), retry: () => void handleRunBrushInpaint() });
@@ -434,7 +436,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
     const created = await onEditWithWords(item, wordsPrompt.trim());
     if (created) {
       setWordsPrompt('');
-      setSavedNotice('Endringen er lagret som et nytt bilde.');
+      setSavedNotice('Endringen er lagret som en ny versjon.');
       setTimeout(() => setSavedNotice(null), 3000);
     }
   };
@@ -676,6 +678,8 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
             </div>
           )}
         </div>
+
+        <div className="mt-4 w-full max-w-4xl empty:hidden">{versionStrip}</div>
 
         {/* Bunn-info */}
         <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-zinc-400 font-mono">
