@@ -120,6 +120,7 @@ interface StudioViewProps {
   lastEngineNotice?: string | null;
   /** Beskjeden om bildet ble som bestilt. */
   resultCheck?: React.ReactNode;
+  versionStrip?: React.ReactNode;
   uploadPromptBanner?: boolean;
   onDismissUploadBanner?: () => void;
   apiKeys: ProviderApiKeys;
@@ -185,6 +186,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
   onClearError,
   lastEngineNotice,
   resultCheck,
+  versionStrip,
   uploadPromptBanner,
   onDismissUploadBanner,
   apiKeys,
@@ -972,6 +974,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
               )}
             </div>
 
+            <div className="mt-3 w-full empty:hidden">{versionStrip}</div>
             <div className="mt-3 w-full empty:hidden">{resultCheck}</div>
 
             <div className="mt-3 w-full flex flex-wrap items-center gap-2">

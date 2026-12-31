@@ -15,6 +15,7 @@ import {
   Sparkles,
   Wand2,
 } from 'lucide-react';
+import { EditConversation } from './EditConversation';
 import { ImageChooser } from './ImageChooser';
 import { CancelButton, ErrorNotice } from './JobStatus';
 import { CANCELLED_PAID, errorText, mayCost } from '../services/errors';
@@ -22,6 +23,7 @@ import type { ImageModelChoice } from './ImageModelStep';
 import { withPrice } from './ImageModelPicker';
 import { StepHeading } from './ModelDropdown';
 import { MoreOptions } from './MoreOptions';
+import type { EditStep } from '../services/followUp';
 import { useDraft } from '../services/drafts';
 import { saveMedia } from '../services/saveImage';
 import {
@@ -53,6 +55,8 @@ interface DarkroomViewProps {
   onSelectItem: (item: StudioImageItem) => void;
   onAddPhoto: (file: File) => Promise<void>;
   onEditWithWords: (item: StudioImageItem, prompt: string) => Promise<StudioImageItem | null>;
+  /** Endringene som alt er gjort i dette bildet, eldste først. */
+  editSteps: EditStep[];
   /** Steget «Velg modell», felles for «Beskriv» og «Mal over». */
   modelStep: React.ReactNode;
   modelChoice: ImageModelChoice;
@@ -60,6 +64,7 @@ interface DarkroomViewProps {
   cutoutPrice: string;
   /** Beskjeden om bildet ble som bestilt. */
   resultCheck?: React.ReactNode;
+  versionStrip?: React.ReactNode;
   isGenerating: boolean;
   progressMessage?: string;
   onCancel: () => void;
@@ -86,6 +91,9 @@ const WORD_SUGGESTIONS = [
   'Gjør himmelen blå',
   'Gjør bildet om til en akvarell',
 ];
+
+/** Gjelder endringen like over, og står derfor først når det finnes en. */
+const FOLLOW_UP_SUGGESTIONS = ['Litt mindre', 'Litt mer'];
 
 const INPAINT_SUGGESTIONS = [
   'Fjern dette objektet helt naturlig og fyll inn bakgrunnen sømløst',
@@ -124,10 +132,12 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
   onSelectItem,
   onAddPhoto,
   onEditWithWords,
+  editSteps,
   modelStep,
   modelChoice,
   cutoutPrice,
   resultCheck,
+  versionStrip,
   isGenerating,
   progressMessage,
   onCancel,
@@ -158,6 +168,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
   // --- PENSEL / INPAINT TILSTAND ---
   const maskCanvasRef = useRef<HTMLCanvasElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
   const [isPainting, setIsPainting] = useState(false);
   const [brushSize, setBrushSize] = useState(44);
   const [eraserMode, setEraserMode] = useState(false);
@@ -284,7 +295,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
       );
       clearMaskCanvas();
       setInpaintPromptNo('');
-      setSavedNotice('Endringen er lagret som et nytt bilde.');
+      setSavedNotice('Endringen er lagret som en ny versjon.');
       setTimeout(() => setSavedNotice(null), 3000);
     } catch (err) {
       if (!abort.signal.aborted) setToolError({ message: errorText(err), retry: () => void handleRunBrushInpaint() });
@@ -431,10 +442,12 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
 
   const handleEditWithWords = async () => {
     if (!wordsPrompt.trim() || isGenerating || modelChoice.blocked) return;
+    // På mobilen ligger bildet over skjemaet. Der vises framdriften og svaret.
+    frameRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     const created = await onEditWithWords(item, wordsPrompt.trim());
     if (created) {
       setWordsPrompt('');
-      setSavedNotice('Endringen er lagret som et nytt bilde.');
+      setSavedNotice('Endringen er lagret som en ny versjon.');
       setTimeout(() => setSavedNotice(null), 3000);
     }
   };
@@ -571,7 +584,8 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
 
         {/* Hovedramme */}
         <div
-          className="relative rounded-2xl overflow-hidden border border-white/10 shadow-[0_28px_70px_-15px_rgba(0,0,0,0.9)] max-w-4xl select-none"
+          ref={frameRef}
+          className="scroll-mt-20 scroll-mb-24 relative rounded-2xl overflow-hidden border border-white/10 shadow-[0_28px_70px_-15px_rgba(0,0,0,0.9)] max-w-4xl select-none"
           style={{
             background:
               toolTab === 'cutout' && cutoutPreviewUrl && backdropId === 'transparent'
@@ -677,6 +691,8 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
           )}
         </div>
 
+        <div className="mt-4 w-full max-w-4xl empty:hidden">{versionStrip}</div>
+
         {/* Bunn-info */}
         <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-zinc-400 font-mono">
           <span>Original: {item.width}×{item.height}px</span>
@@ -697,6 +713,7 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
       <aside className="border-t lg:border-t-0 lg:border-l border-white/[0.07] bg-[#0B0D14] p-4 lg:p-5 space-y-5 lg:overflow-y-auto lg:max-h-[calc(100vh-var(--top-nav))]">
         {toolTab === 'words' && (
           <div className="space-y-4">
+            <EditConversation key={item.rootId ?? item.id} steps={editSteps} />
             <label className="block space-y-2">
               <span className="block text-base font-semibold text-white">
                 <StepHeading step={1}>Hva vil du endre?</StepHeading>
@@ -705,12 +722,12 @@ export const DarkroomView: React.FC<DarkroomViewProps> = ({
                 rows={3}
                 value={wordsPrompt}
                 onChange={(e) => setWordsPrompt(e.target.value)}
-                placeholder="For eksempel: fjern bilen til venstre"
+                placeholder={editSteps.length > 0 ? 'For eksempel: litt mindre' : 'For eksempel: fjern bilen til venstre'}
                 className="w-full bg-[#111420] border border-white/10 rounded-xl p-3 text-sm text-zinc-100 placeholder:text-zinc-400 resize-none"
               />
             </label>
             <div className="flex flex-wrap gap-1.5">
-              {WORD_SUGGESTIONS.map((s) => (
+              {[...(editSteps.length > 0 ? FOLLOW_UP_SUGGESTIONS : []), ...WORD_SUGGESTIONS].map((s) => (
                 <button
                   key={s}
                   type="button"

@@ -18,7 +18,7 @@ const HELP_TASKS: HelpTask[] = [
   {
     tab: 'darkroom',
     title: 'Endre et bilde',
-    steps: ['Velg et bilde, eller last opp ditt eget.', 'Skriv hva som skal endres, eller mal over stedet det gjelder.', 'Endringen lagres som et nytt bilde. Originalen beholdes.'],
+    steps: ['Velg et bilde, eller last opp ditt eget.', 'Skriv hva som skal endres, eller mal over stedet det gjelder.', 'Endringen lagres som en ny versjon. Du kan alltid gå tilbake til originalen.'],
   },
   {
     tab: 'restore',

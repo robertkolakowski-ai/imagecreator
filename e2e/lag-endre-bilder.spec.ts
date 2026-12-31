@@ -63,15 +63,18 @@ test.describe('Endre', () => {
     await page.getByRole('textbox', { name: 'Hva vil du endre?' }).fill('gjør himmelen rosa');
     await expectNoSidewaysScroll(page);
     await page.getByRole('button', { name: 'Endre bildet', exact: true }).click();
-    await expect(page.getByText('Endringen er lagret som et nytt bilde.')).toBeVisible();
+    await expect(page.getByText('Endringen er lagret som en ny versjon.')).toBeVisible();
 
     expect(imageService.requests).toHaveLength(1);
     expect(imageService.requests[0].referenceImageDataUrl).toMatch(/^data:image\//);
 
     await menu(page, 'Bilder').click();
     const own = page.getByRole('article').filter({ hasNotText: 'Eksempel' });
-    await expect(own).toHaveCount(2);
-    await expect(own.filter({ hasText: 'gjør himmelen rosa' })).toHaveCount(1);
+    await expect(own).toHaveCount(1);
+    await expect(own).toContainText('gjør himmelen rosa');
+    await expect(own).toContainText('Versjon 2 av 2');
+    await own.getByRole('button', { name: 'Forrige versjon' }).click();
+    await expect(own.getByRole('heading')).toHaveText('hytte');
   });
 });
 

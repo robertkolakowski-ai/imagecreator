@@ -2,6 +2,7 @@ import { parseSemanticStudioIntent, replacesPerson, stripConversationalWrappers 
 import { ParsedStudioIntent } from '../agents/types';
 import { type LanguageModelReply, NORWEGIAN_RULES } from './falLanguageModel';
 import { fixNorwegianAnimals } from '../agents/studio-graph/dictionary';
+import { withEarlierChange } from '../agents/studio-graph/earlierChanges';
 import { translateNorwegianSubjectWithStatus } from './translate';
 
 export type AskLanguageModel = (systemPrompt: string, prompt: string) => Promise<LanguageModelReply>;
@@ -10,6 +11,8 @@ export interface InterpretIntentInput {
   rawPrompt: string;
   userPriorityInstruction?: string;
   isImageEdit: boolean;
+  /** Endringer som alt er gjort i bildet, eldste først. */
+  previousInstructions?: string[];
   genre: string;
   apiKeys?: {
     openaiKey?: string;
@@ -41,6 +44,7 @@ ${NORWEGIAN_RULES}
 
 Rules for IMAGE_EDIT:
 - If the user wants the whole picture turned into a drawing, painting or another style, say that everything is redrawn from scratch in that medium, and name what is typical of it (watercolour: loose washes, soft edges, visible paper, simplified detail). Never write only "apply a watercolour effect".
+- EARLIER CHANGES are already done and visible in the photo you get. Use them only to work out what the new message refers to ("den", "det", "samme", "litt mindre", "for mye"). Never repeat them, and never undo them unless asked. The image model sees only the photo as it is now, so write a complete instruction that stands on its own. After "gjør himmelen mørkere", the message "litt mindre" = "Make the sky slightly lighter than it is now".
 - "Litt" (a little) still means a change that is easy to see next to the original. "Få alle til å smile litt" = "Give every person a gentle but clearly visible smile, with raised mouth corners and cheeks".
 
 Calibration rules for portrait retouch numbers:
@@ -172,6 +176,8 @@ export async function interpretStudioInstructionServer(
   const priorityNote = (input.userPriorityInstruction || '').trim();
   const baseline = parseSemanticStudioIntent(rawPrompt, priorityNote);
 
+  const earlier = input.isImageEdit ? input.previousInstructions ?? [] : [];
+
   const norwegianText = `${priorityNote} ${rawPrompt}`;
   const isReplacingPerson = replacesPerson(norwegianText);
 
@@ -193,6 +199,7 @@ export async function interpretStudioInstructionServer(
   const userPayloadText = [
     `Mode: ${input.isImageEdit ? 'IMAGE_EDIT (preserve subject identity unless told otherwise)' : `NEW_IMAGE (${input.genre})`}`,
     priorityNote ? `USER PRIORITY INSTRUCTION (MUST BE OBEYED #1): "${priorityNote}"` : '',
+    earlier.length ? `EARLIER CHANGES (already done, oldest first): ${earlier.map((text) => `"${text}"`).join('; ')}` : '',
     `FULL STUDIO PROMPT: "${rawPrompt}"`,
   ]
     .filter(Boolean)
@@ -347,8 +354,9 @@ export async function interpretStudioInstructionServer(
   }
 
   // 6. Garantert fallback: Full norsk->engelsk setningsoversetter + Semantisk regelmotor
-  const cleanedNo = stripConversationalWrappers(
-    [priorityNote, rawPrompt].filter(Boolean).join(', ')
+  const cleanedNo = withEarlierChange(
+    stripConversationalWrappers([priorityNote, rawPrompt].filter(Boolean).join(', ')),
+    earlier
   );
   const { text: translatedEn, translated } = await translateNorwegianSubjectWithStatus(cleanedNo);
   const enriched = parseSemanticStudioIntent(rawPrompt, priorityNote, translatedEn);

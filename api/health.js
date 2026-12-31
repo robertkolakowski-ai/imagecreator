@@ -461,6 +461,9 @@ var NORWEGIAN_INDICATOR_WORDS = nw(
   "en|ei|et|p\xE5|med|og|av|foran|bak|utenfor|ung|dame|kvinne|mann|jente|gutt|hund|katt|operaen|oslo|solnedgang|regnv\xE6r|nordlys|portrett|n\xE6rbilde|fjell|fjord|hytte|bilde|farger|lys|skog|strand|til|fra|uten|ikke|som|jeg|meg|skal|fjern|fjerne|bytt|endre|legg|sett|behold|hvit|hvitt|svart|gul|gult|brun|bil|bilen"
 );
 
+// agents/studio-graph/earlierChanges.ts
+var NEEDS_EARLIER_RE = new RegExp("(?<!\\p{L})(?:den|det|de|dem|denne|dette|disse|samme|begge|it|that|them)(?!\\p{L})(?!\\s+(?:er|som|store?|lille|sm\xE5|gamle|nye|r\xF8de?|bl\xE5|gr\xF8nne?|gule?|hvite?|svarte?|\xF8verste|nederste|venstre|h\xF8yre|andre|f\xF8rste|siste)(?!\\p{L}))|^(?:nei,?\\s+|ja,?\\s+|men\\s+|og\\s+)?(?:(?:litt|mye|enda|ganske|enda\\s+litt)\\s+)?(?:mer|meir|mindre|sterkere|svakere|for\\s+(?:mye|lite)|ikke\\s+s\xE5\\s+(?:mye|sterkt)|\\p{L}+ere)(?:\\s+(?:enn\\s+det|n\xE5|takk))*[\\s.!]*$", "iu");
+
 // agents/studio-graph/intentParser.ts
 var REPLACE_PERSON_RE = new RegExp("(?<!\\p{L})(?:bytt(?:e)?(?:\\s+ut)?|skift(?:e)?\\s+ut|erstatt(?:e)?|replace|swap(?:\\s+out)?)\\s+(?:the\\s+)?(?:henne|ham|han|hun|meg|oss|dem|personen|mannen|kvinnen|kvinna|dama|damen|jenta|jenten|gutten|barnet|her|him|me|them|person|man|woman|girl|boy|child)\\s+(?:med|til|mot|with|for|by)(?!\\p{L})", "iu");
 

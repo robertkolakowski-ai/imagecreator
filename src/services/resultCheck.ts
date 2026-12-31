@@ -1,3 +1,4 @@
+import { withEarlierChange } from '@agents/studio-graph/earlierChanges';
 import type { StudioGenerationRequest } from '@agents/types';
 import type { ProviderApiKeys, StudioImageItem } from '../types/studio';
 import { requestHeaders } from './accountKeys';
@@ -59,7 +60,7 @@ export async function checkImage(
     const res = await fetch('/api/check', {
       method: 'POST',
       headers: await requestHeaders(),
-      body: JSON.stringify({ prompt: request.prompt, imageDataUrl, originalDataUrl, falKey: apiKeys.falKey, accessPin: apiKeys.accessPin }),
+      body: JSON.stringify({ prompt: withEarlierChange(request.prompt, request.previousInstructions), imageDataUrl, originalDataUrl, falKey: apiKeys.falKey, accessPin: apiKeys.accessPin }),
     });
     return res.ok ? await res.json() : { ok: false };
   } catch (error) {

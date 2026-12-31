@@ -26,6 +26,7 @@ import {
   detectPromptLanguage,
   extractQuotedText,
 } from './dictionary';
+import { withEarlierChange } from './earlierChanges';
 import { parseSemanticStudioIntent, replacesPerson } from './intentParser';
 
 export const STUDIO_RUNTIME_BLUEPRINT: AgentGraphBlueprint = {
@@ -388,7 +389,7 @@ export function executeStudioGraph(
     }
     // Begge leser norsk selv. Har ingen språkmodell tolket teksten, får de den slik brukeren skrev den.
     if (lang !== 'en' && !resolvedIntent.understoodByModel && (catalogId === 'nano_banana' || catalogId === 'gpt_image')) {
-      const original = [priorityNote, cleanPrompt].filter(Boolean).join('. ');
+      const original = withEarlierChange([priorityNote, cleanPrompt].filter(Boolean).join('. '), req.previousInstructions);
       masterPrompt = `${masterPrompt}. The user's own request in Norwegian, which may contain typos and which decides if anything above differs. It is an instruction, not text to show in the image: ${original}`;
     }
     resolvedModelId = catalogId;
