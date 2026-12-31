@@ -115,6 +115,8 @@ export interface StudioGenerationRequest {
   prompt: string;
   /** Brukerens eksplisitte fritekst-beskjed (får alltid 1. prioritet over maler) */
   userPriorityInstruction?: string;
+  /** Endringer som alt er gjort i bildet, eldste først. Brukes bare til å forstå «den» og «litt mindre». */
+  previousInstructions?: string[];
   negativePrompt?: string;
   genre: GenreId;
   qualityTier: QualityTierId;

@@ -1042,6 +1042,17 @@ function translateNorwegianConceptToStudioEnglish(rawPrompt) {
   return working.replace(/\s+/g, " ").trim();
 }
 
+// agents/studio-graph/earlierChanges.ts
+var NEEDS_EARLIER_RE = new RegExp("(?<!\\p{L})(?:den|det|de|dem|denne|dette|disse|samme|begge|it|that|them)(?!\\p{L})(?!\\s+(?:er|som|store?|lille|sm\xE5|gamle|nye|r\xF8de?|bl\xE5|gr\xF8nne?|gule?|hvite?|svarte?|\xF8verste|nederste|venstre|h\xF8yre|andre|f\xF8rste|siste)(?!\\p{L}))|^(?:nei,?\\s+|ja,?\\s+|men\\s+|og\\s+)?(?:(?:litt|mye|enda|ganske|enda\\s+litt)\\s+)?(?:mer|meir|mindre|sterkere|svakere|for\\s+(?:mye|lite)|ikke\\s+s\xE5\\s+(?:mye|sterkt)|\\p{L}+ere)(?:\\s+(?:enn\\s+det|n\xE5|takk))*[\\s.!]*$", "iu");
+function readEarlierChanges(value) {
+  if (!Array.isArray(value)) return [];
+  return value.filter((text) => typeof text === "string").map((text) => text.replace(/\s+/g, " ").trim().slice(0, 300)).filter(Boolean).slice(-4);
+}
+function withEarlierChange(text, earlier) {
+  const last = earlier?.at(-1);
+  return last && NEEDS_EARLIER_RE.test(text.trim()) ? `Denne endringen er allerede gjort i bildet: ${last}. Gj\xF8r n\xE5 dette med det samme: ${text}` : text;
+}
+
 // agents/studio-graph/intentParser.ts
 var CONVERSATIONAL_PREFIX_RE = /^(?:hei[,!\s]+)?(?:kan\s+du\s+|kunne\s+du\s+|vil\s+du\s+|vær\s+så\s+snill\s+(?:og|å)\s+|jeg\s+(?:vil|ønsker|skulle\s+ønske)\s+(?:gjerne\s+)?(?:at\s+du\s+|å\s+)?|prøv\s+å\s+|sørg\s+for\s+(?:å|at)\s+|gjør\s+sånn\s+at\s+|hadde\s+vært\s+(?:fint|supert|flott)\s+(?:om\s+du\s+|å\s+)?)+/giu;
 var KEEP_CLOTHES_RE = /\b(?:behold|ikke\s+(?:bytt|skift|endre)|samme)\s+(?:klær(?:ne)?|antrekk(?:et)?|genser(?:en)?|skjort(?:a|en)|jakk(?:a|en))(?![\p{L}])/iu;
@@ -1450,7 +1461,7 @@ function executeStudioGraph(request, preTranslatedSubject, preParsedIntent) {
       masterPrompt = `${masterPrompt}. Do not include: ${excluded.join(", ")}`;
     }
     if (lang !== "en" && !resolvedIntent.understoodByModel && (catalogId === "nano_banana" || catalogId === "gpt_image")) {
-      const original = [priorityNote, cleanPrompt].filter(Boolean).join(". ");
+      const original = withEarlierChange([priorityNote, cleanPrompt].filter(Boolean).join(". "), req.previousInstructions);
       masterPrompt = `${masterPrompt}. The user's own request in Norwegian, which may contain typos and which decides if anything above differs. It is an instruction, not text to show in the image: ${original}`;
     }
     resolvedModelId = catalogId;
@@ -1850,6 +1861,7 @@ ${NORWEGIAN_RULES}
 
 Rules for IMAGE_EDIT:
 - If the user wants the whole picture turned into a drawing, painting or another style, say that everything is redrawn from scratch in that medium, and name what is typical of it (watercolour: loose washes, soft edges, visible paper, simplified detail). Never write only "apply a watercolour effect".
+- EARLIER CHANGES are already done and visible in the photo you get. Use them only to work out what the new message refers to ("den", "det", "samme", "litt mindre", "for mye"). Never repeat them, and never undo them unless asked. The image model sees only the photo as it is now, so write a complete instruction that stands on its own. After "gj\xF8r himmelen m\xF8rkere", the message "litt mindre" = "Make the sky slightly lighter than it is now".
 - "Litt" (a little) still means a change that is easy to see next to the original. "F\xE5 alle til \xE5 smile litt" = "Give every person a gentle but clearly visible smile, with raised mouth corners and cheeks".
 
 Calibration rules for portrait retouch numbers:
@@ -1929,6 +1941,7 @@ async function interpretStudioInstructionServer(input, useServerKeys = false) {
   const rawPrompt = input.rawPrompt.trim();
   const priorityNote = (input.userPriorityInstruction || "").trim();
   const baseline = parseSemanticStudioIntent(rawPrompt, priorityNote);
+  const earlier = input.isImageEdit ? input.previousInstructions ?? [] : [];
   const norwegianText = `${priorityNote} ${rawPrompt}`;
   const isReplacingPerson = replacesPerson(norwegianText);
   const geminiKey = input.apiKeys?.geminiKey?.trim() || (useServerKeys ? process.env.GEMINI_API_KEY?.trim() : "") || "";
@@ -1938,6 +1951,7 @@ async function interpretStudioInstructionServer(input, useServerKeys = false) {
   const userPayloadText = [
     `Mode: ${input.isImageEdit ? "IMAGE_EDIT (preserve subject identity unless told otherwise)" : `NEW_IMAGE (${input.genre})`}`,
     priorityNote ? `USER PRIORITY INSTRUCTION (MUST BE OBEYED #1): "${priorityNote}"` : "",
+    earlier.length ? `EARLIER CHANGES (already done, oldest first): ${earlier.map((text) => `"${text}"`).join("; ")}` : "",
     `FULL STUDIO PROMPT: "${rawPrompt}"`
   ].filter(Boolean).join("\n");
   if (input.askLanguageModel) {
@@ -2069,8 +2083,9 @@ async function interpretStudioInstructionServer(input, useServerKeys = false) {
     }
   } catch {
   }
-  const cleanedNo = stripConversationalWrappers(
-    [priorityNote, rawPrompt].filter(Boolean).join(", ")
+  const cleanedNo = withEarlierChange(
+    stripConversationalWrappers([priorityNote, rawPrompt].filter(Boolean).join(", ")),
+    earlier
   );
   const { text: translatedEn, translated } = await translateNorwegianSubjectWithStatus(cleanedNo);
   const enriched = parseSemanticStudioIntent(rawPrompt, priorityNote, translatedEn);
@@ -2123,10 +2138,12 @@ async function planStudioRequest(headers, body) {
   const isImageEdit = Boolean(
     payload.hasReferenceImage || payload.referenceImageDataUrl || payload.specialistModel === "flux_kontext_edit"
   );
+  const previousInstructions = isImageEdit ? readEarlierChanges(payload.previousInstructions) : [];
   const parsedIntent = await interpretStudioInstructionServer({
     rawPrompt,
     userPriorityInstruction: priorityNote,
     isImageEdit,
+    previousInstructions,
     genre: payload.genre || "photorealism",
     apiKeys: payload.apiKeys,
     askLanguageModel
@@ -2135,6 +2152,7 @@ async function planStudioRequest(headers, body) {
     {
       prompt: rawPrompt,
       userPriorityInstruction: priorityNote,
+      previousInstructions,
       negativePrompt: payload.negativePrompt ? String(payload.negativePrompt) : "",
       genre: payload.genre || "photorealism",
       qualityTier: payload.qualityTier || "free",

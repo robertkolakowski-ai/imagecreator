@@ -1,5 +1,6 @@
 import type { IncomingHttpHeaders } from 'http';
 import { executeStudioGraph } from '../agents/studio-graph/executeStudioGraph';
+import { readEarlierChanges } from '../agents/studio-graph/earlierChanges';
 import { isImageModelId } from '../agents/studio-graph/imageModels';
 import type { StudioGenerationRequest, StudioGraphExecutionResult } from '../agents/types';
 import { runWithAccountKeys, withAccountKeys } from './accountKeys';
@@ -50,10 +51,13 @@ export async function planStudioRequest(
       payload.specialistModel === 'flux_kontext_edit'
   );
 
+  const previousInstructions = isImageEdit ? readEarlierChanges(payload.previousInstructions) : [];
+
   const parsedIntent = await interpretStudioInstructionServer({
     rawPrompt,
     userPriorityInstruction: priorityNote,
     isImageEdit,
+    previousInstructions,
     genre: payload.genre || 'photorealism',
     apiKeys: payload.apiKeys,
     askLanguageModel,
@@ -63,6 +67,7 @@ export async function planStudioRequest(
     {
       prompt: rawPrompt,
       userPriorityInstruction: priorityNote,
+      previousInstructions,
       negativePrompt: payload.negativePrompt ? String(payload.negativePrompt) : '',
       genre: payload.genre || 'photorealism',
       qualityTier: payload.qualityTier || 'free',

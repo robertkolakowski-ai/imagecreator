@@ -67,6 +67,10 @@ export interface StudioImageItem {
   compareBeforeUrl?: string;
   /** Bildet denne versjonen begynte med. Mangler på originaler og på bilder fra før versjoner ble samlet. */
   rootId?: string;
+  /** Versjonen endringen ble gjort på. */
+  parentId?: string;
+  /** Det brukeren skrev, når appen gjorde det om til en hel beskjed: «litt mindre» ble «gjør himmelen litt lysere». */
+  typedPrompt?: string;
   /** Innstillinger fra genereringen; nøkler og leverandør lagres ikke her. */
   generationSettings?: {
     negativePrompt: string;

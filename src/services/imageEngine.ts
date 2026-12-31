@@ -4,6 +4,7 @@ import {
   detectPromptLanguage,
   enrichNorwegianLandmarks,
 } from '@agents/studio-graph/dictionary';
+import { withEarlierChange } from '@agents/studio-graph/earlierChanges';
 import { executeStudioGraph } from '@agents/studio-graph/executeStudioGraph';
 import { isPaidImageModel } from '@agents/studio-graph/imageModels';
 import { parseSemanticStudioIntent } from '@agents/studio-graph/intentParser';
@@ -127,12 +128,10 @@ export async function planWithAgentGraph(
     signal?.throwIfAborted();
     // Fallback til lokal semantisk tolk + nettleser-oversettelse
   }
-  const combinedNo = [
-    lightReq.userPriorityInstruction || '',
-    lightReq.prompt,
-  ]
-    .filter(Boolean)
-    .join(', ');
+  const combinedNo = withEarlierChange(
+    [lightReq.userPriorityInstruction || '', lightReq.prompt].filter(Boolean).join(', '),
+    lightReq.previousInstructions
+  );
   const browserTranslated = await translateBrowserFallback(combinedNo);
   if (!browserTranslated && serverPlan) return serverPlan;
   const localIntent = parseSemanticStudioIntent(

@@ -20,6 +20,7 @@ import { lazyView, preloadViews } from './services/lazyView';
 import { DeletedItem, restoreDeletedItems } from './services/deletedItems';
 import { restoreStudioForm } from './services/restoreStudioForm';
 import { createUploadedItem } from './services/uploadedItem';
+import { editSteps, resolveDegreeFollowUp } from './services/followUp';
 import { checkImage, isResultCheckOn, type ResultCheck } from './services/resultCheck';
 import { findRoots, groupVersions } from './services/versions';
 import { useTabHistory } from './services/useTabHistory';
@@ -486,7 +487,8 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
 
   const handleGenerate = async (
     request: StudioGenerationRequest,
-    isPortrait = false
+    isPortrait = false,
+    typedPrompt?: string
   ): Promise<StudioImageItem | null> => {
     const abort = new AbortController();
     abortRef.current = abort;
@@ -501,7 +503,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
       let addedNok = 0;
       const source =
         !isPortrait && request.referenceImageDataUrl
-          ? allItems.find((it) => it.imageUrl === request.referenceImageDataUrl)
+          ? [selectedItem, ...allItems].find((it) => it.imageUrl === request.referenceImageDataUrl)
           : undefined;
       const rootId = source && findRoots(allItems).get(source.id);
 
@@ -537,11 +539,13 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
             request.prompt.trim().slice(0, 48) +
             (request.prompt.trim().length > 48 ? '…' : ''),
           promptNo: request.prompt.trim(),
+          typedPrompt,
           masterPrompt: result.trace.masterPrompt,
           negativePrompt: result.trace.compiledNegativePrompt,
           imageUrl: result.imageUrl,
           compareBeforeUrl: request.referenceImageDataUrl || undefined,
           rootId,
+          parentId: source?.id,
           generationSettings: {
             negativePrompt: request.negativePrompt || '',
             specialistModel: request.specialistModel || 'auto',
@@ -688,6 +692,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
           id: `cal-${Date.now()}`,
           isShowcasePreset: false,
           rootId: item.rootId ?? item.id,
+          parentId: item.id,
           darkroom: presetAdjustments,
         };
         setSelectedId(cloned.id);
@@ -772,10 +777,12 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
       imageUrl: renderedDataUrl,
       compareBeforeUrl: baseItem.imageUrl,
       rootId: findRoots([baseItem, ...allItems]).get(baseItem.id),
+      parentId: baseItem.id,
       width,
       height,
       isShowcasePreset: false,
       upscaled4k: adjustments.upscaleFactor === 4,
+      typedPrompt: undefined,
       darkroom: adjustments,
       createdAt: new Date().toISOString(),
     };
@@ -849,7 +856,14 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
     );
   };
 
-  const handleEditWithWords = async (item: StudioImageItem, prompt: string) => {
+  const selectedEditSteps = editSteps(
+    versionGroups.find((g) => g.versions.some((v) => v.id === selectedItem.id))?.versions ?? [],
+    selectedItem.id
+  );
+
+  const handleEditWithWords = async (item: StudioImageItem, typed: string) => {
+    const resolved = resolveDegreeFollowUp(typed, selectedEditSteps);
+    const prompt = resolved ?? typed;
     const { imageModel, imageModelVariant, qualityTier } = modelChoiceFor(true);
     return handleGenerate({
       prompt,
@@ -867,7 +881,8 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
       preferredProvider: apiKeys.activeProvider,
       hasReferenceImage: true,
       referenceImageDataUrl: item.imageUrl,
-    });
+      previousInstructions: selectedEditSteps.slice(-4).map((step) => step.instruction),
+    }, false, resolved ? typed : undefined);
   };
 
   return (
@@ -1069,6 +1084,7 @@ const Workspace: React.FC<WorkspaceProps> = ({ userId, onMoveGuestLibrary }) => 
             onSelectItem={(it) => setSelectedId(it.id)}
             onAddPhoto={handleAddPhoto}
             onEditWithWords={handleEditWithWords}
+            editSteps={selectedEditSteps}
             modelChoice={modelChoiceFor(true)}
             cutoutPrice={hasFalKey ? 'ca. 2 øre' : 'Gratis'}
             modelStep={renderModelStep(true)}
